@@ -1,3 +1,6 @@
 *
 !app-code/
 !app-code/**
+# Third-party code: published vendor assets and the xhprof profiler (not project code)
+app-code/httpdocs/vendor/
+app-code/xhprof/
