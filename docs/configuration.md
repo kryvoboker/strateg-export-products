@@ -1,4 +1,4 @@
-[← Architecture](ARCHITECTURE.md) · [Back to README](../README.md) · [Helper Functions →](helpers.md)
+[← Architecture](ARCHITECTURE.md) · [Back to README](../README.md) · [Deployment →](deployment.md)
 
 # Configuration
 
@@ -12,21 +12,7 @@ Do not add passwords, API tokens, or other secrets to documentation or Git. Use 
 
 ## Stores
 
-Configure a store in the administration panel through the Shops resource.
-
-| Field                     | Purpose                                         |
-|---------------------------|-------------------------------------------------|
-| name                      | Store name                                      |
-| type                      | Integration type, for example opencart 4        |
-| base_url                  | External store base URL                         |
-| api_url                   | Custom API URL                                  |
-| part_api_url_login        | Relative authentication endpoint                |
-| part_api_url_export_prods | Product export endpoint                         |
-| api_token                 | Token when required by the integration          |
-| options                   | Additional endpoints and integration parameters |
-| is_active                 | Whether the store participates in operations    |
-
-For OpenCart-like APIs, configure update, restore, deletion, and backup endpoints through options. The external product identifier is stored separately for each product-to-store relationship.
+Configure a store in the administration panel through the Shops resource. Fields are described in [Stores](shop-resource.md); endpoint resolution, credentials, and timeouts in [Remote API Integration](remote-api-integration.md). The external product identifier is stored separately for each product-to-store relationship.
 
 ## Languages
 
@@ -43,6 +29,7 @@ Import, binding, export, update, deletion, and restoration run as queued jobs.
 | Worker             | The `cron` container runs `php artisan schedule:run` every minute                                   |
 | Scheduled command  | `ProcessQueueOnceCommand` (`app:process-queue-once-command`) runs `queue:work` once and exits       |
 | Overlap protection | `withoutOverlapping(181)` prevents a second worker from starting for up to 181 minutes              |
+| Stale export recovery | `RecoverStaleProductExportsCommand` runs every minute (`withoutOverlapping(5)`); see [ADR 0003](adr/2026/10/0003-recover-stale-product-export-status.md) |
 
 No separate queue worker container is defined in `.docker/dev/docker-compose.yml`; jobs start within a minute after dispatch while the `cron` container is running.
 

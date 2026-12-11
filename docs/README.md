@@ -1,4 +1,4 @@
-[Back to README](../README.md) · [Setup and operations](setup/README.md) · [Agent rules](../AGENTS.md)
+[Back to README](../README.md) · [Setup and Operations →](setup/README.md)
 
 # Documentation Index
 
@@ -47,9 +47,10 @@ Navigation and ownership for all project documentation. The root [README](../REA
 |----------------------------|-----------------------------------------------------------|
 | [Decisions](adr/README.md) | Durable decision history (ADRs)                           |
 | [Roadmap](ROADMAP.md)      | Completed and planned milestones                          |
-| [patches/](patches/)       | Regression notes                                          |
-| [plans/](plans/)           | Implementation plans                                      |
-| `reviews/`, `playground/`  | Created only when needed; see [conventions](DOCUMENTS.md) |
+| `patches/`                 | Regression notes (local-only, not in git)                 |
+| `plans/`                   | Implementation plans (local-only, not in git)             |
+| `reviews/`                 | Created only when needed; see [conventions](DOCUMENTS.md) |
+| `../playground/`           | Disposable experiments at the repository root             |
 | `../openspec/`             | Tool-managed changes and specifications                   |
 
 ## Ownership
@@ -58,5 +59,4 @@ Navigation and ownership for all project documentation. The root [README](../REA
 |------------------------------|--------------------------------------------------------------|
 | Tasks, status, blockers      | Beads (`bd`). Not documents under `docs/tasks/`              |
 | Decisions and rationale      | `docs/adr/`                                                  |
-| Agent rules                  | `AGENTS.md` (`CLAUDE.md` is a pointer)                       |
-| AI Factory settings          | `.ai-factory/config.yaml`                                    |
+| Agent rules                  | Local `CLAUDE.md` (not in git); tracked entry point is `setup/README.md` |

@@ -3,7 +3,7 @@
 # 0001. Canonical Documentation Structure
 
 - **Date:** 2026-10-22
-- **Status:** Accepted
+- **Status:** Accepted; partly superseded by [0004](../12/0004-local-agent-files-and-root-playground.md)
 - **Related work:** Beads issue `strateg-export-products-k2u`
 
 ## Context

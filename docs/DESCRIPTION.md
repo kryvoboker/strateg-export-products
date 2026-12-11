@@ -27,124 +27,42 @@ The application is not a simple CRUD panel. The important business logic is conc
 - Saves local and external product backups and uses them for restore flows.
 - Uses AI-backed translation helpers and translation caches to fill multilingual rows.
 
-## Core Modules
+## Business Rules By Workflow
 
-### 1. Product Import
-- Entry point job: `app-code/app/app/Jobs/ProcessProductImportBatchJob.php`
-- Main tables:
-  - `spme_product_import_batches`
-  - `spme_product_import_items`
-  - `spme_products`
-- Input sources:
-  - Excel file
-  - Google Sheets
-  - Admin panel/manual payload
-- Expected sheets in spreadsheet import:
-  - `Product`
-  - `Description`
-  - `Image`
-  - `Product Category`
-  - `Product Attribute`
-  - `Seo Url`
-  - `Special`
-  - `Discount`
-- Import prepares normalized payload rows, creates or updates local catalog entities, records row-level failures, and can auto-bind imported products to shops using `ProcessProductShopBindingJob`.
+Code owners for each workflow are listed in the [Architecture module map](ARCHITECTURE.md#module-map).
 
-### 2. Product-To-Shop Binding
-- Entry point job: `app-code/app/app/Jobs/ProcessProductShopBindingJob.php`
-- Core service: `app-code/app/app/Supports/Services/Products/ProductShopBindingService.php`
-- Queue preparation service for bulk bind UI actions: `app-code/app/app/Services/Products/ProductShopBindingQueueService.php`
-- Main tables:
-  - `spme_product_shop`
-  - `spme_products`
-  - `spme_category_shop`
-  - `spme_attribute_shop`
-  - `spme_manufacturer_shop`
-  - `spme_brand_shop`
-- This is one of the most important parts of the system.
-- Binding rules:
-  - If product is not yet bound anywhere, it can be bound directly to the target shop.
-  - If a product family is already bound to the target shop, binding is skipped and the existing family member is reused.
-  - If product is already bound to another shop, a duplicated product may be created for the new shop.
-  - `family_ulid` is used to track same logical product across duplicated per-shop copies.
-  - After binding, the service synchronizes shop-scoped categories, attributes, manufacturer, brand, descriptions, attribute texts, and SEO URLs for all active shop languages.
-  - After binding changes shop-scoped catalog entities, `ProductResourceOptionsService` caches for the target shop must be invalidated after commit. Otherwise the import-item edit modal can show stale manufacturer / brand / category / attribute options even when DB rows are already correct.
-  - Before a product is bound to a shop, product-edit forms must still resolve readable manufacturer / brand / category / attribute labels from the best available description row. The fallback order is: requested `shop_language_id` -> `NULL` language row from import -> any other readable row -> raw `#id` only when no readable row exists.
-  - Before a product is bound to a shop, the `Атрибути` tab must not depend on active shop languages only. If product attribute rows exist with `shop_language_id = NULL`, the UI must expose them through a stable virtual pre-bind tab instead of rendering the empty-state message.
+### Product Import
+- Sources: Excel file, Google Sheets, or manual admin input.
+- Spreadsheet imports expect the sheets `Product`, `Description`, `Image`, `Product Category`, `Product Attribute`, `Seo Url`, `Special`, and `Discount`.
+- Import normalizes row payloads, creates or updates local catalog entities, records row-level failures, and can auto-bind imported products to shops.
 
-### 3. Product Export
-- Entry point job: `app-code/app/app/Jobs/ProcessProductExportItemJob.php`
-- Payload builder: `app-code/app/app/Services/Products/Payload/ProductPayloadBuilderService.php`
-- Main tables:
-  - `spme_product_export_items`
-  - `spme_product_shop`
-  - `spme_shops`
-- Export requires:
-  - valid local `product_id`
-  - valid target `shop_id`
-  - existing local binding in `spme_product_shop`
-- After successful export, `spme_product_shop.external_product_id` is updated. That external ID is critical for later update/delete/restore actions.
+### Product-To-Shop Binding
+- An unbound product is bound directly to the target shop.
+- If a member of the same product family is already bound to the target shop, binding is skipped and that member is reused.
+- If the product is bound to another shop, a duplicated product may be created for the new shop. `family_ulid` links the per-shop copies.
+- After binding, shop-scoped categories, attributes, manufacturer, brand, descriptions, attribute texts, and SEO URLs are synchronized for all active shop languages.
+- Before a product is bound, edit forms resolve readable labels in the order: requested `shop_language_id` → `NULL` language row from import → any other readable row → raw `#id` only when no readable row exists. Attribute rows with `shop_language_id = NULL` are shown through a virtual pre-bind tab instead of the empty-state message.
+- The catalog product edit page and the import-item edit modal hydrate their state from the same service.
 
-### 3.1 Product Edit State Hydration
-- Shared read-model builder: `app-code/app/app/Services/Products/ProductEditStateBuilderService.php`
-- The catalog product edit page and the import-item edit modal must hydrate from the same authoritative service.
-- This service is responsible for:
-  - resolving current shop and default language context
-  - building category / attribute / SEO grouped form state
-  - preserving pre-bind behavior for `NULL` language attribute rows
+### Product Export
+- Requires a valid local `product_id`, a valid target `shop_id`, and an existing binding in `spme_product_shop`.
+- A successful export stores `spme_product_shop.external_product_id`, which later update, delete, and restore operations depend on.
 
-### 4. Product Update
-- Preparation job: `app-code/app/app/Jobs/ProcessProductUpdateBatchJob.php`
-- Queue preparation service for update resources: `app-code/app/app/Services/Products/ProductUpdateQueueService.php`
-- The same service now also owns catalog product bulk-update actions and edit-page API update queue preparation.
-- Related jobs:
-  - `app-code/app/app/Jobs/ProcessProductUpdateItemJob.php`
-  - `app-code/app/app/Jobs/ProcessCatalogProductRestoreBatchJob.php`
-  - `app-code/app/app/Jobs/ProcessCatalogProductRestoreItemJob.php`
-- Main tables:
-  - `spme_product_update_batches`
-  - `spme_product_update_items`
-  - `spme_product_backups`
-- Update batch documents identify target records using keys such as `product_id`, `external_product_id`, `model`, and `ean`.
-- Restore operations for already exported products are tracked in update batch items and use external backups tied to a concrete `(product_id, shop_id, external_product_id)` tuple.
+### Product Update
+- Update documents identify target records by keys such as `product_id`, `external_product_id`, `model`, and `ean`.
+- The same queue rules apply to update resources, catalog bulk updates, and the edit-page API update action.
+- Restores of already exported products are tracked in update batch items and use external backups tied to a concrete `(product_id, shop_id, external_product_id)` tuple.
 
-### 5. Product Delete
-- Preparation job: `app-code/app/app/Jobs/ProcessProductDeleteBatchJob.php`
-- Queueing service: `app-code/app/app/Supports/Services/Products/ProductDeleteQueueService.php`
-- Item job: `app-code/app/app/Jobs/ProcessProductDeleteItemJob.php`
-- Main tables:
-  - `spme_product_delete_batches`
-  - `spme_product_delete_items`
-  - `spme_product_shop`
-- Delete is shop-specific. It requires a bound product with a non-empty `external_product_id`.
+### Product Delete
+- Deletion is shop-specific and requires a bound product with a non-empty `external_product_id`.
 
-### 6. Product Restore And Backups
-- Bulk local restore job: `app-code/app/app/Jobs/ProcessProductRestoreBatchJob.php`
-- UI-level restore queue service: `app-code/app/app/Services/Products/ProductRestoreQueueService.php`
-- Restore service: `app-code/app/app/Supports/Services/Products/ProductBackupRestoreService.php`
-- Payload apply service: `app-code/app/app/Supports/Services/Products/Backup/ProductBackupPayloadRestoreService.php`
-- Main table:
-  - `spme_product_backups`
-- There are two backup classes:
-  - local product snapshots for restoring local catalog state
-  - external snapshots for restoring already exported remote product state
+### Product Restore And Backups
+- Local snapshots restore local catalog state.
+- External snapshots restore already exported remote product state.
 
-### 7. Translation And SEO Synchronization
-- Translation job: `app-code/app/app/Jobs/ProcessProductTranslationJob.php`
-- AI facade service: `app-code/app/app/Supports/Services/Ai/AiTranslationService.php`
-- Payload translation service: `app-code/app/app/Supports/Services/Translations/Product/ProductImportPayloadTranslationService.php`
-- Core shop-language model:
-  - `app-code/app/app/Models/Shops/ShopLanguage.php`
-- Main tables:
-  - `spme_shop_languages`
-  - `spme_product_descriptions`
-  - `spme_product_to_attributes`
-  - `spme_category_descriptions`
-  - `spme_attribute_descriptions`
-  - `spme_manufacturer_descriptions`
-  - `spme_brand_descriptions`
-  - `spme_seo_urls`
-  - `spme_ai_translation_caches`
+### Translation And SEO
+- AI-backed translation fills multilingual rows and caches prompts and answers in `spme_ai_translation_caches`.
+- Every active shop language receives descriptions, attribute texts, and SEO URLs.
 
 ## Main Business Entities And Tables
 
@@ -178,7 +96,7 @@ The application is not a simple CRUD panel. The important business logic is conc
     - `last_error`
     - `error_log_path`
   - full human-readable snapshot file on the public storage disk under `storage/app/public/logs/product-batches/...`
-- The shared owner for these snapshots is `app-code/app/app/Services/Products/ProductBatchErrorAuditService.php`.
+- `ProductBatchErrorAuditService` is the shared owner of these snapshots.
 
 ### Shop Binding And Remote IDs
 - `spme_product_shop`
@@ -251,94 +169,8 @@ The application is not a simple CRUD panel. The important business logic is conc
 - `spme_shops.id -> spme_shop_languages.shop_id`
 - `spme_shop_languages.id` is referenced by product/category/attribute/manufacturer/brand localized rows and `spme_seo_urls`
 
-## Where To Look First When Debugging
-- Import parsing / sheet header mismatch:
-  - `ProcessProductImportBatchJob`
-- Product did not bind or duplicated unexpectedly:
-  - `ProductShopBindingService`
-  - `ProductShop`
-  - `spme_product_shop`
-- Edit modal shows wrong or incomplete manufacturer / brand / category / attribute options right after binding:
-  - `ProductResourceOptionsService`
-  - `ProductShopBindingService`
-  - `spme_*_shop`
-  - `spme_*_descriptions`
-- Edit modal or product edit page shows raw `#id` labels before binding:
-  - `ProductResourceOptionsService`
-  - `ProductEditStateBuilderService`
-  - `ProductForm`
-  - `ProductImportItemsRelationManager`
-  - `EditProduct`
-  - verify whether a readable `NULL`-language or cross-language description row already exists before assuming translation data is missing
-- Import bulk-bind actions behave differently between batch list and item relation manager:
-  - `ProductShopBindingQueueService`
-  - `ProductImportBatchesTable`
-  - `ProductImportItemsRelationManager`
-  - `ProcessProductShopBindingJob`
-- Import export/retry actions behave differently between batch list and item relation manager:
-  - `ProductExportQueueService`
-  - `ProductImportBatchesTable`
-  - `ProductImportItemsRelationManager`
-  - `ProcessProductExportItemJob`
-- Update export-to-shop actions behave differently between batch list and item relation manager:
-  - `ProductUpdateQueueService`
-  - `ProductUpdateBatchesTable`
-  - `ProductUpdateItemsRelationManager`
-  - `ProcessProductUpdateItemJob`
-- Catalog table update actions or edit-page API update behave differently from update resources:
-  - `ProductUpdateQueueService`
-  - `ProductsTable`
-  - `EditProduct`
-  - `ProcessProductUpdateItemJob`
-- Delete/retry actions behave differently between batch list and item relation manager:
-  - `ProductDeleteQueueService`
-  - `ProductDeletesTable`
-  - `ProductDeleteItemsRelationManager`
-  - `ProcessProductDeleteItemJob`
-- Restore actions behave differently between catalog products and import items:
-  - `ProductRestoreQueueService`
-  - `ProductsTable`
-  - `ProductImportItemsRelationManager`
-  - `ProcessCatalogProductRestoreBatchJob`
-  - `ProcessProductRestoreBatchJob`
-- Repeated shop/product binding read lookups in UI paths:
-  - `ProductShop`
-  - `Shop`
-  - `ProductsTable`
-  - `ProductImportItemsRelationManager`
-  - `ProductUpdateItemsRelationManager`
-  - `ProductDeleteItemsRelationManager`
-- Wrong payload sent to external API:
-  - `ProductPayloadBuilderService`
-  - `ProcessProductExportItemJob`
-- Update/delete/restore queue behavior:
-  - `ProcessProductUpdateBatchJob`
-  - `ProductDeleteQueueService`
-  - `ProcessCatalogProductRestoreBatchJob`
-- Multilingual or SEO issues:
-  - `ShopLanguage`
-  - `ProductShopBindingService`
-  - `spme_*_descriptions`
-  - `spme_seo_urls`
-- Backup validity / restore bugs:
-  - `ProductBackupRestoreService`
-  - `ProductBackupPayloadRestoreService`
-  - `spme_product_backups`
-
-## Important Recent Regression History
-See `docs/patches/` for high-signal bug notes. The current codebase already contains fixes around:
-- SEO URL synchronization for all active shop languages
-- manufacturer and brand multilingual synchronization
-- duplicated-product attribute translation correctness
-- normalized comparison for stale copied translations
-- cached `ShopLanguage` hydration preserving language IDs
-
-## Architecture
-See `docs/ARCHITECTURE.md` for the development rules and module boundaries.
-Pattern: Modular Monolith
-
 ## See Also
 
-- [Architecture](ARCHITECTURE.md) — modules and dependency rules.
+- [Architecture](ARCHITECTURE.md) — module map, dependency rules, and investigation guide.
 - [Product Data Workflows](product-data-workflows.md) — operation flows.
 - [Roadmap](ROADMAP.md) — planned work.

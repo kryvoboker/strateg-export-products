@@ -1,13 +1,13 @@
-[Back to README](../README.md) · [Documentation index](README.md) · [Setup and operations](setup/README.md)
+[← Roadmap](ROADMAP.md) · [Back to README](../README.md) · [Decisions (ADR) →](adr/README.md)
 
 # Document Conventions
 
 ## Rules
 
 - All maintained documentation, plans, ADRs, and skill instructions are written in English.
-- Human-authored documentation and AI Factory project artifacts live under `docs/`. Tool configuration stays in `.ai-factory/config.yaml`; skill packages stay in agent skill directories.
+- Human-authored documentation lives under `docs/`. Skill packages stay in agent skill directories.
 - The root `README.md` is a landing page. Topic pages live under `docs/`. Do not create duplicate manuals at the root.
-- `AGENTS.md` is the canonical agent instruction file; `CLAUDE.md` only points to it.
+- Agent instruction files (`CLAUDE.md`, `AGENTS.md`) are local-only (`.git/info/exclude`). Tracked documents must not link to them; `docs/setup/README.md` is the tracked entry point.
 - Task decomposition, status, and acceptance criteria live in Beads. `docs/tasks/` is retired and must not be used.
 - Every application change that alters behavior or appearance, adds functionality, or removes functionality requires an ADR (see below).
 - Create optional artifacts only when needed.
@@ -22,10 +22,10 @@
 | Roadmap                 | `docs/ROADMAP.md`                                     |                                                     |
 | Security                | `docs/SECURITY.md`                                    |                                                     |
 | ADRs                    | `docs/adr/<YYYY>/<MM>/<NNNN>-<short-title>.md`        | Indexed in `docs/adr/README.md`                     |
-| Plans                   | `docs/plans/<Y-m-d>-<plan-name>.md`                   | AI Factory plans                                    |
-| Patches                 | `docs/patches/<Y-m-d-H.i>.md`                         | Regression notes                                    |
+| Plans                   | `docs/plans/<Y-m-d>-<plan-name>.md`                   | Implementation plans; local-only, not in git        |
+| Patches                 | `docs/patches/<Y-m-d-H.i>.md`                         | Regression notes; local-only, not in git            |
 | Reviews                 | `docs/reviews/<YYYY>/<MM>/<NNNN>-<short-title>.md`    | Code review history; created on first review        |
-| Playground              | `docs/playground/README.md`                           | Provisional experiments; created when needed        |
+| Playground              | `playground/` (repository root, never under `docs/`)  | Disposable experiments; nothing may depend on it    |
 | OpenSpec                | `openspec/`                                           | Tool-managed; native workspace stays at repo root   |
 | Integration contract    | `docs/openapi.yaml`                                   | Outbound remote-shop contract, not an inbound API   |
 | Database migrations     | `app-code/app/database/migrations/`                   | Laravel migrations; no separate `docs/database/` SQL |

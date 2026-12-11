@@ -1,4 +1,4 @@
-[Back to README](../../README.md) · [Documentation index](../README.md) · [Document conventions](../DOCUMENTS.md)
+[← Document Conventions](../DOCUMENTS.md) · [Back to README](../../README.md) · [Project Rules →](../RULES.md)
 
 # Architecture Decision Records
 
@@ -9,6 +9,7 @@ Durable decision history. Path pattern: `docs/adr/<YYYY>/<MM>/<NNNN>-<short-titl
 | [0001](2026/10/0001-canonical-documentation-structure.md)            | 2026-10-22 | Accepted | Canonical documentation structure and single architecture file |
 | [0002](2026/10/0002-cache-only-shop-language-data.md)                 | 2026-10-27 | Accepted | Cache shop-language option rows as scalar arrays |
 | [0003](2026/10/0003-recover-stale-product-export-status.md)            | 2026-10-28 | Accepted | Recover stale product export states without automatic retries |
+| [0004](2026/12/0004-local-agent-files-and-root-playground.md)        | 2026-12-11 | Accepted | Local-only agent files, root playground, no AI Factory paths |
 
 ## See Also
 

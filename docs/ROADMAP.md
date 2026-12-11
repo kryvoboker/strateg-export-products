@@ -1,4 +1,4 @@
-[← Security](SECURITY.md) · [Back to README](../README.md) · [Project Rules →](RULES.md)
+[← Security](SECURITY.md) · [Back to README](../README.md) · [Document Conventions →](DOCUMENTS.md)
 
 # Project Roadmap
 
@@ -11,8 +11,8 @@
 - [x] **Multilingual content and SEO** — AI-backed translation with caching, SEO URL synchronization for all active shop languages.
 - [x] **Export, update, delete, restore** — queued workflows with external IDs, local and external backups.
 - [x] **OpenCart token lifecycle** — session token login, reuse, and refresh (see `opencart-api-token-lifecycle.md`).
-- [ ] **Idempotent OpenCart product import** — transactional upsert keyed by model/EAN on the shop side (plan: `plans/2026-09-28-opencart-product-api-upload.md`).
-- [ ] **Security hardening** — protect shop credentials at rest and review panel access (see `SECURITY.md`).
+- [ ] **Idempotent OpenCart product import** — transactional upsert keyed by model/EAN on the shop side (local plan `docs/plans/2026-09-28-opencart-product-api-upload.md`, not in git).
+- [ ] **Security hardening** — protect shop credentials at rest and add panel authorization (see `SECURITY.md`).
 - [ ] **Test coverage for critical workflows** — binding, export payloads, and backup restore flows.
 - [ ] **Additional shop connectors** — configurable API adapters beyond OpenCart-like shops.
 

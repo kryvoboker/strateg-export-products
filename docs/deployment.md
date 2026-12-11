@@ -1,4 +1,4 @@
-[Back to README](../README.md) · [Documentation index](README.md) · [Configuration](configuration.md)
+[← Configuration](configuration.md) · [Back to README](../README.md) · [Testing →](testing.md)
 
 # Deployment
 

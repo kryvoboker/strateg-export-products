@@ -2,11 +2,7 @@
 
 # Remote API Integration
 
-## Application API status
-
-The repository does not define an inbound JSON API: it has no `routes/api.php`. The administration interface is provided by Filament and Livewire. The checked-in [OpenAPI specification](openapi.yaml) describes the application's configurable outbound integration with remote shops; it is not an OpenAPI contract for inbound endpoints served by this Laravel application.
-
-This page explains how the outbound integration is configured. The Swagger-readable contract is in [openapi.yaml](openapi.yaml).
+This page explains how the outbound integration with remote shops is configured. The application has no inbound API (see [API reference](api.md)); the Swagger-readable outbound contract is in [openapi.yaml](openapi.yaml).
 
 ## Remote request prerequisites
 

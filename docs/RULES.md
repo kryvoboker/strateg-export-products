@@ -1,4 +1,4 @@
-[← Roadmap](ROADMAP.md) · [Back to README](../README.md)
+[← Decisions (ADR)](adr/README.md) · [Back to README](../README.md)
 
 # Project Rules
 

@@ -1,4 +1,4 @@
-[Back to README](../README.md) · [Documentation index](README.md) · [Setup and operations](setup/README.md)
+[← Deployment](deployment.md) · [Back to README](../README.md) · [API Reference →](api.md)
 
 # Testing
 

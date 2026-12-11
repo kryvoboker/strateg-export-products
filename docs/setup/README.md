@@ -1,8 +1,8 @@
-[Back to README](../../README.md) · [Documentation index](../README.md) · [Agent rules](../../AGENTS.md)
+[← Documentation Index](../README.md) · [Back to README](../../README.md) · [Getting Started →](../getting-started.md)
 
 # Setup and Operations
 
-Read this guide at the start of every work session, then apply the rules in [AGENTS.md](../../AGENTS.md).
+Read this guide at the start of every work session, then apply the [project rules](../RULES.md).
 
 ## Environment
 
@@ -37,7 +37,7 @@ Run these checks when onboarding or when tool health is stale. Installation outp
 | Tool       | Run on | Check                                                                     | Expected result                                                           |
 |------------|--------|---------------------------------------------------------------------------|---------------------------------------------------------------------------|
 | Beads      | host   | `bd where`                                                                | Workspace is this repository's `.beads`, prefix `strateg-export-products` |
-| Local Mem0 | host   | `local-mem0 search "<topic>"`                                             | JSON `results` payload, exit code 0                                       |
+| Local Mem0 | host   | `agent remote-mem0-search "<topic>"`                                      | JSON `results` payload, exit code 0                                       |
 | OpenSpec   | host   | `openspec list`                                                           | Lists changes or reports none                                             |
 | Graphify   | host   | `graphify --help`                                                         | Command list; `graphify-out/` is created by `graphify update .`           |
 | Context7   | host   | `npx ctx7@latest library "<official library name>" "<specific question>"` | Library IDs returned                                                      |
@@ -46,7 +46,7 @@ Notes:
 
 - Run Local Mem0, Graphify, and Context7 on the host, not in Docker.
 - Beads is limited to this repository. Never read or modify another project's Beads data.
-- `graphify-out/` does not exist yet; build it with `graphify update .` before using `graphify query`.
+- Refresh `graphify-out/` with `graphify update .` after code changes; `graphify query` reads it.
 - A missing Dolt remote warning from Beads is expected in the local-only profile.
 
 ## Beads Basics
@@ -66,5 +66,5 @@ Conservative, local-only. Do not commit, push, pull, or sync unless explicitly r
 ## See Also
 
 - [Documentation index](../README.md) — all documents and owners.
-- [Document conventions](../DOCUMENTS.md) — canonical sources and AI Factory paths.
+- [Document conventions](../DOCUMENTS.md) — canonical sources and artifact locations.
 - [Getting Started](../getting-started.md) — start the containers.

@@ -33,6 +33,6 @@ The API Update Settings tab provides Skip, Delete, and Update modes for each fie
 
 ## See Also
 
-- [Documentation Contents](../README.md) — complete documentation index.
+- [Documentation index](README.md) — all documents.
 - [Product Updates](product-update-batch-resource.md) — update batches.
 - [Stores](shop-resource.md) — store integrations.

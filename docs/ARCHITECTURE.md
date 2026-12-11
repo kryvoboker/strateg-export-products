@@ -106,6 +106,8 @@ The complete function and method inventory is maintained in [`docs/supports.md`]
 ### Presentation Module
 - Main code:
   - `app-code/app/app/Filament/Resources/*`
+  - `Services/Products/ProductEditStateBuilderService` (shared edit-state hydration for the catalog edit page and the import-item edit modal)
+  - `Services/Products/ProductResourceOptionsService` (cached shop-scoped select options)
 - Responsibility:
   - render admin resources
   - collect action input
@@ -141,6 +143,7 @@ The complete function and method inventory is maintained in [`docs/supports.md`]
 ### Export Module
 - Main code:
   - `ProcessProductExportItemJob`
+  - `ProductExportQueueService` (export and retry queue preparation for batch and item actions)
   - `ProductPayloadBuilderService`
   - `InteractsWithShopApi`
 - Responsibility:
@@ -183,6 +186,7 @@ The complete function and method inventory is maintained in [`docs/supports.md`]
 
 ### Translation And SEO Module
 - Main code:
+  - `ProcessProductTranslationJob`
   - `AiTranslationService`
   - `ProductImportPayloadTranslationService`
   - `ProductShopBindingService`
@@ -235,7 +239,7 @@ The complete function and method inventory is maintained in [`docs/supports.md`]
 - `spme_*_batches` and `spme_*_items` tables are not audit noise. They are operational state and must stay accurate.
 - `spme_product_backups` is the source of truth for restore operations.
 - `options.last_error` + `options.error_log_path` on batch tables are the operator-facing error audit contract for import/update/delete preparation flows.
-- Detailed batch error text should live in a public storage snapshot written by one shared service, not be reconstructed ad hoc in Filament resources.
+- Detailed batch error text lives in a public storage snapshot (`storage/app/public/logs/product-batches/...`) written by `ProductBatchErrorAuditService`, not reconstructed ad hoc in Filament resources.
 
 ## Investigation Guide
 
@@ -294,6 +298,22 @@ Questions:
 - Is there an unused valid backup?
 - Is it a local snapshot or external snapshot?
 - Is restore targeting local product state or remote shop state?
+
+### If batch and item actions behave differently
+Every surface that enqueues the same workflow must delegate to the same queue service. Compare:
+
+| Workflow | Queue service | Surfaces that must match | Job |
+|---|---|---|---|
+| Bind | `ProductShopBindingQueueService` | `ProductImportBatchesTable`, `ProductImportItemsRelationManager` | `ProcessProductShopBindingJob` |
+| Export / retry | `ProductExportQueueService` | `ProductImportBatchesTable`, `ProductImportItemsRelationManager` | `ProcessProductExportItemJob` |
+| Update | `ProductUpdateQueueService` | `ProductUpdateBatchesTable`, `ProductUpdateItemsRelationManager`, `ProductsTable`, `EditProduct` | `ProcessProductUpdateItemJob` |
+| Delete / retry | `ProductDeleteQueueService` | `ProductDeletesTable`, `ProductDeleteItemsRelationManager` | `ProcessProductDeleteItemJob` |
+| Restore | `ProductRestoreQueueService` | `ProductsTable`, `ProductImportItemsRelationManager` | `ProcessCatalogProductRestoreBatchJob`, `ProcessProductRestoreBatchJob` |
+
+Repeated shop/binding read lookups in these surfaces belong in `ProductShop` and `Shop` helpers.
+
+### If the edit form shows stale options or raw `#id` labels
+Start with `ProductResourceOptionsService`, `ProductEditStateBuilderService`, `ProductForm`, `ProductImportItemsRelationManager`, and `EditProduct`. Stale options right after binding usually mean the shop cache was not invalidated after commit; raw `#id` before binding usually means the label fallback skipped an existing `NULL`-language or cross-language description row.
 
 ### If translations or SEO are broken
 Start with:
@@ -382,7 +402,7 @@ final class ProductShopBindingService
 - ❌ Treating `spme_*_batches` and `spme_*_items` as disposable temporary data.
 
 ## Patch Awareness
-Always review `docs/patches/` before changing binding, translation, SEO, or shop-language behavior. Those notes document high-severity regressions that already happened in this codebase and show where hidden invariants live.
+Always review `docs/patches/` (local-only, not in git) before changing binding, translation, SEO, or shop-language behavior. Those notes document high-severity regressions that already happened in this codebase and show where hidden invariants live.
 
 ## See Also
 - [Getting Started](getting-started.md) — start the local environment.

@@ -1,4 +1,4 @@
-[Back to README](../README.md) · [Documentation index](README.md) · [Remote API Integration](remote-api-integration.md)
+[← Testing](testing.md) · [Back to README](../README.md) · [Helper Functions →](helpers.md)
 
 # API Reference
 
@@ -13,20 +13,9 @@ The application does not expose an integration API. It has no `routes/api.php`; 
 
 ## Outbound Integration
 
-The application is an API client of external shops. Endpoint paths are configured per shop and are not fixed by this project.
+The application is an API client of external shops. Endpoint paths, credentials, and the OpenCart session token are configured per shop:
 
-| Shop field                                                              | Purpose                                     |
-|-------------------------------------------------------------------------|---------------------------------------------|
-| `api_url`, `base_url`                                                   | Remote API base URL                         |
-| `part_api_url_login`                                                    | Authentication endpoint                     |
-| `part_api_url_export_prods`, `part_api_url_update_prods`                | Export and update endpoints                 |
-| `part_api_url_restore_prods`, `part_api_url_delete_prods`               | Restore and delete endpoints                |
-| `api_token`, `options.api_username`                                     | Credentials for the login request           |
-| `options.auth_api_token`                                                | Reused OpenCart session token               |
-
-Authentication for OpenCart-like shops uses a session token that is reused and refreshed on rejection. A non-empty remote `error` or `warning` is treated as a failed response even when the HTTP status is successful. Details:
-
-- [Remote API Integration](remote-api-integration.md) — implemented operations and status.
+- [Remote API Integration](remote-api-integration.md) — shop fields, endpoint resolution, implemented operations, and failure handling.
 - [OpenCart API Token Lifecycle](opencart-api-token-lifecycle.md) — login, reuse, and refresh.
 - [OpenAPI specification](openapi.yaml) — logical operation contract. The remote shop's real contract remains authoritative.
 

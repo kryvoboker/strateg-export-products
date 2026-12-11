@@ -28,6 +28,6 @@ Total: 3 pages.
 
 ## See Also
 
-- [Documentation Contents](../README.md) — complete documentation index.
+- [Documentation index](README.md) — all documents.
 - [Stores](shop-resource.md) — related administration settings.
 - [Product Catalog](product-resource.md) — catalog workflows.

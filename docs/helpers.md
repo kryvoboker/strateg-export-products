@@ -1,4 +1,4 @@
-[← Configuration](configuration.md) · [Back to README](../README.md) · [Supports Reference →](supports.md)
+[← API Reference](api.md) · [Back to README](../README.md) · [Supports Reference →](supports.md)
 
 # Helper Functions
 
@@ -17,6 +17,7 @@ The file app-code/app/app/Supports/helpers.php is loaded through autoload.files 
 | normalize_nullable_trimmed_str | Returns a normalized string or null                        |
 | nullable_string                | Converts a scalar to a trimmed string or null              |
 | resolve_string                 | Returns a string or the fallback                           |
+| string_to_array                | Splits a string by a separator into trimmed non-empty items |
 
 ## HTML and URLs
 
