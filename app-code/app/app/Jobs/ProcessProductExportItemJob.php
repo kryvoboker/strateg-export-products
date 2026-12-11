@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Jobs;
 
 use App\Enums\Product\Export\ProductExportItemsStatusEnum;
-use App\Enums\Product\Import\ProductImportBatchesStatusEnum;
 use App\Jobs\Traits\InteractsWithShopApi;
 use App\Models\Products\Exports\ProductExportItem;
 use App\Models\Products\Imports\ProductImportBatch;
@@ -13,6 +12,7 @@ use App\Models\Products\Product;
 use App\Models\Products\ProductShop;
 use App\Models\Shops\Shop;
 use App\Services\Products\Payload\ProductPayloadBuilderService;
+use App\Services\Products\ProductExportBatchStatusService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -22,6 +22,7 @@ use Illuminate\Http\Client\Response;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -47,15 +48,16 @@ class ProcessProductExportItemJob implements ShouldQueue
             return;
         }
 
+        if (! $this->claimForExecution($product_export_item)) {
+            return;
+        }
+
+        $product_export_item->refresh();
+        $this->syncBatchStatusByExportItems($product_export_item);
+
         $payload    = is_array($product_export_item->payload) ? $product_export_item->payload : [];
         $shop_id    = (int) Arr::get($payload, 'shop_id', 0);
         $product_id = (int) ($product_export_item->product_id ?? 0);
-
-        $product_export_item->update([
-            'status'        => ProductExportItemsStatusEnum::PROCESSING->value,
-            'error_message' => null,
-            'processed_at'  => null,
-        ]);
 
         try {
             if ($shop_id <= 0 || $product_id <= 0) {
@@ -116,6 +118,90 @@ class ProcessProductExportItemJob implements ShouldQueue
                 ],
             ]);
         } catch (Throwable $exception) {
+            $product_export_item->update([
+                'status'        => ProductExportItemsStatusEnum::FAILED->value,
+                'error_message' => Str::limit(Str::trim($exception->getMessage()), 10000),
+                'processed_at'  => now(),
+            ]);
+
+            $this->writeFailureLogBestEffort($exception, $product_id, $shop_id);
+        } finally {
+            $this->syncBatchStatusByExportItems($product_export_item);
+        }
+    }
+
+    public function failed(?Throwable $exception): void
+    {
+        $product_export_item = ProductExportItem::query()
+            ->whereKey($this->product_export_item_id)
+            ->whereIn('status', [
+                ProductExportItemsStatusEnum::QUEUED->value,
+                ProductExportItemsStatusEnum::PROCESSING->value,
+            ])
+            ->first();
+
+        if (! $product_export_item instanceof ProductExportItem) {
+            return;
+        }
+
+        $error_message = $exception === null
+            ? 'Export job failed after exhausting its allowed attempts.'
+            : Str::limit(Str::trim($exception->getMessage()), 10000);
+
+        $product_export_item->update([
+            'status'        => ProductExportItemsStatusEnum::FAILED->value,
+            'error_message' => $error_message,
+            'processed_at'  => now(),
+        ]);
+
+        $this->syncBatchStatusByExportItems($product_export_item);
+
+        try {
+            Log::channel('stack')->error('Product export queue job failed permanently', [
+                'product_export_item_id' => $this->product_export_item_id,
+                'message'                => $error_message,
+            ]);
+        } catch (Throwable) {
+        }
+    }
+
+    private function claimForExecution(ProductExportItem $product_export_item): bool
+    {
+        return DB::transaction(function () use ($product_export_item): bool {
+            $locked_item = ProductExportItem::query()
+                ->whereKey($product_export_item->id)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $locked_item instanceof ProductExportItem || ! in_array($locked_item->status, [
+                ProductExportItemsStatusEnum::QUEUED->value,
+                ProductExportItemsStatusEnum::PROCESSING->value,
+            ], true)) {
+                return false;
+            }
+
+            $payload = is_array($locked_item->payload) ? $locked_item->payload : [];
+            if (isset($payload['execution_claimed_at'])) {
+                return false;
+            }
+
+            $locked_item->update([
+                'status'        => ProductExportItemsStatusEnum::PROCESSING->value,
+                'error_message' => null,
+                'processed_at'  => null,
+                'payload'       => [
+                    ...$payload,
+                    'execution_claimed_at' => now()->toDateTimeString(),
+                ],
+            ]);
+
+            return true;
+        });
+    }
+
+    private function writeFailureLogBestEffort(Throwable $exception, int $product_id, int $shop_id): void
+    {
+        try {
             Log::channel('stack')->error('Failed to export product with id ' . $product_id . ' for shop with id ' . $shop_id, [
                 'error_msg'  => $exception->getMessage(),
                 'file'       => $exception->getFile(),
@@ -123,14 +209,7 @@ class ProcessProductExportItemJob implements ShouldQueue
                 'product_id' => $product_id,
                 'shop_id'    => $shop_id,
             ]);
-
-            $product_export_item->update([
-                'status'        => ProductExportItemsStatusEnum::FAILED->value,
-                'error_message' => Str::limit(Str::trim($exception->getMessage()), 10000),
-                'processed_at'  => now(),
-            ]);
-        } finally {
-            $this->syncBatchStatusByExportItems($product_export_item);
+        } catch (Throwable) {
         }
     }
 
@@ -395,52 +474,6 @@ class ProcessProductExportItemJob implements ShouldQueue
             return;
         }
 
-        $batch = ProductImportBatch::query()->find($batchable_id);
-        if ($batch === null) {
-            return;
-        }
-
-        $status_counters    = ProductExportItem::getBatchableStatusCounters(ProductImportBatch::class, $batchable_id);
-        $total_export_items = $status_counters['total'] ?? 0;
-        if ($total_export_items <= 0) {
-            return;
-        }
-        $processing_count = $status_counters['processing'] ?? 0;
-        $failed_count     = $status_counters['failed'] ?? 0;
-        $exported_count   = $status_counters['exported'] ?? 0;
-
-        if ($processing_count > 0) {
-            $batch->update([
-                'status'  => ProductImportBatchesStatusEnum::PROCESSING->value,
-                'options' => [
-                    ...($batch->options ?? []),
-                    'export_state'          => 'processing',
-                    'export_total_items'    => $total_export_items,
-                    'export_exported_items' => $exported_count,
-                    'export_failed_items'   => $failed_count,
-                    'export_finished_at'    => null,
-                ],
-            ]);
-
-            return;
-        }
-
-        $final_status = match (true) {
-            $failed_count > 0 && $exported_count > 0   => ProductImportBatchesStatusEnum::PARTIAL_FAILED->value,
-            $failed_count > 0 && $exported_count === 0 => ProductImportBatchesStatusEnum::FAILED->value,
-            default                                    => ProductImportBatchesStatusEnum::COMPLETED->value,
-        };
-
-        $batch->update([
-            'status'  => $final_status,
-            'options' => [
-                ...($batch->options ?? []),
-                'export_state'          => 'finished',
-                'export_total_items'    => $total_export_items,
-                'export_exported_items' => $exported_count,
-                'export_failed_items'   => $failed_count,
-                'export_finished_at'    => now()->toDateTimeString(),
-            ],
-        ]);
+        app(ProductExportBatchStatusService::class)->recalculate($batchable_id);
     }
 }

@@ -7,12 +7,12 @@ namespace App\Services\Api\Telegram;
 use App\Enums\Telegram\TelegramChatMessageActionEnum;
 use Exception;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 use Longman\TelegramBot\Entities\File;
 use Longman\TelegramBot\Entities\ServerResponse;
 use Longman\TelegramBot\Entities\Update;
 use Longman\TelegramBot\Exception\TelegramException;
 use Longman\TelegramBot\Request;
-use Storage;
 
 final class ApiTelegramMessageService
 {
@@ -22,9 +22,9 @@ final class ApiTelegramMessageService
      *
      * @param  int  $chat_id  Chat identifier
      * @param  array  $params  Additional parameters for the message
-     * @return ServerResponse Response from Telegram API or null on error
      *
      * @throws TelegramException
+     * @return ServerResponse Response from Telegram API or null on error
      */
     public function sendMessage(int $chat_id, array $params): ServerResponse
     {
@@ -51,7 +51,7 @@ final class ApiTelegramMessageService
                 'Retrying to send message without formatting',
                 [
                     'chat_id' => $chat_id,
-                ]
+                ],
             );
 
             // Retry sending without formatting
@@ -63,12 +63,12 @@ final class ApiTelegramMessageService
         }
 
         Log::channel('stack')->error(
-            'Telegram sendMessage error: '.$server_response->getDescription(),
+            'Telegram sendMessage error: ' . $server_response->getDescription(),
             [
                 'error_code' => $server_response->getErrorCode(),
                 'chat_id'    => $chat_id,
                 'params'     => $params,
-            ]
+            ],
         );
 
         return Request::emptyResponse();
@@ -181,13 +181,13 @@ final class ApiTelegramMessageService
             }
 
             Log::channel('stack')->error(
-                'Telegram sendDocument error: '.$server_response->getDescription(),
+                'Telegram sendDocument error: ' . $server_response->getDescription(),
                 [
                     'error_code' => $server_response->getErrorCode(),
                     'chat_id'    => $chat_id,
                     'filename'   => $filename,
                     'params'     => $params,
-                ]
+                ],
             );
 
             return Request::emptyResponse();
@@ -206,9 +206,9 @@ final class ApiTelegramMessageService
      * Download and save photos from message
      *
      *
-     * @return array|null ['photo' => path, 'caption' => caption] or null
      *
      * @throws TelegramException
+     * @return array|null ['photo' => path, 'caption' => caption] or null
      */
     public function downloadPhotosFromUpdate(Update $update): ?array
     {
@@ -226,7 +226,7 @@ final class ApiTelegramMessageService
         $response = Request::getFile(['file_id' => $file_id]);
 
         if (! $response->isOk()) {
-            throw new TelegramException('Failed to get file info: '.$response->getDescription());
+            throw new TelegramException('Failed to get file info: ' . $response->getDescription());
         }
 
         $file      = $response->getResult();
@@ -245,8 +245,8 @@ final class ApiTelegramMessageService
 
         // Generate unique filename
         $extension    = pathinfo($file_path, PATHINFO_EXTENSION) ?: 'jpg';
-        $filename     = $photo->getFileUniqueId().'.'.$extension;
-        $storage_path = 'telegram/photos/'.date('Y/m/').$filename;
+        $filename     = $photo->getFileUniqueId() . '.' . $extension;
+        $storage_path = 'telegram/photos/' . date('Y/m/') . $filename;
         $directory    = dirname($storage_path);
         $message      = get_telegram_message($update);
 
@@ -268,9 +268,9 @@ final class ApiTelegramMessageService
      * Download and save document from message
      *
      *
-     * @return array|null ['document' => path, 'caption' => caption] or null
      *
      * @throws TelegramException
+     * @return array|null ['document' => path, 'caption' => caption] or null
      */
     public function downloadDocumentFromUpdate(Update $update): ?array
     {
@@ -282,7 +282,7 @@ final class ApiTelegramMessageService
         $response = Request::getFile(['file_id' => $file_id]);
 
         if (! $response->isOk()) {
-            throw new TelegramException('Failed to get file info: '.$response->getDescription());
+            throw new TelegramException('Failed to get file info: ' . $response->getDescription());
         }
 
         /** @var File $file */
@@ -305,15 +305,15 @@ final class ApiTelegramMessageService
         if ($original_name === '') {
             $original_name = 'document';
         }
-        $extension     = pathinfo($file_path, PATHINFO_EXTENSION);
-        $filename      = $file->getFileUniqueId().'_'.$original_name;
-        $message       = get_telegram_message($update);
+        $extension = pathinfo($file_path, PATHINFO_EXTENSION);
+        $filename  = $file->getFileUniqueId() . '_' . $original_name;
+        $message   = get_telegram_message($update);
 
-        if ($extension && ! str_ends_with($filename, '.'.$extension)) {
-            $filename .= '.'.$extension;
+        if ($extension && ! str_ends_with($filename, '.' . $extension)) {
+            $filename .= '.' . $extension;
         }
 
-        $storage_path = 'telegram/documents/'.date('Y/m/').$filename;
+        $storage_path = 'telegram/documents/' . date('Y/m/') . $filename;
         $directory    = dirname($storage_path);
 
         // Create directory if not exists
@@ -334,9 +334,9 @@ final class ApiTelegramMessageService
      * Download all photos and documents from update
      *
      *
-     * @return array ['photos' => [...paths], 'documents' => [...paths]]
      *
      * @throws TelegramException
+     * @return array ['photos' => [...paths], 'documents' => [...paths]]
      */
     public function downloadAllFilesFromUpdate(Update $update): array
     {
@@ -370,9 +370,9 @@ final class ApiTelegramMessageService
      * Download and save voice message from update
      *
      *
-     * @return string|null Saved file path or null
      *
      * @throws TelegramException
+     * @return string|null Saved file path or null
      */
     public function downloadVoiceFromUpdate(Update $update): ?string
     {
@@ -385,7 +385,7 @@ final class ApiTelegramMessageService
         $response = Request::getFile(['file_id' => $file_id]);
 
         if (! $response->isOk()) {
-            throw new TelegramException('Failed to get voice file info: '.$response->getDescription());
+            throw new TelegramException('Failed to get voice file info: ' . $response->getDescription());
         }
 
         /** @var File $file */
@@ -405,8 +405,8 @@ final class ApiTelegramMessageService
 
         // Generate unique filename (voice messages are typically OGG format)
         $extension    = pathinfo($file_path, PATHINFO_EXTENSION) ?: 'ogg';
-        $filename     = $file->getFileUniqueId().'.'.$extension;
-        $storage_path = 'telegram/voices/'.date('Y/m/').$filename;
+        $filename     = $file->getFileUniqueId() . '.' . $extension;
+        $storage_path = 'telegram/voices/' . date('Y/m/') . $filename;
         $directory    = dirname($storage_path);
 
         // Create directory if not exists
@@ -454,11 +454,11 @@ final class ApiTelegramMessageService
             }
 
             Log::channel('stack')->error(
-                'Telegram sendVoice error: '.$server_response->getDescription(),
+                'Telegram sendVoice error: ' . $server_response->getDescription(),
                 [
                     'error_code' => $server_response->getErrorCode(),
                     'chat_id'    => $chat_id,
-                ]
+                ],
             );
 
             return Request::emptyResponse();
@@ -477,9 +477,9 @@ final class ApiTelegramMessageService
      * Download and save video message from update
      *
      *
-     * @return array|null ['video' => path, 'caption' => caption] or null
      *
      * @throws TelegramException
+     * @return array|null ['video' => path, 'caption' => caption] or null
      */
     public function downloadVideoFromUpdate(Update $update): ?array
     {
@@ -492,7 +492,7 @@ final class ApiTelegramMessageService
         $response = Request::getFile(['file_id' => $file_id]);
 
         if (! $response->isOk()) {
-            throw new TelegramException('Failed to get video file info: '.$response->getDescription());
+            throw new TelegramException('Failed to get video file info: ' . $response->getDescription());
         }
 
         /** @var File $file */
@@ -513,8 +513,8 @@ final class ApiTelegramMessageService
 
         // Generate unique filename
         $extension    = pathinfo($file_path, PATHINFO_EXTENSION) ?: 'mp4';
-        $filename     = $file->getFileUniqueId().'_'.($file_name !== '' ? $file_name : '.'.$extension);
-        $storage_path = 'telegram/videos/'.date('Y/m/').$filename;
+        $filename     = $file->getFileUniqueId() . '_' . ($file_name !== '' ? $file_name : '.' . $extension);
+        $storage_path = 'telegram/videos/' . date('Y/m/') . $filename;
         $directory    = dirname($storage_path);
 
         // Create directory if not exists
@@ -565,12 +565,12 @@ final class ApiTelegramMessageService
             }
 
             Log::channel('stack')->error(
-                'Telegram sendVideo error: '.$server_response->getDescription(),
+                'Telegram sendVideo error: ' . $server_response->getDescription(),
                 [
                     'error_code' => $server_response->getErrorCode(),
                     'chat_id'    => $chat_id,
                     'params'     => $params,
-                ]
+                ],
             );
 
             return Request::emptyResponse();

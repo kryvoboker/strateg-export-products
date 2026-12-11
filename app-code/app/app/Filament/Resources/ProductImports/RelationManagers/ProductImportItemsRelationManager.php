@@ -18,22 +18,17 @@ use App\Models\Products\Imports\ProductImportBatch;
 use App\Models\Products\Imports\ProductImportItem;
 use App\Models\Products\Product;
 use App\Models\Products\ProductBackups;
-use App\Models\Products\ProductDescription;
-use App\Models\Products\ProductDiscount;
-use App\Models\Products\ProductImage;
 use App\Models\Products\ProductShop;
-use App\Models\Products\ProductSpecial;
 use App\Models\Products\ProductToAttribute;
 use App\Models\Products\ProductToManufacturerBrand;
-use App\Models\Seo\SeoUrl;
 use App\Models\Shops\Shop;
 use App\Models\Shops\ShopLanguage;
-use App\Services\Products\ProductEditStateBuilderService;
 use App\Services\Products\ProductEditPersistenceService;
+use App\Services\Products\ProductEditStateBuilderService;
 use App\Services\Products\ProductExportQueueService;
+use App\Services\Products\ProductResourceOptionsService;
 use App\Services\Products\ProductRestoreQueueService;
 use App\Services\Products\ProductShopBindingQueueService;
-use App\Services\Products\ProductResourceOptionsService;
 use App\Supports\Services\Products\ProductBackupRestoreService;
 use App\Supports\Services\Products\ProductDeleteQueueService;
 use App\Supports\Services\Products\ProductShopBindingService;
@@ -97,8 +92,7 @@ class ProductImportItemsRelationManager extends RelationManager
                     'product.productToManufacturerBrand.manufacturer.descriptions',
                     'product.productToManufacturerBrand.brand.descriptions',
                 ])
-                    /** @phpstan-ignore-next-line */
-                    ->where('product_import_batch_id', (int) $this->getOwnerRecord()->id)
+                    ->where('product_import_batch_id', (int) $this->getOwnerRecord()->id),
             )
             ->columns([
                 TextColumn::make('id')
@@ -106,7 +100,7 @@ class ProductImportItemsRelationManager extends RelationManager
                     ->sortable(),
                 TextColumn::make('status')
                     ->label(__('admin/product_imports/batches.columns.item_status'))
-                    ->formatStateUsing(fn (string $state): string => __('admin/product_imports/batches.item_statuses.'.$state))
+                    ->formatStateUsing(fn (string $state): string => __('admin/product_imports/batches.item_statuses.' . $state))
                     ->badge()
                     ->colors([
                         'gray'    => fn (string $state): bool => $state === ProductImportItemsStatusEnum::NEW->value,
@@ -123,7 +117,7 @@ class ProductImportItemsRelationManager extends RelationManager
                     ->sortable(),
                 TextColumn::make('product.product_name')
                     ->label('Назва товару')
-                    ->state(static fn (ProductImportItem $record): string => (string) ($record->product?->product_name ?? '#'.(int) ($record->product_id ?? 0)))
+                    ->state(static fn (ProductImportItem $record): string => (string) ($record->product?->product_name ?? '#' . (int) ($record->product_id ?? 0)))
                     ->wrap(),
                 TextColumn::make('product.model')
                     ->label('Model')
@@ -170,7 +164,7 @@ class ProductImportItemsRelationManager extends RelationManager
                             ProductExportItemsStatusEnum::PARTIAL_FAILED->value,
                         ], true),
                     ])
-                    ->formatStateUsing(fn (string $state): string => __('admin/product_imports/batches.export_item_statuses.'.$state)),
+                    ->formatStateUsing(fn (string $state): string => __('admin/product_imports/batches.export_item_statuses.' . $state)),
                 TextColumn::make('bound_shops')
                     ->label(__('admin/product_imports/batches.columns.bound_shops'))
                     ->wrap()
@@ -233,7 +227,7 @@ class ProductImportItemsRelationManager extends RelationManager
                     ->query(fn (Builder $query, array $data): Builder => self::applyBatchSearchFieldsQuery(
                         $query,
                         $data,
-                        (int) $this->getTypedOwnerRecord()->id
+                        (int) $this->getTypedOwnerRecord()->id,
                     )),
                 SelectFilter::make('status')
                     ->label(__('admin/product_imports/batches.columns.item_status'))
@@ -287,19 +281,19 @@ class ProductImportItemsRelationManager extends RelationManager
                         $payload = $record->payload;
 
                         if (! is_array($payload) || $payload === []) {
-                            return new HtmlString('<p>'.__('admin/product_imports/batches.messages.payload_is_empty').'</p>');
+                            return new HtmlString('<p>' . __('admin/product_imports/batches.messages.payload_is_empty') . '</p>');
                         }
 
                         $formatted_json = json_encode(
                             Arr::sortRecursive($payload),
-                            JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+                            JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES,
                         );
 
                         return new HtmlString(
                             '<div class="w-full rounded-lg bg-gray-50 dark:bg-gray-800 p-4">'
-                            .'<pre class="w-full text-sm text-gray-800 dark:text-gray-200 overflow-x-auto whitespace-pre-wrap">'
-                            .e($formatted_json)
-                            .'</pre></div>'
+                            . '<pre class="w-full text-sm text-gray-800 dark:text-gray-200 overflow-x-auto whitespace-pre-wrap">'
+                            . e($formatted_json)
+                            . '</pre></div>',
                         );
                     })
                     ->action(static fn (): null => null),
@@ -341,7 +335,7 @@ class ProductImportItemsRelationManager extends RelationManager
                                             ->label(__('admin/product_imports/batches.product_edit.fields.bind_shop_id'))
                                             ->options(fn (callable $get, ProductImportItem $record): array => $this->getAvailableShopOptionsForProduct(
                                                 (int) ($record->product_id ?? 0),
-                                                (int) ($get('bind_shop_id') ?? 0)
+                                                (int) ($get('bind_shop_id') ?? 0),
                                             ))
                                             ->live()
                                             ->afterStateUpdated(function ($state, callable $set, callable $get): void {
@@ -678,7 +672,7 @@ class ProductImportItemsRelationManager extends RelationManager
                             [$product_id],
                             $shop_ids,
                             'product_import_items',
-                            is_numeric(auth()->id()) ? (int) auth()->id() : null
+                            is_numeric(auth()->id()) ? (int) auth()->id() : null,
                         );
 
                         Notification::make()
@@ -762,7 +756,7 @@ class ProductImportItemsRelationManager extends RelationManager
                                 $product_ids,
                                 $shop_ids,
                                 'product_import_items',
-                                is_numeric(auth()->id()) ? (int) auth()->id() : null
+                                is_numeric(auth()->id()) ? (int) auth()->id() : null,
                             );
 
                             Notification::make()
@@ -925,8 +919,8 @@ class ProductImportItemsRelationManager extends RelationManager
                 'product.descriptions',
                 static fn (Builder $description_query): Builder => $description_query->whereRaw(
                     'LOWER(name) LIKE ?',
-                    ['%'.$name.'%']
-                )
+                    ['%' . $name . '%'],
+                ),
             );
         }
 
@@ -935,8 +929,8 @@ class ProductImportItemsRelationManager extends RelationManager
                 'product',
                 static fn (Builder $product_query): Builder => $product_query->whereRaw(
                     'LOWER(COALESCE(model, \'\')) LIKE ?',
-                    ['%'.$model.'%']
-                )
+                    ['%' . $model . '%'],
+                ),
             );
         }
 
@@ -945,8 +939,8 @@ class ProductImportItemsRelationManager extends RelationManager
                 'product',
                 static fn (Builder $product_query): Builder => $product_query->whereRaw(
                     'LOWER(COALESCE(sku, \'\')) LIKE ?',
-                    ['%'.$sku.'%']
-                )
+                    ['%' . $sku . '%'],
+                ),
             );
         }
 
@@ -955,8 +949,8 @@ class ProductImportItemsRelationManager extends RelationManager
                 'product',
                 static fn (Builder $product_query): Builder => $product_query->whereRaw(
                     'LOWER(COALESCE(ean, \'\')) LIKE ?',
-                    ['%'.$ean.'%']
-                )
+                    ['%' . $ean . '%'],
+                ),
             );
         }
 
@@ -973,7 +967,7 @@ class ProductImportItemsRelationManager extends RelationManager
                 } else {
                     $product_shop_query->whereRaw(
                         'LOWER(COALESCE(CAST(product_shop.external_product_id AS TEXT), \'\')) LIKE ?',
-                        ['%'.Str::lower($external_product_id).'%']
+                        ['%' . Str::lower($external_product_id) . '%'],
                     );
                 }
             });
@@ -987,7 +981,7 @@ class ProductImportItemsRelationManager extends RelationManager
 
                 return $product_query->whereRaw(
                     'LOWER(COALESCE(CAST(quantity AS TEXT), \'\')) LIKE ?',
-                    ['%'.Str::lower($quantity).'%']
+                    ['%' . Str::lower($quantity) . '%'],
                 );
             });
         }
@@ -1000,7 +994,7 @@ class ProductImportItemsRelationManager extends RelationManager
 
                 return $product_query->whereRaw(
                     'LOWER(COALESCE(CAST(price AS TEXT), \'\')) LIKE ?',
-                    ['%'.Str::lower($price).'%']
+                    ['%' . Str::lower($price) . '%'],
                 );
             });
         }
@@ -1010,8 +1004,8 @@ class ProductImportItemsRelationManager extends RelationManager
                 'product.attributes.descriptions',
                 static fn (Builder $description_query): Builder => $description_query->whereRaw(
                     'LOWER(name) LIKE ?',
-                    ['%'.$attribute_name.'%']
-                )
+                    ['%' . $attribute_name . '%'],
+                ),
             );
         }
 
@@ -1020,8 +1014,8 @@ class ProductImportItemsRelationManager extends RelationManager
                 'product.productToAttributes',
                 static fn (Builder $product_to_attribute_query): Builder => $product_to_attribute_query->whereRaw(
                     'LOWER(COALESCE(text, \'\')) LIKE ?',
-                    ['%'.$attribute_value.'%']
-                )
+                    ['%' . $attribute_value . '%'],
+                ),
             );
         }
 
@@ -1030,8 +1024,8 @@ class ProductImportItemsRelationManager extends RelationManager
                 'product.categories.descriptions',
                 static fn (Builder $description_query): Builder => $description_query->whereRaw(
                     'LOWER(name) LIKE ?',
-                    ['%'.$category_name.'%']
-                )
+                    ['%' . $category_name . '%'],
+                ),
             );
         }
 
@@ -1040,8 +1034,8 @@ class ProductImportItemsRelationManager extends RelationManager
                 'product.productToManufacturerBrand.manufacturer.descriptions',
                 static fn (Builder $description_query): Builder => $description_query->whereRaw(
                     'LOWER(name) LIKE ?',
-                    ['%'.$manufacturer_name.'%']
-                )
+                    ['%' . $manufacturer_name . '%'],
+                ),
             );
         }
 
@@ -1050,8 +1044,8 @@ class ProductImportItemsRelationManager extends RelationManager
                 'product.productToManufacturerBrand.brand.descriptions',
                 static fn (Builder $description_query): Builder => $description_query->whereRaw(
                     'LOWER(name) LIKE ?',
-                    ['%'.$brand_name.'%']
-                )
+                    ['%' . $brand_name . '%'],
+                ),
             );
         }
 
@@ -1127,6 +1121,16 @@ class ProductImportItemsRelationManager extends RelationManager
 
         if ($processing_count > 0) {
             return ProductExportItemsStatusEnum::PROCESSING->value;
+        }
+
+        $queued_count = ProductExportItem::query()
+            ->forBatchable(ProductImportBatch::class, $batch_id)
+            ->where('product_id', $product_id)
+            ->where('status', ProductExportItemsStatusEnum::QUEUED->value)
+            ->count();
+
+        if ($queued_count > 0) {
+            return ProductExportItemsStatusEnum::QUEUED->value;
         }
 
         $failed_count = ProductExportItem::query()
@@ -1288,7 +1292,7 @@ class ProductImportItemsRelationManager extends RelationManager
                         $batch_id,
                         (int) $target_product->id,
                         (array) ($record->payload ?? []),
-                        ProductImportItemsStatusEnum::SUCCESSED->value
+                        ProductImportItemsStatusEnum::SUCCESSED->value,
                     );
 
                     $this->syncBatchTotalItems($batch_id);
@@ -1341,7 +1345,7 @@ class ProductImportItemsRelationManager extends RelationManager
                 continue;
             }
 
-            Arr::set($form_data, 'attributes_selected_by_language.'.$shop_language_id, []);
+            Arr::set($form_data, 'attributes_selected_by_language.' . $shop_language_id, []);
 
             $this->safeLogInfo('[FIX] Cleared selected attributes because custom attribute names are present', [
                 'product_id'       => $product_id > 0 ? $product_id : null,
@@ -1491,7 +1495,7 @@ class ProductImportItemsRelationManager extends RelationManager
         }
 
         [$category_paths, $duplicate_category_paths] = $this->parseHierarchyPathsWithDuplicates(
-            (string) Arr::get($data, 'categories_custom_paths', '')
+            (string) Arr::get($data, 'categories_custom_paths', ''),
         );
 
         if ($duplicate_category_paths !== []) {
@@ -1549,7 +1553,7 @@ class ProductImportItemsRelationManager extends RelationManager
                         continue;
                     }
 
-                    $pair_key = ($resolved_shop_language_id ?? 0).':'.$resolved_attribute_id;
+                    $pair_key = ($resolved_shop_language_id ?? 0) . ':' . $resolved_attribute_id;
                     if (array_key_exists($pair_key, $seen_attribute_pairs)) {
                         throw ValidationException::withMessages([
                             "attributes_selected_by_language.$shop_language_id" => __('admin/product_imports/batches.product_edit.errors.duplicate_attribute'),
@@ -1583,7 +1587,7 @@ class ProductImportItemsRelationManager extends RelationManager
                     $attribute_text                                = (string) Arr::get($attribute_row, 'text', '');
                     [$attribute_paths, $duplicate_attribute_paths] = $this->parseHierarchyPathsWithDuplicates(
                         (string) Arr::get($attribute_row, 'attribute_name', ''),
-                        false
+                        false,
                     );
 
                     if ($duplicate_attribute_paths !== []) {
@@ -1594,7 +1598,7 @@ class ProductImportItemsRelationManager extends RelationManager
 
                     foreach ($attribute_paths as $attribute_path) {
                         $attribute_id = $this->resolveOrCreateAttributeIdByPath($attribute_path, $resolved_shop_language_id);
-                        $pair_key     = ($resolved_shop_language_id ?? 0).':'.$attribute_id;
+                        $pair_key     = ($resolved_shop_language_id ?? 0) . ':' . $attribute_id;
 
                         if (array_key_exists($pair_key, $seen_attribute_pairs)) {
                             throw ValidationException::withMessages([
@@ -1632,7 +1636,7 @@ class ProductImportItemsRelationManager extends RelationManager
                         continue;
                     }
 
-                    $pair_key = $resolved_shop_language_id.':'.$attribute_id;
+                    $pair_key = $resolved_shop_language_id . ':' . $attribute_id;
                     if (array_key_exists($pair_key, $seen_attribute_pairs)) {
                         continue;
                     }
@@ -1654,7 +1658,7 @@ class ProductImportItemsRelationManager extends RelationManager
                 'shop_language_id' => $attribute_row_to_create['shop_language_id'] !== null
                     ? (int) $attribute_row_to_create['shop_language_id']
                     : null,
-                'text'             => (string) $attribute_row_to_create['text'],
+                'text' => (string) $attribute_row_to_create['text'],
             ]);
         }
     }
@@ -1682,7 +1686,7 @@ class ProductImportItemsRelationManager extends RelationManager
             [
                 'manufacturer_id' => $manufacturer_id > 0 ? $manufacturer_id : null,
                 'brand_id'        => $brand_id > 0 ? $brand_id : null,
-            ]
+            ],
         );
     }
 
@@ -1788,7 +1792,7 @@ class ProductImportItemsRelationManager extends RelationManager
             )
             ->orderByRaw(
                 'CASE WHEN category_descriptions.shop_language_id = ? THEN 0 ELSE 1 END',
-                [$shop_language_id]
+                [$shop_language_id],
             )
             ->orderBy('categories.id');
 
@@ -1816,7 +1820,7 @@ class ProductImportItemsRelationManager extends RelationManager
                 'meta_title'       => $clean_category_name,
                 'meta_description' => null,
                 'meta_keywords'    => null,
-            ]
+            ],
         );
     }
 
@@ -1900,9 +1904,8 @@ class ProductImportItemsRelationManager extends RelationManager
         string $scope,
         int $shop_id = 0,
         int $shop_language_id = 0,
-        array $selected_category_ids = []
-    ): array
-    {
+        array $selected_category_ids = [],
+    ): array {
         return app(ProductResourceOptionsService::class)->getCategoryOptionsByScope(
             $scope,
             $shop_id,
@@ -1918,7 +1921,7 @@ class ProductImportItemsRelationManager extends RelationManager
         string $scope,
         int $shop_id = 0,
         int $shop_language_id = 0,
-        array $selected_attribute_ids = []
+        array $selected_attribute_ids = [],
     ): array {
         return app(ProductResourceOptionsService::class)->getAttributeOptionsByScope(
             $scope,
@@ -1934,9 +1937,8 @@ class ProductImportItemsRelationManager extends RelationManager
     private function getManufacturerOptionsByScope(
         int $shop_id = 0,
         int $shop_language_id = 0,
-        array $selected_manufacturer_ids = []
-    ): array
-    {
+        array $selected_manufacturer_ids = [],
+    ): array {
         return app(ProductResourceOptionsService::class)->getManufacturerOptionsByScope(
             $shop_id,
             $shop_language_id,
@@ -1950,9 +1952,8 @@ class ProductImportItemsRelationManager extends RelationManager
     private function getBrandOptionsByScope(
         int $shop_id = 0,
         int $shop_language_id = 0,
-        array $selected_brand_ids = []
-    ): array
-    {
+        array $selected_brand_ids = [],
+    ): array {
         return app(ProductResourceOptionsService::class)->getBrandOptionsByScope(
             $shop_id,
             $shop_language_id,
@@ -2016,7 +2017,7 @@ class ProductImportItemsRelationManager extends RelationManager
         foreach ($shop_languages as $shop_language) {
             $language_id = (int) $shop_language['id'];
 
-            $tabs[] = Tab::make('description_language_'.$language_id)
+            $tabs[] = Tab::make('description_language_' . $language_id)
                 ->label($shop_language['name'])
                 ->badge($shop_language['code'])
                 ->schema([
@@ -2070,7 +2071,7 @@ class ProductImportItemsRelationManager extends RelationManager
         foreach ($attribute_tab_contexts as $attribute_tab_context) {
             $language_id = (int) $attribute_tab_context['id'];
 
-            $tab = Tab::make('attribute_language_'.$language_id)
+            $tab = Tab::make('attribute_language_' . $language_id)
                 ->label((string) $attribute_tab_context['name'])
                 ->schema([
                     Select::make("attributes_selected_by_language.$language_id")
@@ -2145,7 +2146,7 @@ class ProductImportItemsRelationManager extends RelationManager
                     ->orderBy('name')
                     ->get(['id', 'name', 'code'])
                     ->map(static fn (ShopLanguage $shop_language): array => [
-                        'id' => (int) $shop_language->id,
+                        'id'   => (int) $shop_language->id,
                         'name' => (string) $shop_language->name,
                         'code' => (string) $shop_language->code,
                     ]);
@@ -2168,7 +2169,7 @@ class ProductImportItemsRelationManager extends RelationManager
         foreach ($shop_languages as $shop_language) {
             $language_id = (int) $shop_language['id'];
 
-            $tabs[] = Tab::make('seo_urls_language_'.$language_id)
+            $tabs[] = Tab::make('seo_urls_language_' . $language_id)
                 ->label($shop_language['name'])
                 ->badge($shop_language['code'])
                 ->schema([

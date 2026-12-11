@@ -4,11 +4,31 @@ declare(strict_types=1);
 
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Longman\TelegramBot\Entities\Document;
 use Longman\TelegramBot\Entities\Message;
 use Longman\TelegramBot\Entities\PhotoSize;
 use Longman\TelegramBot\Entities\Update;
-use Illuminate\Support\Str;
+
+if (! function_exists('string_to_array')) {
+    /**
+     * @return list<string>
+     */
+    function string_to_array(?string $string, string $separator = ','): array
+    {
+        if ($string === null || Str::trim($string) === '') {
+            return [];
+        }
+
+        $values = array_map(
+            static fn (string $value): string => Str::trim($value),
+            explode($separator, $string),
+        );
+
+        return array_values(array_filter($values));
+    }
+}
 
 if (! function_exists('clear_telephone')) {
     /**
@@ -296,7 +316,7 @@ if (!function_exists('resolve_upload_path_placeholders')) {
     function resolve_upload_path_placeholders(?string $path): string
     {
         $normalized_path = (string)$path;
-        $now_date = get_now_date();
+        $now_date        = get_now_date();
 
         return Str::replace(
             ['{year}', '{month}'],
@@ -447,10 +467,10 @@ if (!function_exists('log_stack_trace')) {
         $log_message = [];
 
         foreach ($stack_trace as $stack_frame) {
-            $file = $stack_frame['file'] ?? '(no file)';
-            $line = $stack_frame['line'] ?? '(no line)';
+            $file     = $stack_frame['file'] ?? '(no file)';
+            $line     = $stack_frame['line'] ?? '(no line)';
             $function = (string) $stack_frame['function'];
-            $type = $stack_frame['type'] ?? ' - ';
+            $type     = $stack_frame['type'] ?? ' - ';
 
             $log_message[] = sprintf("#%d %s:%s $type %s", $line, $file, $line, $function);
         }

@@ -1,0 +1,2234 @@
+{
+  "app-code/app/app/Abstratcts/Ai/AiDbCachedTranslatorAbstract.php": {
+    "mtime": 1772037324.0,
+    "seen": 1793178650.8659637,
+    "ast_hash": "e0554aacf80a4b5e6a0a389fc4b603e6",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Console/Commands/ProcessQueueOnceCommand.php": {
+    "mtime": 1793178560.0508025,
+    "seen": 1793178650.8659668,
+    "ast_hash": "e705a8752b7f432f0b1412af8f759231",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Console/Commands/RecoverStaleProductExportsCommand.php": {
+    "mtime": 1793178248.2098646,
+    "seen": 1793178650.8659687,
+    "ast_hash": "70dff6adf6db3a2d77569af49b0c5764",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Enums/Product/Delete/ProductDeleteBatchesSourceTypeEnum.php": {
+    "mtime": 1771848597.0,
+    "seen": 1793178650.8659697,
+    "ast_hash": "40612311622a91332f64051c47b852d4",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Enums/Product/Delete/ProductDeleteBatchesStatusEnum.php": {
+    "mtime": 1771842853.0,
+    "seen": 1793178650.8659701,
+    "ast_hash": "c4f6ddfb233d648c24c8a279a65ebbd1",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Enums/Product/Delete/ProductDeleteItemsStatusEnum.php": {
+    "mtime": 1771842853.0,
+    "seen": 1793178650.8659708,
+    "ast_hash": "b00b8208cbf75e76fa47ccf7237ee5f7",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Enums/Product/Export/ProductExportItemsStatusEnum.php": {
+    "mtime": 1793177526.1397722,
+    "seen": 1793178650.8659718,
+    "ast_hash": "c8c4dcbeb76d3675f240d3d5a7bb5065",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Enums/Product/Import/ProductImportBatchesSourceTypeEnum.php": {
+    "mtime": 1771521347.0,
+    "seen": 1793178650.8659723,
+    "ast_hash": "48d7cd7b123bff98620b96e49fd1542f",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Enums/Product/Import/ProductImportBatchesStatusEnum.php": {
+    "mtime": 1771521347.0,
+    "seen": 1793178650.865973,
+    "ast_hash": "99ef5ca96b6bbb1545ed5c3dc8d7f62e",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Enums/Product/Import/ProductImportItemsStatusEnum.php": {
+    "mtime": 1771521347.0,
+    "seen": 1793178650.8659735,
+    "ast_hash": "7d03ba3eb13a5aeb699f03245c2c450c",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Enums/Product/Update/ProductUpdateBatchesSourceTypeEnum.php": {
+    "mtime": 1771521347.0,
+    "seen": 1793178650.865974,
+    "ast_hash": "66a1c164641f525429e98e61024f53e6",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Enums/Product/Update/ProductUpdateBatchesStatusEnum.php": {
+    "mtime": 1771521347.0,
+    "seen": 1793178650.8659754,
+    "ast_hash": "21b402ddb849a7ff86981bfae1d320a9",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Enums/Product/Update/ProductUpdateItemsStatusEnum.php": {
+    "mtime": 1771521347.0,
+    "seen": 1793178650.865976,
+    "ast_hash": "9684f962cae856537dcd02586da7fd41",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Enums/Telegram/TelegramChatMessageActionEnum.php": {
+    "mtime": 1771521347.0,
+    "seen": 1793178650.8659766,
+    "ast_hash": "1be5e7e8cd55ad079b54e97e36578716",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Exceptions/ProductImportAttributePairsException.php": {
+    "mtime": 1772096371.0,
+    "seen": 1793178650.865977,
+    "ast_hash": "b30dde3216d06580d8f7d34eaf298e96",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Navigation/AdminNavigationGroupEnum.php": {
+    "mtime": 1772317769.0,
+    "seen": 1793178650.8659775,
+    "ast_hash": "a7ddf50ffdde218c78d98553a9ef3109",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/Catalog/Attributes/AttributeResource.php": {
+    "mtime": 1772122460.0,
+    "seen": 1793178650.8659785,
+    "ast_hash": "9a5c0cb120b46ca0aa4d505b47d8607e",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/Catalog/Attributes/Pages/CreateAttribute.php": {
+    "mtime": 1771606649.0,
+    "seen": 1793178650.8659792,
+    "ast_hash": "68fcd78283b021a88721dd9c49f884d2",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/Catalog/Attributes/Pages/EditAttribute.php": {
+    "mtime": 1771606649.0,
+    "seen": 1793178650.8659797,
+    "ast_hash": "5903231b095e92f179de8c825933cea1",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/Catalog/Attributes/Pages/ListAttributes.php": {
+    "mtime": 1770825160.0,
+    "seen": 1793178650.8659801,
+    "ast_hash": "c3302efbe3bc55603c2cb40e3df6cbae",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/Catalog/Attributes/Schemas/AttributeForm.php": {
+    "mtime": 1771521268.0,
+    "seen": 1793178650.8659809,
+    "ast_hash": "087db0838e49ad5e576a7a5f6d9c19cb",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/Catalog/Attributes/Tables/AttributesTable.php": {
+    "mtime": 1771609210.0,
+    "seen": 1793178650.8659813,
+    "ast_hash": "5101d4dc6328cf68e6d3ef3cd8d8c893",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/Catalog/Brands/BrandResource.php": {
+    "mtime": 1772122460.0,
+    "seen": 1793178650.8659823,
+    "ast_hash": "bbe7f6382e57b964a945b00427448aab",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/Catalog/Brands/Pages/CreateBrand.php": {
+    "mtime": 1771520610.0,
+    "seen": 1793178650.8659828,
+    "ast_hash": "824cbb215fd90462c2f8682e6119135a",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/Catalog/Brands/Pages/EditBrand.php": {
+    "mtime": 1771584443.0,
+    "seen": 1793178650.8659832,
+    "ast_hash": "9c9b6dd34212c83e33f8129aab639e5b",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/Catalog/Brands/Pages/ListBrands.php": {
+    "mtime": 1771518714.0,
+    "seen": 1793178650.8659837,
+    "ast_hash": "8e4e3220bf3929ea18f8eb364d843b41",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/Catalog/Brands/Schemas/BrandForm.php": {
+    "mtime": 1771520609.0,
+    "seen": 1793178650.8659842,
+    "ast_hash": "4331693f4e4ddf496a7ec94e3c4aac2e",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/Catalog/Brands/Tables/BrandsTable.php": {
+    "mtime": 1790792708.158,
+    "seen": 1793178650.865985,
+    "ast_hash": "b85e7789a460242a9a60cf9b686bcb29",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/Catalog/Categories/CategoryResource.php": {
+    "mtime": 1772122460.0,
+    "seen": 1793178650.8659859,
+    "ast_hash": "bb699104671f1af948e4ccbefd7c9bdc",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/Catalog/Categories/Pages/CreateCategory.php": {
+    "mtime": 1790706594.3794568,
+    "seen": 1793178650.8659863,
+    "ast_hash": "9bacfd8034579dfe9f006910662ff2bc",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/Catalog/Categories/Pages/EditCategory.php": {
+    "mtime": 1790706594.4285324,
+    "seen": 1793178650.865987,
+    "ast_hash": "446c3a00b256704807f5059fa64bad79",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/Catalog/Categories/Pages/ListCategories.php": {
+    "mtime": 1790708839.6378918,
+    "seen": 1793178650.8659875,
+    "ast_hash": "b0edaeca8963a3d84cc6703fe3007adb",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/Catalog/Categories/Schemas/CategoryForm.php": {
+    "mtime": 1790707200.738,
+    "seen": 1793178650.865988,
+    "ast_hash": "919a7c082f75959679b3f0675f9be9b1",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/Catalog/Categories/Tables/CategoriesTable.php": {
+    "mtime": 1790710893.919,
+    "seen": 1793178650.865989,
+    "ast_hash": "db45f12f8755ba1a4d74a46df06a7c03",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/Catalog/Manufacturers/ManufacturerResource.php": {
+    "mtime": 1772122460.0,
+    "seen": 1793178650.8659894,
+    "ast_hash": "8274f9933d7c2623e65407d33a8a272b",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/Catalog/Manufacturers/Pages/CreateManufacturer.php": {
+    "mtime": 1771520608.0,
+    "seen": 1793178650.8659902,
+    "ast_hash": "403c7b2e311d2e47d9dfba104363dcc6",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/Catalog/Manufacturers/Pages/EditManufacturer.php": {
+    "mtime": 1771584450.0,
+    "seen": 1793178650.865991,
+    "ast_hash": "5d73744daf3cf5345be758be9bd3bd30",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/Catalog/Manufacturers/Pages/ListManufacturers.php": {
+    "mtime": 1771518685.0,
+    "seen": 1793178650.8659918,
+    "ast_hash": "372221a3c0650d60588af7dac04372d0",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/Catalog/Manufacturers/Schemas/ManufacturerForm.php": {
+    "mtime": 1771520608.0,
+    "seen": 1793178650.8659925,
+    "ast_hash": "0b966d15c2bf8e664f146a9194433e71",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/Catalog/Manufacturers/Tables/ManufacturersTable.php": {
+    "mtime": 1773064217.0,
+    "seen": 1793178650.8659933,
+    "ast_hash": "9febcbe664088e6931774a1f3c84baf2",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/Catalog/Products/Pages/CreateProduct.php": {
+    "mtime": 1771606649.0,
+    "seen": 1793178650.865994,
+    "ast_hash": "9416b996a0569868461d3096fb33f5c2",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/Catalog/Products/Pages/EditProduct.php": {
+    "mtime": 1773062907.0,
+    "seen": 1793178650.8659945,
+    "ast_hash": "8488c6dc0465e5d74e04cca425559e8e",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/Catalog/Products/Pages/ListProducts.php": {
+    "mtime": 1770828877.0,
+    "seen": 1793178650.865995,
+    "ast_hash": "92adcd6e2e4d77c688847563730c4e8a",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/Catalog/Products/ProductResource.php": {
+    "mtime": 1772122460.0,
+    "seen": 1793178650.8659964,
+    "ast_hash": "e1824b346cee859cdf569aa2596dce66",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/Catalog/Products/Schemas/ProductForm.php": {
+    "mtime": 1773058225.0,
+    "seen": 1793178650.865997,
+    "ast_hash": "addc2d5ade149a4e0d463a326fcb9c74",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/Catalog/Products/Tables/ProductsTable.php": {
+    "mtime": 1773064732.0,
+    "seen": 1793178650.8659978,
+    "ast_hash": "314289e18d88ab8b9d1fef03fd21e4fa",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/ProductDeletes/Pages/CreateProductDelete.php": {
+    "mtime": 1771846433.0,
+    "seen": 1793178650.8659983,
+    "ast_hash": "588fb9d1ee5f2d3711cccc9834359be5",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/ProductDeletes/Pages/EditProductDelete.php": {
+    "mtime": 1771842357.0,
+    "seen": 1793178650.8659987,
+    "ast_hash": "938135f2480aed3ba1fbf1c234d0573a",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/ProductDeletes/Pages/ListProductDeletes.php": {
+    "mtime": 1771846353.0,
+    "seen": 1793178650.8659995,
+    "ast_hash": "e9f646928450b03c5bf9c332ebeaec0b",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/ProductDeletes/Pages/ViewProductDeleteBatch.php": {
+    "mtime": 1773066197.0,
+    "seen": 1793178650.866,
+    "ast_hash": "2857dde165d2346acdaf6029958a84ae",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/ProductDeletes/ProductDeleteResource.php": {
+    "mtime": 1773066178.0,
+    "seen": 1793178650.8660004,
+    "ast_hash": "d135fa094b0a9a6c40beb4c681056452",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/ProductDeletes/RelationManagers/ProductDeleteItemsRelationManager.php": {
+    "mtime": 1793202906.2184472,
+    "seen": 1793202941.5972383,
+    "ast_hash": "a42c6acc7e9db42a6048081a45397687",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/ProductDeletes/Schemas/ProductDeleteForm.php": {
+    "mtime": 1772122189.0,
+    "seen": 1793178650.8660016,
+    "ast_hash": "7ca87eb0b91496da2896b7c9d44be228",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/ProductDeletes/Tables/ProductDeletesTable.php": {
+    "mtime": 1773066229.0,
+    "seen": 1793178650.8660023,
+    "ast_hash": "63fc820e3ae37b5e7fbbee179bcd7274",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/ProductImports/Pages/CreateProductImportBatch.php": {
+    "mtime": 1771962840.0,
+    "seen": 1793178650.8660033,
+    "ast_hash": "4213cff0a3d5bfbd198b592962e6b7ba",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/ProductImports/Pages/ListProductImportBatches.php": {
+    "mtime": 1790792845.288,
+    "seen": 1793178650.8660038,
+    "ast_hash": "abcba1b2fa3d9290c1ea53efe0773024",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/ProductImports/Pages/ViewProductImportBatch.php": {
+    "mtime": 1773066183.0,
+    "seen": 1793178650.8660042,
+    "ast_hash": "930d22e266743d65e9b2f8f8a96b17ed",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/ProductImports/ProductImportBatchResource.php": {
+    "mtime": 1773066162.0,
+    "seen": 1793178650.866005,
+    "ast_hash": "5c6e5fe2662152bb182199817b6d2055",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/ProductImports/RelationManagers/ProductImportItemsRelationManager.php": {
+    "mtime": 1793202673.1074345,
+    "seen": 1793202941.5972478,
+    "ast_hash": "95035b769c6765f8996a8cb1c29b062f",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/ProductImports/Schemas/ProductImportBatchForm.php": {
+    "mtime": 1772122174.0,
+    "seen": 1793178650.8660064,
+    "ast_hash": "30019b8f9c11aed0d2e80b77836d2d4c",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/ProductImports/Tables/ProductImportBatchesTable.php": {
+    "mtime": 1793178251.2043686,
+    "seen": 1793178650.8660069,
+    "ast_hash": "ecdf88a64c727eccd91f1d2a9d0f316b",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/ProductUpdates/Pages/CreateProductUpdateBatch.php": {
+    "mtime": 1771606649.0,
+    "seen": 1793178650.8660073,
+    "ast_hash": "9fc584e147d095821623f9e78d446b4a",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/ProductUpdates/Pages/ListProductUpdateBatches.php": {
+    "mtime": 1771521245.0,
+    "seen": 1793178650.866008,
+    "ast_hash": "0b33a68c93a1b4ecec0151bdc53cef25",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/ProductUpdates/Pages/ViewProductUpdateBatch.php": {
+    "mtime": 1773066189.0,
+    "seen": 1793178650.8660088,
+    "ast_hash": "239b24cf51108bf2b796482da217f654",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/ProductUpdates/ProductUpdateBatchResource.php": {
+    "mtime": 1773066171.0,
+    "seen": 1793178650.8660092,
+    "ast_hash": "4da816044a45685c66828cea6cdbad97",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/ProductUpdates/RelationManagers/ProductUpdateItemsRelationManager.php": {
+    "mtime": 1793202908.8190715,
+    "seen": 1793202941.5972576,
+    "ast_hash": "70825f7ab280e03a614b044f37d31751",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/ProductUpdates/Schemas/ProductUpdateBatchForm.php": {
+    "mtime": 1772122181.0,
+    "seen": 1793178650.8660102,
+    "ast_hash": "2377ef1388df1efc08d1859cf0fa0fae",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/ProductUpdates/Tables/ProductUpdateBatchesTable.php": {
+    "mtime": 1773066221.0,
+    "seen": 1793178650.866011,
+    "ast_hash": "aaa1278f8a710e3d948529c81137a772",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/Shops/ShopLanguages/Pages/CreateShopLanguage.php": {
+    "mtime": 1771521270.0,
+    "seen": 1793178650.8660114,
+    "ast_hash": "fdd1212f67eaa4dd1f91e000e8c41a6c",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/Shops/ShopLanguages/Pages/EditShopLanguage.php": {
+    "mtime": 1771584627.0,
+    "seen": 1793178650.866012,
+    "ast_hash": "74e47b684b24f51b2bf19547431a6942",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/Shops/ShopLanguages/Pages/ListShopLanguages.php": {
+    "mtime": 1770893052.0,
+    "seen": 1793178650.8660126,
+    "ast_hash": "92fb3ee78bfcd1e71e5a51bfde0c3348",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/Shops/ShopLanguages/Pages/Trait/CommonTrait.php": {
+    "mtime": 1771521271.0,
+    "seen": 1793178650.8660133,
+    "ast_hash": "95e108da3acd5bd591229a212a6e0233",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/Shops/ShopLanguages/Schemas/ShopLanguageForm.php": {
+    "mtime": 1771521271.0,
+    "seen": 1793178650.866014,
+    "ast_hash": "7b9a9e6000f12a274e0e7d54b801901a",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/Shops/ShopLanguages/ShopLanguageResource.php": {
+    "mtime": 1772122460.0,
+    "seen": 1793178650.8660145,
+    "ast_hash": "fd6b95d979bc140eadb14610e9cf2bb4",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/Shops/ShopLanguages/Tables/ShopLanguagesTable.php": {
+    "mtime": 1771521270.0,
+    "seen": 1793178650.866015,
+    "ast_hash": "99755cbed61df42570c652b76a0e73aa",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/Shops/Shops/Pages/CreateShop.php": {
+    "mtime": 1770893052.0,
+    "seen": 1793178650.8660157,
+    "ast_hash": "2b257ccbb86a1e5f7070753c55007aa4",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/Shops/Shops/Pages/EditShop.php": {
+    "mtime": 1770893052.0,
+    "seen": 1793178650.8660161,
+    "ast_hash": "47800db956f390375c361a45fbb934aa",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/Shops/Shops/Pages/ListShops.php": {
+    "mtime": 1770893052.0,
+    "seen": 1793178650.8660169,
+    "ast_hash": "c4feff291b5742eb5bb8299055792b0d",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/Shops/Shops/RelationManagers/ShopLanguagesRelationManager.php": {
+    "mtime": 1771521269.0,
+    "seen": 1793178650.8660176,
+    "ast_hash": "05261e6ab6291e36c7970dd5ba38c757",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/Shops/Shops/Schemas/ShopForm.php": {
+    "mtime": 1771844169.0,
+    "seen": 1793178650.866018,
+    "ast_hash": "5d0288c5328a531ba131fb7b1bb4b60f",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/Shops/Shops/ShopResource.php": {
+    "mtime": 1772122460.0,
+    "seen": 1793178650.8660185,
+    "ast_hash": "fdb727d1d45c34395ff8d62e96e5d978",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/Shops/Shops/Tables/ShopsTable.php": {
+    "mtime": 1771521270.0,
+    "seen": 1793178650.8660192,
+    "ast_hash": "35cd59f25af80e2ad1c25f43cd5957b0",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/Trait/EditPageTrait.php": {
+    "mtime": 1771585303.0,
+    "seen": 1793178650.8660197,
+    "ast_hash": "0dd9a65684b3c5972d0274ba122add3e",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/Trait/Filters/BooleanFilterTrait.php": {
+    "mtime": 1771521344.0,
+    "seen": 1793178650.8660202,
+    "ast_hash": "300ea38720cea8e10d78cc5902a1386b",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/Trait/Forms/CommonTextFormTrait.php": {
+    "mtime": 1771521346.0,
+    "seen": 1793178650.8660207,
+    "ast_hash": "b5e36756048f6c31c2d753a5ddb80198",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/Trait/Forms/DateFormTrait.php": {
+    "mtime": 1771521345.0,
+    "seen": 1793178650.8660212,
+    "ast_hash": "23ba5bc80fef430496018e6bb20cfe5f",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/Trait/Forms/ImageFormTrait.php": {
+    "mtime": 1771521346.0,
+    "seen": 1793178650.8660223,
+    "ast_hash": "6490c01fffe97906ad860d9bc8e79130",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/Trait/Forms/ToggleCheckboxFormTrait.php": {
+    "mtime": 1772122219.0,
+    "seen": 1793178650.8660228,
+    "ast_hash": "76059af7eed904c7c381f1995d3b76b4",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/Trait/Support/FieldOptionResolverTrait.php": {
+    "mtime": 1772121495.0,
+    "seen": 1793178650.8660235,
+    "ast_hash": "dadd4317137a51270553dc60909b6513",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/Trait/Support/TotalModelItemsResourceTrait.php": {
+    "mtime": 1772122460.0,
+    "seen": 1793178650.8660243,
+    "ast_hash": "93cc0446488b51a41e8dec7065821285",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/Trait/Tables/BooleanTableTrait.php": {
+    "mtime": 1772122223.0,
+    "seen": 1793178650.8660245,
+    "ast_hash": "086ee0e498ddc8c996896f16fe8bf9e9",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/Trait/Tables/CommonTextTableTrait.php": {
+    "mtime": 1772121501.0,
+    "seen": 1793178650.866025,
+    "ast_hash": "8e52faff8d3326b100e4916e209be406",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/Trait/Tables/DateTableTrait.php": {
+    "mtime": 1772121532.0,
+    "seen": 1793178650.8660254,
+    "ast_hash": "64606a6f34d98d40388034c67dc735ca",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/Trait/Tables/ImageTableTrait.php": {
+    "mtime": 1771521347.0,
+    "seen": 1793178650.866026,
+    "ast_hash": "8987021d56ed71917eb9bfa60d50c0dc",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/Users/Users/Pages/CreateUser.php": {
+    "mtime": 1771521246.0,
+    "seen": 1793178650.8660264,
+    "ast_hash": "c39977bba06918a71846062c2fc0615e",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/Users/Users/Pages/EditUser.php": {
+    "mtime": 1771521246.0,
+    "seen": 1793178650.866027,
+    "ast_hash": "02e99a42c869077d2bde0d92e42508e5",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/Users/Users/Pages/ListUsers.php": {
+    "mtime": 1771521246.0,
+    "seen": 1793178650.8660276,
+    "ast_hash": "9482ade0a1902295318362598fd757bc",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/Users/Users/Schemas/UserForm.php": {
+    "mtime": 1771521246.0,
+    "seen": 1793178650.8660278,
+    "ast_hash": "6c290eae88ed857b534c736eb80a4916",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/Users/Users/Tables/UsersTable.php": {
+    "mtime": 1771521245.0,
+    "seen": 1793178650.8660283,
+    "ast_hash": "82c340fc2aee32c57113188c1c4a6f2d",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Filament/Resources/Users/Users/UserResource.php": {
+    "mtime": 1772122460.0,
+    "seen": 1793178650.8660288,
+    "ast_hash": "1cbdea050432fc8af8d7e576a1796d99",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Http/Controllers/Controller.php": {
+    "mtime": 1762450926.0,
+    "seen": 1793178650.8660293,
+    "ast_hash": "25a307335c0719bc9a91b3f7babd186d",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Http/Middleware/LogFilamentErrors.php": {
+    "mtime": 1771521241.0,
+    "seen": 1793178650.8660295,
+    "ast_hash": "89fc7e7a8825ffc6232ef608f7d8b996",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Http/Middleware/SetDefaultLocalePrefix.php": {
+    "mtime": 1790083214.711,
+    "seen": 1793178650.86603,
+    "ast_hash": "ca91638148f52d1a97bb8e272221f325",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Jobs/ProcessAttributeNameTranslationJob.php": {
+    "mtime": 1771521357.0,
+    "seen": 1793178650.8660307,
+    "ast_hash": "125a791146baf88345dc64e1d21a64a3",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Jobs/ProcessCatalogProductRestoreBatchJob.php": {
+    "mtime": 1771842654.0,
+    "seen": 1793178650.8660312,
+    "ast_hash": "c210ed80542e8b19f6a49f52c24e3787",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Jobs/ProcessCatalogProductRestoreItemJob.php": {
+    "mtime": 1790795126.3342183,
+    "seen": 1793178650.8660314,
+    "ast_hash": "ab805ee515ea5822803b239b79c0f8d4",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Jobs/ProcessCategoryNameTranslationJob.php": {
+    "mtime": 1771521358.0,
+    "seen": 1793178650.866032,
+    "ast_hash": "b2e9057a5e79aade88769e1dcb43a7db",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Jobs/ProcessProductDeleteBatchJob.php": {
+    "mtime": 1773066275.0,
+    "seen": 1793178650.8660324,
+    "ast_hash": "e06dce8cf8324ef99d01771694ed021c",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Jobs/ProcessProductDeleteItemJob.php": {
+    "mtime": 1790795180.1587687,
+    "seen": 1793178650.8660328,
+    "ast_hash": "9b15d706113e1867cfb0deafbfe6a882",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Jobs/ProcessProductExportItemJob.php": {
+    "mtime": 1793178220.9783132,
+    "seen": 1793178650.866033,
+    "ast_hash": "9cd5eae57209bf72b07d802d3ca3105c",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Jobs/ProcessProductImportBatchJob.php": {
+    "mtime": 1790704594.091,
+    "seen": 1793178650.8660336,
+    "ast_hash": "b73b821511f5aaf8dea4795457f0bfbd",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Jobs/ProcessProductRestoreBatchJob.php": {
+    "mtime": 1771842654.0,
+    "seen": 1793178650.8660343,
+    "ast_hash": "1b2c2fa913224e416253eb63d05efe0a",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Jobs/ProcessProductShopBindingJob.php": {
+    "mtime": 1771939230.0,
+    "seen": 1793178650.8660347,
+    "ast_hash": "0f7b645c86c33b0455ea2991cc6b61f8",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Jobs/ProcessProductTranslationJob.php": {
+    "mtime": 1771852149.0,
+    "seen": 1793178650.8660352,
+    "ast_hash": "f8bb08a68062cc5f6b7c5d4b8a61c47b",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Jobs/ProcessProductUpdateBatchJob.php": {
+    "mtime": 1773066267.0,
+    "seen": 1793178650.8660357,
+    "ast_hash": "d55d8d48e60d9ae7e6d4e01e4192a632",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Jobs/ProcessProductUpdateItemJob.php": {
+    "mtime": 1790795125.6505423,
+    "seen": 1793178650.8660362,
+    "ast_hash": "de91afab1f7fbd0e79e80f91be9f5ec1",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Jobs/Traits/InteractsWithShopApi.php": {
+    "mtime": 1790872517.1126568,
+    "seen": 1793178650.8660367,
+    "ast_hash": "4f5352ecb3d9ab7dcb477abce9ab6924",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Models/Ai/AiTranslationCache.php": {
+    "mtime": 1772031382.0,
+    "seen": 1793178650.8660371,
+    "ast_hash": "b92f1cb6fd07a0faca4396bbaefb82b1",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Models/Attributes/Attribute.php": {
+    "mtime": 1772032621.0,
+    "seen": 1793178650.8660378,
+    "ast_hash": "a5a156458c854b6645e5f23339c5f837",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Models/Attributes/AttributeDescription.php": {
+    "mtime": 1771585663.0,
+    "seen": 1793178650.8660383,
+    "ast_hash": "1b178edfe42488d015bc77599b9a969b",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Models/Attributes/AttributeShop.php": {
+    "mtime": 1772117038.0,
+    "seen": 1793178650.8660388,
+    "ast_hash": "f2f87e82273956bf4d184ed8612fba42",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Models/Brands/Brand.php": {
+    "mtime": 1772032621.0,
+    "seen": 1793178650.8660393,
+    "ast_hash": "cdbbc3c4067ae7773a4393059cf95673",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Models/Brands/BrandDescription.php": {
+    "mtime": 1771521375.0,
+    "seen": 1793178650.8660398,
+    "ast_hash": "c975be6f084a6fadebcafe606223f27b",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Models/Brands/BrandShop.php": {
+    "mtime": 1772117052.0,
+    "seen": 1793178650.8660402,
+    "ast_hash": "d068c22cf3c44798c419d84b825527ea",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Models/Categories/Category.php": {
+    "mtime": 1772316050.0,
+    "seen": 1793178650.866041,
+    "ast_hash": "70049055f0f7220ba875bb6f049082a0",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Models/Categories/CategoryDescription.php": {
+    "mtime": 1771956965.0,
+    "seen": 1793178650.8660414,
+    "ast_hash": "812e43d8351913136896f5cfbce94892",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Models/Categories/CategoryProduct.php": {
+    "mtime": 1771521368.0,
+    "seen": 1793178650.866042,
+    "ast_hash": "eadeebcbf12168e7c565f6d4baadec46",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Models/Categories/CategoryShop.php": {
+    "mtime": 1772117033.0,
+    "seen": 1793178650.8660424,
+    "ast_hash": "93a844e41d5d3cfa6fbd4f37050a1787",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Models/Manufacturers/Manufacturer.php": {
+    "mtime": 1772032621.0,
+    "seen": 1793178650.8660429,
+    "ast_hash": "5ebbb6d286a1161e65fe6debb333f2cf",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Models/Manufacturers/ManufacturerDescription.php": {
+    "mtime": 1771522215.0,
+    "seen": 1793178650.8660433,
+    "ast_hash": "b441217ab3d0d81f99131436d7287282",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Models/Manufacturers/ManufacturerShop.php": {
+    "mtime": 1772117044.0,
+    "seen": 1793178650.8660438,
+    "ast_hash": "a020c5004cbcb49af136f1c228ff4e2f",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Models/Products/Deletes/ProductDeleteBatch.php": {
+    "mtime": 1773065985.0,
+    "seen": 1793178650.8660445,
+    "ast_hash": "15fe13e6a62722abb8183906a929672c",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Models/Products/Deletes/ProductDeleteItem.php": {
+    "mtime": 1772119097.0,
+    "seen": 1793178650.8660455,
+    "ast_hash": "91ca9f4532ea1c76ecc6b02138a4a1be",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Models/Products/Exports/ProductExportItem.php": {
+    "mtime": 1793177526.2197726,
+    "seen": 1793178650.866046,
+    "ast_hash": "a986f10bc310e7a4d590ed038515adea",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Models/Products/Imports/ProductImportBatch.php": {
+    "mtime": 1773065968.0,
+    "seen": 1793178650.8660464,
+    "ast_hash": "ab09793cedb974ae92cfe0f0b5af4170",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Models/Products/Imports/ProductImportItem.php": {
+    "mtime": 1772119450.0,
+    "seen": 1793178650.866047,
+    "ast_hash": "47480a1fc232256b91b2adb5972eec0c",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Models/Products/Product.php": {
+    "mtime": 1772032621.0,
+    "seen": 1793178650.8660474,
+    "ast_hash": "cff309cfa7fb682415af577713b8a98e",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Models/Products/ProductBackups.php": {
+    "mtime": 1772119556.0,
+    "seen": 1793178650.8660479,
+    "ast_hash": "6430cef1104f45d05627574c298f5d41",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Models/Products/ProductDescription.php": {
+    "mtime": 1771947260.0,
+    "seen": 1793178650.8660483,
+    "ast_hash": "7cc2836812068e45a11504d4c4bb3eb2",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Models/Products/ProductDiscount.php": {
+    "mtime": 1771521372.0,
+    "seen": 1793178650.8660488,
+    "ast_hash": "64d8a91caa03fd8a51ed9aa9ac293be4",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Models/Products/ProductImage.php": {
+    "mtime": 1770662338.0,
+    "seen": 1793178650.8660493,
+    "ast_hash": "19f98d0e95ddac7e9937368cce1d9c8d",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Models/Products/ProductShop.php": {
+    "mtime": 1773064258.0,
+    "seen": 1793178650.8660498,
+    "ast_hash": "612b7ef5a589d71983ea1d8539ce3622",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Models/Products/ProductSpecial.php": {
+    "mtime": 1771521372.0,
+    "seen": 1793178650.8660502,
+    "ast_hash": "fb290d6d88d6992a21f8d13ac8ce91fe",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Models/Products/ProductToAttribute.php": {
+    "mtime": 1771522166.0,
+    "seen": 1793178650.8660507,
+    "ast_hash": "f548d76c13306800ce91a1da325669ec",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Models/Products/ProductToManufacturerBrand.php": {
+    "mtime": 1771520611.0,
+    "seen": 1793178650.8660514,
+    "ast_hash": "4001fdcc3c3d1124e303452c292d0c75",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Models/Products/Updates/ProductUpdateBatch.php": {
+    "mtime": 1773065975.0,
+    "seen": 1793178650.866052,
+    "ast_hash": "49cefa5a073c49fba5abff128797f052",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Models/Products/Updates/ProductUpdateItem.php": {
+    "mtime": 1773061977.0,
+    "seen": 1793178650.8660524,
+    "ast_hash": "515537ae4f823c7654205833ce7879ac",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Models/Seo/SeoUrl.php": {
+    "mtime": 1772125862.0,
+    "seen": 1793178650.8660529,
+    "ast_hash": "c53b0cf0a1a525087215fa1f295b8b98",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Models/Shops/Shop.php": {
+    "mtime": 1773064043.0,
+    "seen": 1793178650.8660533,
+    "ast_hash": "5662dcd77f1d134c4c7fbf48bfb26dc3",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Models/Shops/ShopLanguage.php": {
+    "mtime": 1772124113.0,
+    "seen": 1793178650.8660538,
+    "ast_hash": "ca828aceef78a5ad16fe49419c3c726a",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Models/Shops/UserGroupToShop.php": {
+    "mtime": 1771521369.0,
+    "seen": 1793178650.866054,
+    "ast_hash": "c539ea2adc6544bef6d06ecff4292620",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Models/Trait/AiTranslationCacheRelationTrait.php": {
+    "mtime": 1772031559.0,
+    "seen": 1793178650.8660548,
+    "ast_hash": "29be9862827654ecb7dd799ac2d984f1",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Models/Trait/DescriptionsTrait.php": {
+    "mtime": 1772021921.0,
+    "seen": 1793178650.8660553,
+    "ast_hash": "d21aa02c7503f9cf999b886cbcb331b8",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Models/Trait/OpenAiRelationsTrait.php": {
+    "mtime": 1771584394.0,
+    "seen": 1793178650.8660557,
+    "ast_hash": "bb123a97444957e0116601d1bd4cb807",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Models/Trait/SeoUrlRelationTrait.php": {
+    "mtime": 1772021921.0,
+    "seen": 1793178650.8660562,
+    "ast_hash": "b18a8affda1769241e62212643892511",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Models/Users/User.php": {
+    "mtime": 1771584462.0,
+    "seen": 1793178650.8660567,
+    "ast_hash": "fcdd6397f6eefd7f489705c17dd37c3e",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Providers/AppServiceProvider.php": {
+    "mtime": 1790704672.209,
+    "seen": 1793178650.8660572,
+    "ast_hash": "9d1c9c50822c35ac0fde943597e530e3",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Providers/Filament/OpaChirikPanelProvider.php": {
+    "mtime": 1790080342.29,
+    "seen": 1793178650.8660576,
+    "ast_hash": "0e0f4568976fb6d273a12146bc3f1acd",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Services/Api/Ai/OpenAiTranslatorService.php": {
+    "mtime": 1771521377.0,
+    "seen": 1793178650.8660583,
+    "ast_hash": "bc6f5c4b01eefae5a7e4b353f891b230",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Services/Api/Telegram/ApiTelegramMessageService.php": {
+    "mtime": 1793202905.7256105,
+    "seen": 1793202941.597361,
+    "ast_hash": "2c2881a5b4b12584e5030a42408403fb",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Services/Products/Payload/ProductPayloadBuilderService.php": {
+    "mtime": 1772117065.0,
+    "seen": 1793178650.8660593,
+    "ast_hash": "d6810d816e13d5d63a966143a65196cf",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Services/Products/ProductBatchErrorAuditService.php": {
+    "mtime": 1790705717.47,
+    "seen": 1793178650.8660598,
+    "ast_hash": "885f90da6568cbe023b664400cc8f817",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Services/Products/ProductEditPersistenceService.php": {
+    "mtime": 1772121033.0,
+    "seen": 1793178650.8660603,
+    "ast_hash": "c833d11e387b37dfb0f0474f5b1b0025",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Services/Products/ProductEditStateBuilderService.php": {
+    "mtime": 1773060238.0,
+    "seen": 1793178650.8660607,
+    "ast_hash": "7dfaf051be17e577665b1a34d94d9fe3",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Services/Products/ProductExportBatchStatusService.php": {
+    "mtime": 1793178348.9179626,
+    "seen": 1793178650.866061,
+    "ast_hash": "3bc43b3edd04ebcecc9cf4b3e98316ee",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Services/Products/ProductExportQueueService.php": {
+    "mtime": 1793178252.002244,
+    "seen": 1793178650.8660614,
+    "ast_hash": "6dcd5a3bac370166e820736ec8f5c31d",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Services/Products/ProductExportRecoveryService.php": {
+    "mtime": 1793178348.9969628,
+    "seen": 1793178650.8660622,
+    "ast_hash": "bd4abfd9c110017cbc6480a01cf222da",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Services/Products/ProductResourceOptionsService.php": {
+    "mtime": 1793121712.493777,
+    "seen": 1793178650.8660626,
+    "ast_hash": "33962a936decae2bc307c8c76390cba2",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Services/Products/ProductRestoreQueueService.php": {
+    "mtime": 1773063335.0,
+    "seen": 1793178650.866063,
+    "ast_hash": "13feb88982fcb442b728572aad6dc830",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Services/Products/ProductShopBindingQueueService.php": {
+    "mtime": 1773060238.0,
+    "seen": 1793178650.8660636,
+    "ast_hash": "13ff2a12ce286065ad839a30e912fe13",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Services/Products/ProductTableActionService.php": {
+    "mtime": 1773063353.0,
+    "seen": 1793178650.866064,
+    "ast_hash": "c1d2aa43d66562ea649ab126cc233f33",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Services/Products/ProductUpdateQueueService.php": {
+    "mtime": 1773064761.0,
+    "seen": 1793178650.866066,
+    "ast_hash": "fab187da6d85e34b53bd85a38414c32a",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Supports/Services/Ai/AiPromptHasherService.php": {
+    "mtime": 1770721799.0,
+    "seen": 1793178650.8660665,
+    "ast_hash": "4dee05ad2caa1370046dfca2acc1a93c",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Supports/Services/Ai/AiTranslationPromptBuilderService.php": {
+    "mtime": 1770721565.0,
+    "seen": 1793178650.866067,
+    "ast_hash": "d4fabe951d4b73f85a0a63b3a0dd36d1",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Supports/Services/Ai/AiTranslationService.php": {
+    "mtime": 1772029175.0,
+    "seen": 1793178650.8660674,
+    "ast_hash": "42a9cdb370ea1b76b0a5bacf3c0d460a",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Supports/Services/Ai/OpenAiRateLimiterService.php": {
+    "mtime": 1771521381.0,
+    "seen": 1793178650.866068,
+    "ast_hash": "4fd1694ed021ebf4cdd7b681811f1fec",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Supports/Services/Products/Backup/ProductBackupPayloadRestoreService.php": {
+    "mtime": 1772119466.0,
+    "seen": 1793178650.8660684,
+    "ast_hash": "019a5fcb3f4be1434876b122d8525d73",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Supports/Services/Products/ProductBackupRestoreService.php": {
+    "mtime": 1772119363.0,
+    "seen": 1793178650.866069,
+    "ast_hash": "c65227f174bfe2e8415f815a21817f51",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Supports/Services/Products/ProductDeleteQueueService.php": {
+    "mtime": 1773062121.0,
+    "seen": 1793178650.8660696,
+    "ast_hash": "7b8e19a14c5d5cf77829b34c21ce911d",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Supports/Services/Products/ProductShopBindingService.php": {
+    "mtime": 1773064741.0,
+    "seen": 1793178650.86607,
+    "ast_hash": "df9c86596cb8e6971ad8a928325f9aa5",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Supports/Services/Products/Traits/NormalizesProductServiceInput.php": {
+    "mtime": 1772119440.0,
+    "seen": 1793178650.8660703,
+    "ast_hash": "8d44fd5c1b0f05fd8b9d4feaefe3827e",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Supports/Services/SeoSlug/Concerns/HasCyrillicTransliterationMaps.php": {
+    "mtime": 1772126345.0,
+    "seen": 1793178650.8660707,
+    "ast_hash": "4190b926b37fa4b72dd7d3e388d60404",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Supports/Services/SeoSlug/Concerns/NormalizesSeoSlug.php": {
+    "mtime": 1772126345.0,
+    "seen": 1793178650.8660712,
+    "ast_hash": "a0a93ca5a0fc1c619a134608bae4537f",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Supports/Services/SeoSlug/DeSeoSlugService.php": {
+    "mtime": 1772125599.0,
+    "seen": 1793178650.8660717,
+    "ast_hash": "c357c57d0fa727d51be0f96651455845",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Supports/Services/SeoSlug/DefaultSeoSlugService.php": {
+    "mtime": 1772125360.0,
+    "seen": 1793178650.8660724,
+    "ast_hash": "5da4562c80e38b02fb3ddcdc7c213686",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Supports/Services/SeoSlug/EnSeoSlugService.php": {
+    "mtime": 1772125599.0,
+    "seen": 1793178650.866073,
+    "ast_hash": "b75da032afffeeb04b03f86f802ace4b",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Supports/Services/SeoSlug/ProductSeoKeywordService.php": {
+    "mtime": 1772125449.0,
+    "seen": 1793178650.8660731,
+    "ast_hash": "5dfb7a8bf1d38c7abd61d2cea3a91b6f",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Supports/Services/SeoSlug/RuSeoSlugService.php": {
+    "mtime": 1772125335.0,
+    "seen": 1793178650.8660736,
+    "ast_hash": "32ba08e61e0db7a2cb7560d6417d1bc5",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Supports/Services/SeoSlug/UaSeoSlugService.php": {
+    "mtime": 1772125357.0,
+    "seen": 1793178650.866074,
+    "ast_hash": "458efd584f08fd7d63f2be447741211f",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Supports/Services/Translations/Attribute/AttributeDescriptionAiTranslatorService.php": {
+    "mtime": 1772032752.0,
+    "seen": 1793178650.8660746,
+    "ast_hash": "df4830d025d5a9af98438727bf55faad",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Supports/Services/Translations/Attribute/AttributeNameAiTranslatorService.php": {
+    "mtime": 1772032752.0,
+    "seen": 1793178650.866075,
+    "ast_hash": "c4692879251ab7771c7ed40bccb2b06b",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Supports/Services/Translations/Brand/BrandDescriptionAiTranslatorService.php": {
+    "mtime": 1772031457.0,
+    "seen": 1793178650.8660758,
+    "ast_hash": "8535e092d9c8ff8c5d11b6f585bb4912",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Supports/Services/Translations/Brand/BrandNameAiTranslatorService.php": {
+    "mtime": 1772031457.0,
+    "seen": 1793178650.8660762,
+    "ast_hash": "cd0dbc71eccdc7991befddf40c25c3a0",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Supports/Services/Translations/Category/CategoryDescriptionAiTranslatorService.php": {
+    "mtime": 1772031440.0,
+    "seen": 1793178650.8660767,
+    "ast_hash": "d193f8c177e3c3869e39cff49c462236",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Supports/Services/Translations/Category/CategoryNameAiTranslatorService.php": {
+    "mtime": 1772031440.0,
+    "seen": 1793178650.8660772,
+    "ast_hash": "f831f4946720041594a3a35b015d5746",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Supports/Services/Translations/Manufacturer/ManufacturerDescriptionAiTranslatorService.php": {
+    "mtime": 1772031457.0,
+    "seen": 1793178650.8660777,
+    "ast_hash": "230a1ae1fb0a835bb86e70b9dbe8bd9a",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Supports/Services/Translations/Manufacturer/ManufacturerNameAiTranslatorService.php": {
+    "mtime": 1772032621.0,
+    "seen": 1793178650.8660781,
+    "ast_hash": "17805964138804c16fc520b850ca52ec",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Supports/Services/Translations/Product/ProductAttributeTextAiTranslatorService.php": {
+    "mtime": 1772032844.0,
+    "seen": 1793178650.8660786,
+    "ast_hash": "c78aa35c997c20f7f08544246ff846cb",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Supports/Services/Translations/Product/ProductDescriptionAiTranslatorService.php": {
+    "mtime": 1772031424.0,
+    "seen": 1793178650.866079,
+    "ast_hash": "72561eceb2fedcd1245c6019691952ea",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Supports/Services/Translations/Product/ProductImportPayloadTranslationService.php": {
+    "mtime": 1771521385.0,
+    "seen": 1793178650.8660796,
+    "ast_hash": "ee86be2285988dbcb5a6d23848845299",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Supports/Services/Translations/Product/ProductNameAiTranslatorService.php": {
+    "mtime": 1772031424.0,
+    "seen": 1793178650.86608,
+    "ast_hash": "6b09fb6a4a4845ac638e3dd2f98bbd62",
+    "semantic_hash": ""
+  },
+  "app-code/app/app/Supports/helpers.php": {
+    "mtime": 1793202906.0144289,
+    "seen": 1793202941.5974066,
+    "ast_hash": "4ea3cc7d21d275b0062f711d9c44c12c",
+    "semantic_hash": ""
+  },
+  "app-code/app/artisan": {
+    "mtime": 1771505750.0,
+    "seen": 1793178650.866081,
+    "ast_hash": "7d1303e1e689e4b0d0868963c3432b95",
+    "semantic_hash": ""
+  },
+  "app-code/app/boost.json": {
+    "mtime": 1790614987.6285741,
+    "seen": 1793178650.8660815,
+    "ast_hash": "666eb796cdb700947fcef56e64bc6cfe",
+    "semantic_hash": ""
+  },
+  "app-code/app/bootstrap/app.php": {
+    "mtime": 1793202906.043408,
+    "seen": 1793202941.59741,
+    "ast_hash": "477730588f7376a16f5abe1907c29a8b",
+    "semantic_hash": ""
+  },
+  "app-code/app/bootstrap/providers.php": {
+    "mtime": 1764842933.0,
+    "seen": 1793178650.8660827,
+    "ast_hash": "fb78d1c057107013851de1994407a6eb",
+    "semantic_hash": ""
+  },
+  "app-code/app/composer.json": {
+    "mtime": 1790614954.041,
+    "seen": 1793178650.8660831,
+    "ast_hash": "2129b8efeefb7af906be021544614db2",
+    "semantic_hash": ""
+  },
+  "app-code/app/config/app.php": {
+    "mtime": 1790083214.704,
+    "seen": 1793178650.8660834,
+    "ast_hash": "d6fd1f95ad9515d69c70eac4216d5db4",
+    "semantic_hash": ""
+  },
+  "app-code/app/config/auth.php": {
+    "mtime": 1771521387.0,
+    "seen": 1793178650.866084,
+    "ast_hash": "43a499a0f39461f6c0fb67d7d997c86c",
+    "semantic_hash": ""
+  },
+  "app-code/app/config/cache.php": {
+    "mtime": 1790087062.832,
+    "seen": 1793178650.8660843,
+    "ast_hash": "f52ace52930aeba03a8fd119ca46c658",
+    "semantic_hash": ""
+  },
+  "app-code/app/config/database.php": {
+    "mtime": 1771521387.0,
+    "seen": 1793178650.8660848,
+    "ast_hash": "accea009694b25f85fd15a7a8321272f",
+    "semantic_hash": ""
+  },
+  "app-code/app/config/debugbar.php": {
+    "mtime": 1771521386.0,
+    "seen": 1793178650.8660853,
+    "ast_hash": "08a671713b66c3d318bbefc9d547adbc",
+    "semantic_hash": ""
+  },
+  "app-code/app/config/filament.php": {
+    "mtime": 1790081415.02,
+    "seen": 1793178650.866086,
+    "ast_hash": "6c51731ae9caafec3e1634f6a6c9c8e9",
+    "semantic_hash": ""
+  },
+  "app-code/app/config/filesystems.php": {
+    "mtime": 1771521385.0,
+    "seen": 1793178650.8660865,
+    "ast_hash": "581e626d1c9607714917dca65e1afa7e",
+    "semantic_hash": ""
+  },
+  "app-code/app/config/google.php": {
+    "mtime": 1771521385.0,
+    "seen": 1793178650.866087,
+    "ast_hash": "b924e816feb50e6112514ee2788ba05c",
+    "semantic_hash": ""
+  },
+  "app-code/app/config/livewire.php": {
+    "mtime": 1771521387.0,
+    "seen": 1793178650.8660874,
+    "ast_hash": "e900397f822c5767b7fdcc0ac32ae672",
+    "semantic_hash": ""
+  },
+  "app-code/app/config/localization.php": {
+    "mtime": 1771521386.0,
+    "seen": 1793178650.866088,
+    "ast_hash": "112974b46dd79fd03045236d5238ab8e",
+    "semantic_hash": ""
+  },
+  "app-code/app/config/logging.php": {
+    "mtime": 1790705590.09,
+    "seen": 1793178650.8660884,
+    "ast_hash": "e5bde83c1473201b16b72248e7411487",
+    "semantic_hash": ""
+  },
+  "app-code/app/config/mail.php": {
+    "mtime": 1771521385.0,
+    "seen": 1793178650.8660889,
+    "ast_hash": "9b90b42114b92f0e6ea209d6e2d3b8d4",
+    "semantic_hash": ""
+  },
+  "app-code/app/config/monolog.php": {
+    "mtime": 1770644674.0,
+    "seen": 1793178650.8660896,
+    "ast_hash": "89c4f243d8d3f9075b8ab1f3c8ea93d0",
+    "semantic_hash": ""
+  },
+  "app-code/app/config/open-ai.php": {
+    "mtime": 1771521388.0,
+    "seen": 1793178650.86609,
+    "ast_hash": "36e03c88ea23f164a989b5e58f274c4e",
+    "semantic_hash": ""
+  },
+  "app-code/app/config/product_exports.php": {
+    "mtime": 1793177801.0941806,
+    "seen": 1793178650.8660905,
+    "ast_hash": "d93180d3ec89f2d79facb4f96ef9b8ce",
+    "semantic_hash": ""
+  },
+  "app-code/app/config/queue.php": {
+    "mtime": 1793177801.174181,
+    "seen": 1793178650.866091,
+    "ast_hash": "c658052a4778ae5243ea40f475a0bf5d",
+    "semantic_hash": ""
+  },
+  "app-code/app/config/services.php": {
+    "mtime": 1771521385.0,
+    "seen": 1793178650.8660915,
+    "ast_hash": "bdeb0aceb7b3fc1bd46c66ecf37ad11d",
+    "semantic_hash": ""
+  },
+  "app-code/app/config/session.php": {
+    "mtime": 1762450926.0,
+    "seen": 1793178650.866092,
+    "ast_hash": "bdee2ca4b00e819e9ed5bb599f0bf9dc",
+    "semantic_hash": ""
+  },
+  "app-code/app/database/factories/UserFactory.php": {
+    "mtime": 1771521388.0,
+    "seen": 1793178650.8660927,
+    "ast_hash": "69fbfee2eebffde028892cb8e566382f",
+    "semantic_hash": ""
+  },
+  "app-code/app/database/migrations/0001_01_01_000000_create_users_table.php": {
+    "mtime": 1771521388.0,
+    "seen": 1793178650.8660934,
+    "ast_hash": "74f702a4574c53dad4f55290e4c02535",
+    "semantic_hash": ""
+  },
+  "app-code/app/database/migrations/0001_01_01_000001_create_cache_table.php": {
+    "mtime": 1771521388.0,
+    "seen": 1793178650.8660939,
+    "ast_hash": "7c143be11dfbd44a03f4754a3ecc7c7e",
+    "semantic_hash": ""
+  },
+  "app-code/app/database/migrations/0001_01_01_000002_create_jobs_table.php": {
+    "mtime": 1771521389.0,
+    "seen": 1793178650.8660944,
+    "ast_hash": "3b0fcaf0f4f5805f0292a4e65ac6a516",
+    "semantic_hash": ""
+  },
+  "app-code/app/database/migrations/2025_12_04_124023_add_lastname_telephone_avatar_is_active_fields_to_users_table.php": {
+    "mtime": 1771521389.0,
+    "seen": 1793178650.8660948,
+    "ast_hash": "a489fac35bcdd0a1c0513aec2ea7de7a",
+    "semantic_hash": ""
+  },
+  "app-code/app/database/migrations/2025_12_04_203046_create_shops_table.php": {
+    "mtime": 1771843869.0,
+    "seen": 1793178650.8660953,
+    "ast_hash": "c16a72d804c6e69e1f3ce38fbecf21ea",
+    "semantic_hash": ""
+  },
+  "app-code/app/database/migrations/2025_12_04_203335_create_shop_languages_table.php": {
+    "mtime": 1790617580.351,
+    "seen": 1793178650.8660958,
+    "ast_hash": "ab21a40151e65dc52c108b95e5f56105",
+    "semantic_hash": ""
+  },
+  "app-code/app/database/migrations/2025_12_04_203336_add_unque_to_shop_languages_table.php": {
+    "mtime": 1790617484.094,
+    "seen": 1793178650.8660965,
+    "ast_hash": "eb4572d2a946fd384f478fe95adfa983",
+    "semantic_hash": ""
+  },
+  "app-code/app/database/migrations/2025_12_04_203439_create_user_group_to_shops_table.php": {
+    "mtime": 1771521388.0,
+    "seen": 1793178650.866097,
+    "ast_hash": "3e06856823e6da687aba9f053a258a90",
+    "semantic_hash": ""
+  },
+  "app-code/app/database/migrations/2025_12_04_204042_create_product_import_batches_table.php": {
+    "mtime": 1771521388.0,
+    "seen": 1793178650.8660975,
+    "ast_hash": "532553fac8bbfa8c0812de1f14420c09",
+    "semantic_hash": ""
+  },
+  "app-code/app/database/migrations/2025_12_04_215249_create_product_import_items_table.php": {
+    "mtime": 1771416363.0,
+    "seen": 1793178650.866098,
+    "ast_hash": "7efa9654d1445c3bec30d527766c8916",
+    "semantic_hash": ""
+  },
+  "app-code/app/database/migrations/2025_12_04_215352_add_jsonb_indexes_to_product_import_items_table.php": {
+    "mtime": 1771521389.0,
+    "seen": 1793178650.8660984,
+    "ast_hash": "7ed0076a5129e7362a2331ef3eb4d1f6",
+    "semantic_hash": ""
+  },
+  "app-code/app/database/migrations/2025_12_04_215425_create_products_table.php": {
+    "mtime": 1771521390.0,
+    "seen": 1793178650.8660986,
+    "ast_hash": "d9917a23bbafee4d36e65ef4725ce1e1",
+    "semantic_hash": ""
+  },
+  "app-code/app/database/migrations/2025_12_04_220633_create_product_shop_table.php": {
+    "mtime": 1771521388.0,
+    "seen": 1793178650.866099,
+    "ast_hash": "40ef2f8ff7258cf4eae86f5b83125248",
+    "semantic_hash": ""
+  },
+  "app-code/app/database/migrations/2025_12_04_224431_create_product_images_table.php": {
+    "mtime": 1771521390.0,
+    "seen": 1793178650.8660996,
+    "ast_hash": "c11bbd5d75d8e0ece12d7702471b7f79",
+    "semantic_hash": ""
+  },
+  "app-code/app/database/migrations/2025_12_04_224939_create_product_descriptions_table.php": {
+    "mtime": 1771521390.0,
+    "seen": 1793178650.8661003,
+    "ast_hash": "6dcfceac88701f17c6dde314c46b2a73",
+    "semantic_hash": ""
+  },
+  "app-code/app/database/migrations/2025_12_05_103404_create_product_discounts_table.php": {
+    "mtime": 1771521389.0,
+    "seen": 1793178650.8661008,
+    "ast_hash": "8808a1f85cbd5e9cedf7c6c7e7e2f93e",
+    "semantic_hash": ""
+  },
+  "app-code/app/database/migrations/2025_12_05_104249_create_product_specials_table.php": {
+    "mtime": 1771521389.0,
+    "seen": 1793178650.8661013,
+    "ast_hash": "7cbcd6d10d5a4c9979a3211d38c3bc61",
+    "semantic_hash": ""
+  },
+  "app-code/app/database/migrations/2025_12_05_104745_create_seo_urls_table.php": {
+    "mtime": 1771521391.0,
+    "seen": 1793178650.8661017,
+    "ast_hash": "0cb6b7ef0ea17192cac6ee5bdbee36d2",
+    "semantic_hash": ""
+  },
+  "app-code/app/database/migrations/2025_12_05_111121_create_attributes_table.php": {
+    "mtime": 1771600917.0,
+    "seen": 1793178650.8661022,
+    "ast_hash": "13d51d5e93bae8eb39afb13ede546f3e",
+    "semantic_hash": ""
+  },
+  "app-code/app/database/migrations/2025_12_05_111248_create_attribute_shop_table.php": {
+    "mtime": 1771521390.0,
+    "seen": 1793178650.8661025,
+    "ast_hash": "d02c6720fab09bd4547765806ba8b35d",
+    "semantic_hash": ""
+  },
+  "app-code/app/database/migrations/2025_12_05_111825_create_attribute_descriptions_table.php": {
+    "mtime": 1771521390.0,
+    "seen": 1793178650.866103,
+    "ast_hash": "fe239fd01a09f6b91e491706dcd1d05c",
+    "semantic_hash": ""
+  },
+  "app-code/app/database/migrations/2025_12_05_114046_create_product_to_attributes_table.php": {
+    "mtime": 1771521390.0,
+    "seen": 1793178650.8661036,
+    "ast_hash": "21f507730e5996d1995ede136d87ff92",
+    "semantic_hash": ""
+  },
+  "app-code/app/database/migrations/2025_12_05_114159_create_categories_table.php": {
+    "mtime": 1771600917.0,
+    "seen": 1793178650.8661041,
+    "ast_hash": "832e5747086438ad889dcd245aff69b9",
+    "semantic_hash": ""
+  },
+  "app-code/app/database/migrations/2025_12_05_115325_create_category_shop_table.php": {
+    "mtime": 1771521388.0,
+    "seen": 1793178650.8661046,
+    "ast_hash": "2331207e97791bce4a9ce32055b18176",
+    "semantic_hash": ""
+  },
+  "app-code/app/database/migrations/2025_12_05_115424_create_category_descriptions_table.php": {
+    "mtime": 1771521388.0,
+    "seen": 1793178650.8661048,
+    "ast_hash": "19f29b7fd54e87103432567f9b619812",
+    "semantic_hash": ""
+  },
+  "app-code/app/database/migrations/2025_12_05_115712_create_category_product_table.php": {
+    "mtime": 1771521391.0,
+    "seen": 1793178650.8661053,
+    "ast_hash": "87b0bb3951b1162bb24a5282afd5675a",
+    "semantic_hash": ""
+  },
+  "app-code/app/database/migrations/2026_02_11_123042_create_product_export_items_table.php": {
+    "mtime": 1771521389.0,
+    "seen": 1793178650.8661058,
+    "ast_hash": "e73db46ebc74c620c86aab0256d113ed",
+    "semantic_hash": ""
+  },
+  "app-code/app/database/migrations/2026_02_13_182428_create_product_backups_table.php": {
+    "mtime": 1771257600.0,
+    "seen": 1793178650.8661063,
+    "ast_hash": "18ae798fc4f7ef2096b826f4344c9ddc",
+    "semantic_hash": ""
+  },
+  "app-code/app/database/migrations/2026_02_13_191042_create_product_update_batches_table.php": {
+    "mtime": 1771843314.0,
+    "seen": 1793178650.866107,
+    "ast_hash": "5e23d5395829ffe9f481917e060a9913",
+    "semantic_hash": ""
+  },
+  "app-code/app/database/migrations/2026_02_13_191149_create_product_update_items_table.php": {
+    "mtime": 1771521391.0,
+    "seen": 1793178650.8661075,
+    "ast_hash": "b6885810859738ad3ef1fd645255d2cd",
+    "semantic_hash": ""
+  },
+  "app-code/app/database/migrations/2026_02_13_192252_add_jsonb_indexes_to_product_update_items_table.php": {
+    "mtime": 1771521388.0,
+    "seen": 1793178650.866108,
+    "ast_hash": "d340fb000c7377b7309c8208df34a4ca",
+    "semantic_hash": ""
+  },
+  "app-code/app/database/migrations/2026_02_18_221100_add_unique_update_scope_index_to_product_update_items_table.php": {
+    "mtime": 1771521390.0,
+    "seen": 1793178650.8661082,
+    "ast_hash": "866bcacc6ce41d6cdf2e154537f471c0",
+    "semantic_hash": ""
+  },
+  "app-code/app/database/migrations/2026_02_19_160545_add_jsonb_indexes_to_product_export_items_table.php": {
+    "mtime": 1771521390.0,
+    "seen": 1793178650.8661087,
+    "ast_hash": "f35ec0ee491806923a4877bf63252bf2",
+    "semantic_hash": ""
+  },
+  "app-code/app/database/migrations/2026_02_19_190100_create_manufacturers_tables.php": {
+    "mtime": 1771600917.0,
+    "seen": 1793178650.8661091,
+    "ast_hash": "fbbbe061db18a3331ebf1c26df7ddf35",
+    "semantic_hash": ""
+  },
+  "app-code/app/database/migrations/2026_02_19_190200_create_brands_tables.php": {
+    "mtime": 1771600917.0,
+    "seen": 1793178650.8661096,
+    "ast_hash": "996e35e08c5d3faf51b2f1b9ff47f75c",
+    "semantic_hash": ""
+  },
+  "app-code/app/database/migrations/2026_02_19_190300_create_product_to_manufacturer_brand_table.php": {
+    "mtime": 1771521824.0,
+    "seen": 1793178650.8661103,
+    "ast_hash": "17e6cfab8602b76063fe945b77011eda",
+    "semantic_hash": ""
+  },
+  "app-code/app/database/migrations/2026_02_23_122403_create_product_delete_batches_table.php": {
+    "mtime": 1771843501.0,
+    "seen": 1793178650.8661108,
+    "ast_hash": "3b463e7b514084a6f335f02ce5c663a9",
+    "semantic_hash": ""
+  },
+  "app-code/app/database/migrations/2026_02_23_122417_create_product_delete_items_table.php": {
+    "mtime": 1771843501.0,
+    "seen": 1793178650.8661113,
+    "ast_hash": "76d396b01765d362697444dbe4c5d23e",
+    "semantic_hash": ""
+  },
+  "app-code/app/database/migrations/2026_02_23_124552_add_jsonb_indexes_to_product_delete_items_table.php": {
+    "mtime": 1771843624.0,
+    "seen": 1793178650.8661115,
+    "ast_hash": "3737bafd43a2487e5c2dfbc599a3a2b1",
+    "semantic_hash": ""
+  },
+  "app-code/app/database/migrations/2026_02_25_190000_create_ai_translation_caches_table.php": {
+    "mtime": 1772031900.0,
+    "seen": 1793178650.866112,
+    "ast_hash": "1303dc0ee0b4a99a788b2dcd173c4b3e",
+    "semantic_hash": ""
+  },
+  "app-code/app/database/seeders/DatabaseSeeder.php": {
+    "mtime": 1771521388.0,
+    "seen": 1793178650.8661125,
+    "ast_hash": "3a544fbe45fdabe5ab0e9e65cb136531",
+    "semantic_hash": ""
+  },
+  "app-code/app/package.json": {
+    "mtime": 1790708124.735,
+    "seen": 1793178650.866113,
+    "ast_hash": "6336027029659495f56fe1d56f7dc035",
+    "semantic_hash": ""
+  },
+  "app-code/app/phpcs/ProjectStandard/Sniffs/Naming/NamingConventionSniff.php": {
+    "mtime": 1790012668.8140728,
+    "seen": 1793178650.8661134,
+    "ast_hash": "6bc1bc065acb4eb493712dc0991fb99b",
+    "semantic_hash": ""
+  },
+  "app-code/app/phpcs/ProjectStandard/Sniffs/Naming/PhpcsIdeStub.php": {
+    "mtime": 1789558085.7359881,
+    "seen": 1793178650.866114,
+    "ast_hash": "9c699d25e3ff18aca8a43cf26529451c",
+    "semantic_hash": ""
+  },
+  "app-code/app/pint.json": {
+    "mtime": 1790081564.73,
+    "seen": 1793178650.8661144,
+    "ast_hash": "920372dd76eaf03f993f1f6792304cb1",
+    "semantic_hash": ""
+  },
+  "app-code/app/resources/lang/en.json": {
+    "mtime": 1790614985.3371992,
+    "seen": 1793178650.8661149,
+    "ast_hash": "487601247961c111422eae3fa5a0fc78",
+    "semantic_hash": ""
+  },
+  "app-code/app/resources/lang/en/auth.php": {
+    "mtime": 1790614985.3395786,
+    "seen": 1793178650.8661153,
+    "ast_hash": "21d7b0691ce6999a5cd1db6266a73475",
+    "semantic_hash": ""
+  },
+  "app-code/app/resources/lang/en/pagination.php": {
+    "mtime": 1790614985.3412788,
+    "seen": 1793178650.8661156,
+    "ast_hash": "132deae60bbd9d7621bc5fdf8fb9835e",
+    "semantic_hash": ""
+  },
+  "app-code/app/resources/lang/en/passwords.php": {
+    "mtime": 1790614985.342891,
+    "seen": 1793178650.866116,
+    "ast_hash": "0550048ebbe124bb8df6108ffae9feb9",
+    "semantic_hash": ""
+  },
+  "app-code/app/resources/lang/en/validation.php": {
+    "mtime": 1790614985.3489819,
+    "seen": 1793178650.8661165,
+    "ast_hash": "bc5b315c632d708629e453dd80819dfd",
+    "semantic_hash": ""
+  },
+  "app-code/app/resources/lang/uk.json": {
+    "mtime": 1790614985.3544273,
+    "seen": 1793178650.8661172,
+    "ast_hash": "81844be032168df658aabcf0662c0f4a",
+    "semantic_hash": ""
+  },
+  "app-code/app/resources/lang/uk/actions.php": {
+    "mtime": 1771521392.0,
+    "seen": 1793178650.8661177,
+    "ast_hash": "b1810ef2ab66e38b1da77a6fdb6486b1",
+    "semantic_hash": ""
+  },
+  "app-code/app/resources/lang/uk/admin/attributes/attributes.php": {
+    "mtime": 1771521391.0,
+    "seen": 1793178650.866118,
+    "ast_hash": "514757b145fe238dd40c45702192e967",
+    "semantic_hash": ""
+  },
+  "app-code/app/resources/lang/uk/admin/brands/brands.php": {
+    "mtime": 1771521392.0,
+    "seen": 1793178650.8661184,
+    "ast_hash": "446c6bbefd1e9b095aac509f48ff9765",
+    "semantic_hash": ""
+  },
+  "app-code/app/resources/lang/uk/admin/categories/categories.php": {
+    "mtime": 1790706647.7430665,
+    "seen": 1793178650.866119,
+    "ast_hash": "ddc3cd361dec03106f94b5bf505ae7e5",
+    "semantic_hash": ""
+  },
+  "app-code/app/resources/lang/uk/admin/default.php": {
+    "mtime": 1771848114.0,
+    "seen": 1793178650.8661194,
+    "ast_hash": "b6dde8398eacf48917227792a1572ab9",
+    "semantic_hash": ""
+  },
+  "app-code/app/resources/lang/uk/admin/manufacturers/manufacturers.php": {
+    "mtime": 1771521392.0,
+    "seen": 1793178650.8661199,
+    "ast_hash": "a38485b2ab753bda215e112217b0ffaa",
+    "semantic_hash": ""
+  },
+  "app-code/app/resources/lang/uk/admin/product_deletes/batches.php": {
+    "mtime": 1771846453.0,
+    "seen": 1793178650.8661203,
+    "ast_hash": "861ed16d7c99f4b53895b102628529e6",
+    "semantic_hash": ""
+  },
+  "app-code/app/resources/lang/uk/admin/product_imports/batches.php": {
+    "mtime": 1793178252.2131414,
+    "seen": 1793178650.8661208,
+    "ast_hash": "c0d27f0b76355494bf8595c157ee42be",
+    "semantic_hash": ""
+  },
+  "app-code/app/resources/lang/uk/admin/product_updates/batches.php": {
+    "mtime": 1771521391.0,
+    "seen": 1793178650.8661213,
+    "ast_hash": "2a2e4800a5d289d04aa63dfb32e44bfc",
+    "semantic_hash": ""
+  },
+  "app-code/app/resources/lang/uk/admin/products/products.php": {
+    "mtime": 1771846494.0,
+    "seen": 1793178650.8661218,
+    "ast_hash": "a2e71336c7943b7a01721a8d01d284fe",
+    "semantic_hash": ""
+  },
+  "app-code/app/resources/lang/uk/admin/shops/languages.php": {
+    "mtime": 1770816501.0,
+    "seen": 1793178650.8661222,
+    "ast_hash": "b799767be9947b4c22e9905c993bbcde",
+    "semantic_hash": ""
+  },
+  "app-code/app/resources/lang/uk/admin/shops/shops.php": {
+    "mtime": 1771844169.0,
+    "seen": 1793178650.8661227,
+    "ast_hash": "21fd2ddcaa07e5fc4ad5e5c09a82aada",
+    "semantic_hash": ""
+  },
+  "app-code/app/resources/lang/uk/admin/users/users.php": {
+    "mtime": 1771521392.0,
+    "seen": 1793178650.866123,
+    "ast_hash": "0c13b2b953f51d4102378768210246d7",
+    "semantic_hash": ""
+  },
+  "app-code/app/resources/lang/uk/auth.php": {
+    "mtime": 1790614985.356566,
+    "seen": 1793178650.8661234,
+    "ast_hash": "76ee9df3b3e4f939e5ad0de0a6a8099a",
+    "semantic_hash": ""
+  },
+  "app-code/app/resources/lang/uk/http-statuses.php": {
+    "mtime": 1765226908.0,
+    "seen": 1793178650.866124,
+    "ast_hash": "11ac9e2da65d91b8ef9018ecdc4416bd",
+    "semantic_hash": ""
+  },
+  "app-code/app/resources/lang/uk/pagination.php": {
+    "mtime": 1790614985.3584952,
+    "seen": 1793178650.8661246,
+    "ast_hash": "fae3304935f1bee93f21789663e5f478",
+    "semantic_hash": ""
+  },
+  "app-code/app/resources/lang/uk/passwords.php": {
+    "mtime": 1790614985.3603036,
+    "seen": 1793178650.866125,
+    "ast_hash": "15f63c28dc1370382e7a13d28310d40f",
+    "semantic_hash": ""
+  },
+  "app-code/app/resources/lang/uk/validation.php": {
+    "mtime": 1790614985.3808436,
+    "seen": 1793178650.8661256,
+    "ast_hash": "14abd82cccd244685d202ee24f67ed10",
+    "semantic_hash": ""
+  },
+  "app-code/app/resources/views/errors/500.blade.php": {
+    "mtime": 1770648952.0,
+    "seen": 1793178650.8661258,
+    "ast_hash": "19e786f8c951da9677782e2890eb24e6",
+    "semantic_hash": ""
+  },
+  "app-code/app/resources/views/errors/503.blade.php": {
+    "mtime": 1770648952.0,
+    "seen": 1793178650.8661263,
+    "ast_hash": "77fa745f1d8c8690015364c39f62712d",
+    "semantic_hash": ""
+  },
+  "app-code/app/resources/views/filament/resources/catalog/categories/pages/category-children-browser.blade.php": {
+    "mtime": 1790709016.9607837,
+    "seen": 1793178650.8661268,
+    "ast_hash": "e4abcb0584a0c9bba19ffad39a9a9ff0",
+    "semantic_hash": ""
+  },
+  "app-code/app/resources/views/filament/resources/catalog/categories/pages/partials/category-children-browser-node.blade.php": {
+    "mtime": 1790708678.3365915,
+    "seen": 1793178650.8661273,
+    "ast_hash": "23acaa95da36e8afa2e38bfb1229f464",
+    "semantic_hash": ""
+  },
+  "app-code/app/resources/views/welcome.blade.php": {
+    "mtime": 1762450926.0,
+    "seen": 1793178650.8661277,
+    "ast_hash": "f9f90b3bab40fd1d366e9b54466deac7",
+    "semantic_hash": ""
+  },
+  "app-code/app/routes/console.php": {
+    "mtime": 1793177705.193693,
+    "seen": 1793178650.8661282,
+    "ast_hash": "84dca0f4915e28682928107cda015c6f",
+    "semantic_hash": ""
+  },
+  "app-code/app/routes/web.php": {
+    "mtime": 1762450926.0,
+    "seen": 1793178650.8661287,
+    "ast_hash": "84625c52e743b1a4178bb27b7afb3615",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Feature/Catalog/CategoryAttributeDeletionCascadeTest.php": {
+    "mtime": 1772315981.0,
+    "seen": 1793178650.8661292,
+    "ast_hash": "0bf7ca022f5450de4f6114c72d79deaf",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Feature/Catalog/CategoryFormExternalCategoryIdTest.php": {
+    "mtime": 1790706594.495546,
+    "seen": 1793178650.8661296,
+    "ast_hash": "a29c9fad9a757372a81491c5d9ecc223",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Feature/Catalog/ProductTranslationDispatchTest.php": {
+    "mtime": 1771521225.0,
+    "seen": 1793178650.8661299,
+    "ast_hash": "fa327c5106b71fb22b98aad5c2905dce",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Feature/ExampleTest.php": {
+    "mtime": 1762450926.0,
+    "seen": 1793178650.8661304,
+    "ast_hash": "0f4d91c9c5bbcd4e2f46cf885acb7fb6",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Feature/Filament/OpaChirikPanelLoginPageLoadsTest.php": {
+    "mtime": 1772320946.0,
+    "seen": 1793178650.8661308,
+    "ast_hash": "20af23a44e35815943b4117bf6b67ee2",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Feature/Jobs/ProcessCatalogProductRestoreBatchJobTest.php": {
+    "mtime": 1771842654.0,
+    "seen": 1793178650.8661313,
+    "ast_hash": "71d11538ca3034e356e970203e6036cb",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Feature/Jobs/ProcessCatalogProductRestoreItemJobTest.php": {
+    "mtime": 1772105916.0,
+    "seen": 1793178650.8661318,
+    "ast_hash": "69bb62cf56e7f69974b09c1185e48433",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Feature/Jobs/ProcessProductDeleteItemJobTest.php": {
+    "mtime": 1771846729.0,
+    "seen": 1793178650.8661323,
+    "ast_hash": "222bc582060cd397a729be6db7d7ec1a",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Feature/Jobs/ProcessProductExportItemJobFailureTest.php": {
+    "mtime": 1793178221.0563135,
+    "seen": 1793178650.8661327,
+    "ast_hash": "4925ed8c0d04a54325f58028cebf6c62",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Feature/Jobs/ProcessProductExportItemJobShopScopePayloadTest.php": {
+    "mtime": 1772104466.0,
+    "seen": 1793178650.8661332,
+    "ast_hash": "cc89dce78f816e408903ccc3c801c4ef",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Feature/Jobs/ProcessProductImportBatchJobExcelFullCycleDuplicatesTest.php": {
+    "mtime": 1772096372.0,
+    "seen": 1793178650.8661337,
+    "ast_hash": "aa38729f136485a153998879fd3a7560",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Feature/Jobs/ProcessProductImportBatchJobGoogleSheetsAsyncExportTest.php": {
+    "mtime": 1771843532.0,
+    "seen": 1793178650.866134,
+    "ast_hash": "bc7ea1e8e7420039d9e618f8a110e6ce",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Feature/Jobs/ProcessProductImportBatchSeoUrlsLanguagesTest.php": {
+    "mtime": 1772316015.0,
+    "seen": 1793178650.8661346,
+    "ast_hash": "af34adf37816159f5be28345ce52de13",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Feature/Jobs/ProcessProductRestoreBatchJobTest.php": {
+    "mtime": 1771842654.0,
+    "seen": 1793178650.8661351,
+    "ast_hash": "501c61a160b14304e301728f4abcedf5",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Feature/Jobs/ProcessProductShopBindingJobLoggingTest.php": {
+    "mtime": 1772316039.0,
+    "seen": 1793178650.8661354,
+    "ast_hash": "7e160f743216d7a153c974b9af5bd8ec",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Feature/Jobs/ProcessProductShopBindingUniqueDispatchTest.php": {
+    "mtime": 1771939192.0,
+    "seen": 1793178650.8661358,
+    "ast_hash": "9c81e3f3660181c79c48e8dedc76a9ba",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Feature/Jobs/ProcessProductUpdateBatchJobLocalCreateOnMissingTest.php": {
+    "mtime": 1771608828.0,
+    "seen": 1793178650.8661363,
+    "ast_hash": "b101e8be6f339eba9dbd73933b6045a9",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Feature/Jobs/ProcessProductUpdateItemJobBackupFlowTest.php": {
+    "mtime": 1771842654.0,
+    "seen": 1793178650.8661368,
+    "ast_hash": "66bd098e01ca0ba69db2057621e2c0d7",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Feature/ProductImports/CreateProductImportBatchGoogleSheetsAsyncTest.php": {
+    "mtime": 1771843499.0,
+    "seen": 1793178650.8661373,
+    "ast_hash": "c9161c6f24a69522e120e8086de80807",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Feature/ProductImports/ProductImportBatchStatusTableTest.php": {
+    "mtime": 1793178252.6911514,
+    "seen": 1793178650.8661377,
+    "ast_hash": "080173c459fb40de72fd9c169b142eea",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Feature/ProductImports/SingleProductExportToShopOneLiveTest.php": {
+    "mtime": 1771521226.0,
+    "seen": 1793178650.8661382,
+    "ast_hash": "9cfcd825a10530123a1cdea66f608138",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Feature/ProductImports/ViewProductImportBatchItemsPageTest.php": {
+    "mtime": 1771521226.0,
+    "seen": 1793178650.866139,
+    "ast_hash": "60f6af8f224e0ad619771b2846c418bd",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Feature/Products/ProductExportRecoveryServiceTest.php": {
+    "mtime": 1793178252.8414783,
+    "seen": 1793178650.8661392,
+    "ast_hash": "c0ccc5d0bc25daff3e0018b0fcf21804",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/TestCase.php": {
+    "mtime": 1762450926.0,
+    "seen": 1793178650.8661397,
+    "ast_hash": "7e567dc27e68d5b57bae16af07f68907",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Unit/Catalog/EditProductApiSaveSanitizationTest.php": {
+    "mtime": 1771521219.0,
+    "seen": 1793178650.8661401,
+    "ast_hash": "60b4fd69e632cd94ee71d4515b0fab26",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Unit/Catalog/EditProductAttributeNullLanguagePersistenceTest.php": {
+    "mtime": 1773058437.0,
+    "seen": 1793178650.8661406,
+    "ast_hash": "04e27e640f40ca3c89b52341531477e5",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Unit/Catalog/EditProductExternalProductIdTest.php": {
+    "mtime": 1771521219.0,
+    "seen": 1793178650.866141,
+    "ast_hash": "d8fd8957abab854e43425555ac86627b",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Unit/Catalog/EditProductImmutableFieldsTest.php": {
+    "mtime": 1771521219.0,
+    "seen": 1793178650.8661418,
+    "ast_hash": "e71ea17962ffc904c5e12c0d6f1c7bc9",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Unit/Catalog/ProductFormAttributeTabsFallbackTest.php": {
+    "mtime": 1773058575.0,
+    "seen": 1793178650.8661423,
+    "ast_hash": "67b656b535067800d49638b1ff677f9a",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Unit/Catalog/ProductFormImmutableFieldsTest.php": {
+    "mtime": 1771490265.0,
+    "seen": 1793178650.8661427,
+    "ast_hash": "51b08eb67aa6c5ee24ae0f7c99d0558a",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Unit/Catalog/ProductFormSeoTabsFallbackTest.php": {
+    "mtime": 1772126370.0,
+    "seen": 1793178650.8661435,
+    "ast_hash": "0ab54435c5a0df9029a757c4bab8dd2f",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Unit/ExampleTest.php": {
+    "mtime": 1762450926.0,
+    "seen": 1793178650.866144,
+    "ast_hash": "3f679e9508c834f0ad95943455fcd836",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Unit/Filament/RelationManagers/ProductImportItemsDeleteVisibilityTest.php": {
+    "mtime": 1771847464.0,
+    "seen": 1793178650.8661444,
+    "ast_hash": "354108c14772cdc4287c6c517cb0d957",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Unit/Filament/RelationManagers/ProductImportItemsEditModalStayOpenTest.php": {
+    "mtime": 1771521219.0,
+    "seen": 1793178650.8661451,
+    "ast_hash": "a141b241cff9c11a5bcd4c096a8a2d8c",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Unit/Filament/RelationManagers/ProductImportItemsEditSanitizationTest.php": {
+    "mtime": 1771521219.0,
+    "seen": 1793178650.8661456,
+    "ast_hash": "0e83f2da8f421dafc2f04675385fd550",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Unit/Filament/RelationManagers/ProductImportItemsRestoreFromBackupTest.php": {
+    "mtime": 1771842654.0,
+    "seen": 1793178650.866146,
+    "ast_hash": "29055a61f008f836264d64ed7a66c21f",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Unit/Filament/RelationManagers/ProductUpdateItemsDeleteVisibilityTest.php": {
+    "mtime": 1771847485.0,
+    "seen": 1793178650.8661466,
+    "ast_hash": "fd112c1c19e21a895a307eb1b2846acb",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Unit/Filament/RelationManagers/ProductUpdateItemsNoInlineEditTest.php": {
+    "mtime": 1771521219.0,
+    "seen": 1793178650.866147,
+    "ast_hash": "346cd7b1d9b46149c62a8f80b4b281bc",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Unit/Filament/RelationManagers/RelationManagerQueryContextTest.php": {
+    "mtime": 1771332359.0,
+    "seen": 1793178650.8661475,
+    "ast_hash": "c9839a918fb879558dcf727842643252",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Unit/Jobs/ProcessProductImportBatchJobAutoBindShopIdTest.php": {
+    "mtime": 1771582756.0,
+    "seen": 1793178650.866148,
+    "ast_hash": "67a0378cd872f66a606d82982daf01fe",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Unit/Jobs/ProcessProductImportBatchJobCategoryTreeTest.php": {
+    "mtime": 1771598001.0,
+    "seen": 1793178650.8661506,
+    "ast_hash": "cadedad92363255a717a0e35d1d48fea",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Unit/Jobs/ProcessProductShopBindingJobTest.php": {
+    "mtime": 1771939185.0,
+    "seen": 1793178650.866151,
+    "ast_hash": "e9de88bf3f6802af7d745796800bb813",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Unit/Jobs/ProductUpdateInstructionsLogicTest.php": {
+    "mtime": 1771521222.0,
+    "seen": 1793178650.8661516,
+    "ast_hash": "c14dfcabfb5fed1262882f9b3b3921d6",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Unit/Models/CatalogEntityShopScopedDuplicationTest.php": {
+    "mtime": 1772316038.0,
+    "seen": 1793178650.8661523,
+    "ast_hash": "cac1109334dc8f8fddbd685e4b3389cd",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Unit/Models/ProductBackupsRetentionTest.php": {
+    "mtime": 1771842654.0,
+    "seen": 1793178650.8661528,
+    "ast_hash": "07feed15865017de3fdd6087522a904d",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Unit/Models/ProductExportItemBatchableCompatibilityTest.php": {
+    "mtime": 1771521224.0,
+    "seen": 1793178650.8661532,
+    "ast_hash": "cdadf34a5f28d2571c8a963b225643ec",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Unit/Models/ProductImportItemProductLinkingTest.php": {
+    "mtime": 1772315854.0,
+    "seen": 1793178650.8661537,
+    "ast_hash": "d806b28c6c278565079e2eb4351c3774",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Unit/Models/ProductShopReadModelTest.php": {
+    "mtime": 1773064242.0,
+    "seen": 1793178650.8661542,
+    "ast_hash": "9ec6947fda41dacf34397e8f939b25fb",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Unit/ProductUpdates/UpdateInstructionsImmutableFieldsTest.php": {
+    "mtime": 1771521218.0,
+    "seen": 1793178650.8661544,
+    "ast_hash": "045d78f863f222d54f9f7dce0fece43c",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Unit/Services/AiTranslationHashCacheServicesTest.php": {
+    "mtime": 1772315865.0,
+    "seen": 1793178650.866155,
+    "ast_hash": "a5027c14c3519f18a477179b0cd982d7",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Unit/Services/AiTranslationServiceRoutingTest.php": {
+    "mtime": 1772029146.0,
+    "seen": 1793178650.8661556,
+    "ast_hash": "fd072fc24b55d04ac84af0797faae9e9",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Unit/Services/ProductBackupRestoreServiceUnusedSelectionTest.php": {
+    "mtime": 1771842654.0,
+    "seen": 1793178650.866156,
+    "ast_hash": "e058d8d7ac5ebfc68df9fc15af43833d",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Unit/Services/ProductBatchErrorAuditServiceTest.php": {
+    "mtime": 1773066324.0,
+    "seen": 1793178650.8661563,
+    "ast_hash": "23d3e5df928d48b0ccace474ec92c90b",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Unit/Services/ProductDeleteQueueServiceTest.php": {
+    "mtime": 1773062250.0,
+    "seen": 1793178650.8661568,
+    "ast_hash": "05103869f698d7746069a2b647c584e3",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Unit/Services/ProductExportQueueServiceTest.php": {
+    "mtime": 1793178554.8870077,
+    "seen": 1793178650.8661573,
+    "ast_hash": "9da3b9dc09c1f048db4cde34ecbcb9d8",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Unit/Services/ProductRestoreQueueServiceTest.php": {
+    "mtime": 1773063389.0,
+    "seen": 1793178650.8661578,
+    "ast_hash": "46e397a99780393b960417c48bf19e07",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Unit/Services/ProductSeoKeywordServiceTest.php": {
+    "mtime": 1772125627.0,
+    "seen": 1793178650.8661582,
+    "ast_hash": "01263371812089ad35fda9cbf94de4f4",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Unit/Services/ProductShopBindingQueueServiceTest.php": {
+    "mtime": 1773060425.0,
+    "seen": 1793178650.8661585,
+    "ast_hash": "0120087ac929f9e7e64fae99759da65a",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Unit/Services/ProductShopBindingServiceAttributeTranslationTest.php": {
+    "mtime": 1773056667.0,
+    "seen": 1793178650.8661592,
+    "ast_hash": "b3735227c8e90a039c24dda320435ff7",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Unit/Services/ProductShopBindingServiceExternalMappingsTest.php": {
+    "mtime": 1772119503.0,
+    "seen": 1793178650.8661597,
+    "ast_hash": "eb7d9b3e6cf40da221d3b6bb459f12b1",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Unit/Services/ProductUpdateQueueServiceTest.php": {
+    "mtime": 1773062952.0,
+    "seen": 1793178650.86616,
+    "ast_hash": "9d97d5adcbb376d776e6deb72a2d20fc",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Unit/Tables/ProductSearchTablesTest.php": {
+    "mtime": 1772315893.0,
+    "seen": 1793178650.8661604,
+    "ast_hash": "d6532bab031b9c6025fe03ac9a37d446",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Unit/Tables/ProductsTableDeleteQueueTest.php": {
+    "mtime": 1771847569.0,
+    "seen": 1793178650.8661609,
+    "ast_hash": "bc79ebd09ff4be24bb15180a680a7058",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Unit/Tables/ProductsTableLocalUpdateQueueTest.php": {
+    "mtime": 1771846775.0,
+    "seen": 1793178650.866161,
+    "ast_hash": "78f22c6a7c2ccca09a3b5888f7a5f40c",
+    "semantic_hash": ""
+  },
+  "app-code/app/tsconfig.json": {
+    "mtime": 1790081564.732,
+    "seen": 1793178650.8661616,
+    "ast_hash": "4c80b0436b11a01b4db5dbacc93360a4",
+    "semantic_hash": ""
+  },
+  "app-code/app/vite-env.d.ts": {
+    "mtime": 1783090869.0308328,
+    "seen": 1793178650.866162,
+    "ast_hash": "ac3abf4b5f632c2068acf7676e690bae",
+    "semantic_hash": ""
+  },
+  "app-code/app/vite.config.ts": {
+    "mtime": 1790084267.224,
+    "seen": 1793178650.8661625,
+    "ast_hash": "ca79d6760c6cafc59e33c79a0fec5e7f",
+    "semantic_hash": ""
+  },
+  "app-code/httpdocs/index.php": {
+    "mtime": 1790082648.335,
+    "seen": 1793178650.866163,
+    "ast_hash": "733cbb0beffda66885c920f0b55dfa64",
+    "semantic_hash": ""
+  },
+  "app-code/app/README.md": {
+    "mtime": 1790085449.166722,
+    "seen": 1793178650.8661892,
+    "ast_hash": "a6a92850ffddbaec110c89827bfb6cd6",
+    "semantic_hash": ""
+  },
+  "app-code/httpdocs/robots.txt": {
+    "mtime": 1762950055.0,
+    "seen": 1793178650.8661897,
+    "ast_hash": "b6216d61c03e6ce0c9aea6ca7808f7ca",
+    "semantic_hash": ""
+  }
+}

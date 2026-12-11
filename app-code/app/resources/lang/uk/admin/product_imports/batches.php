@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
     // Navigation
     'navigation_label' => 'Імпорт товарів',
@@ -49,25 +51,31 @@ return [
 
     // Columns
     'columns' => [
-        'source_type'       => 'Джерело',
-        'source_name'       => 'Назва джерела',
-        'status'            => 'Статус',
-        'total_items'       => 'Всього',
-        'processed_items'   => 'Опрацьовано',
-        'failed_items'      => 'Помилки',
-        'started_at'        => 'Початок',
-        'finished_at'       => 'Завершення',
-        'last_error'        => 'Остання помилка',
-        'error_log'         => 'Лог помилок',
-        'empty_value'       => 'Немає',
-        'item_status'       => 'Статус товару',
-        'item_error'        => 'Помилка товару',
-        'item_processed_at' => 'Опрацьовано',
-        'product_id'        => 'ID товару',
-        'export_status'     => 'Статус вигрузки',
-        'bound_shops'       => 'Прив\'язані магазини',
-        'source_row'        => 'Рядок джерела',
-        'source_file'       => 'Файл джерела',
+        'source_type'             => 'Джерело',
+        'source_name'             => 'Назва джерела',
+        'status'                  => 'Статус',
+        'total_items'             => 'Всього',
+        'processed_items'         => 'Опрацьовано',
+        'failed_items'            => 'Помилки',
+        'started_at'              => 'Початок',
+        'finished_at'             => 'Завершення',
+        'last_error'              => 'Остання помилка',
+        'error_log'               => 'Лог помилок',
+        'empty_value'             => 'Немає',
+        'item_status'             => 'Статус товару',
+        'item_error'              => 'Помилка товару',
+        'item_processed_at'       => 'Опрацьовано',
+        'export_total_items'      => 'Всього на експорт',
+        'export_exported_items'   => 'Експортовано',
+        'export_failed_items'     => 'Помилки експорту',
+        'export_queued_items'     => 'Очікують експорту',
+        'export_processing_items' => 'Експортуються',
+        'export_review_message'   => 'Перевірка експорту',
+        'product_id'              => 'ID товару',
+        'export_status'           => 'Статус вигрузки',
+        'bound_shops'             => 'Прив\'язані магазини',
+        'source_row'              => 'Рядок джерела',
+        'source_file'             => 'Файл джерела',
     ],
 
     'filters' => [
@@ -170,6 +178,7 @@ return [
 
     'export_item_statuses' => [
         'not_queued'     => 'Не в черзі',
+        'queued'         => 'Очікує в черзі',
         'processing'     => 'Вигружається',
         'failed'         => 'Помилка вигрузки',
         'exported'       => 'Вигружено',
@@ -178,13 +187,15 @@ return [
 
     // Statuses
     'statuses' => [
-        'new'            => 'Новий',
-        'processing'     => 'В обробці',
-        'exporting_api'  => 'Експорт в API',
-        'completed'      => 'Завершено',
-        'failed'         => 'Помилка',
-        'partial_failed' => 'Частково з помилками',
-        'canceled'       => 'Скасовано',
+        'new'                    => 'Новий',
+        'processing'             => 'В обробці',
+        'export_queued'          => 'Очікує експорту в API',
+        'exporting_api'          => 'Експорт в API',
+        'export_review_required' => 'Експорт потребує перевірки',
+        'completed'              => 'Завершено',
+        'failed'                 => 'Помилка',
+        'partial_failed'         => 'Частково з помилками',
+        'canceled'               => 'Скасовано',
     ],
 
     // Messages

@@ -27,7 +27,6 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
-use Illuminate\Support\Collection;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 
@@ -57,14 +56,13 @@ class ProductUpdateItemsRelationManager extends RelationManager
                     'product.productToManufacturerBrand.manufacturer.descriptions',
                     'product.productToManufacturerBrand.brand.descriptions',
                 ])
-                /** @phpstan-ignore-next-line */
-                ->where('product_update_batch_id', (int) $this->getOwnerRecord()->id)
+                ->where('product_update_batch_id', (int) $this->getOwnerRecord()->id),
             )
             ->columns([
                 TextColumn::make('id')->label('ID')->sortable(),
                 TextColumn::make('status')
                     ->label(__('admin/product_imports/batches.columns.item_status'))
-                    ->formatStateUsing(fn (string $state): string => __('admin/product_updates/batches.item_statuses.'.$state))
+                    ->formatStateUsing(fn (string $state): string => __('admin/product_updates/batches.item_statuses.' . $state))
                     ->badge()
                     ->sortable(),
                 TextColumn::make('product_id')
@@ -72,7 +70,7 @@ class ProductUpdateItemsRelationManager extends RelationManager
                     ->sortable(),
                 TextColumn::make('product.product_name')
                     ->label('Назва товару')
-                    ->state(static fn (ProductUpdateItem $record): string => (string) ($record->product?->product_name ?? '#'.(int) ($record->product_id ?? 0)))
+                    ->state(static fn (ProductUpdateItem $record): string => (string) ($record->product?->product_name ?? '#' . (int) ($record->product_id ?? 0)))
                     ->wrap(),
                 TextColumn::make('product.model')
                     ->label('Model')
@@ -161,7 +159,7 @@ class ProductUpdateItemsRelationManager extends RelationManager
                     ->query(fn (Builder $query, array $data): Builder => self::applyBatchSearchFieldsQuery(
                         $query,
                         $data,
-                        (int) $this->getTypedOwnerRecord()->id
+                        (int) $this->getTypedOwnerRecord()->id,
                     )),
                 SelectFilter::make('status')
                     ->label(__('admin/product_imports/batches.columns.item_status'))
@@ -196,16 +194,16 @@ class ProductUpdateItemsRelationManager extends RelationManager
                         $payload = $record->payload;
 
                         if (! is_array($payload) || $payload === []) {
-                            return new HtmlString('<p>'.__('admin/product_imports/batches.messages.payload_is_empty').'</p>');
+                            return new HtmlString('<p>' . __('admin/product_imports/batches.messages.payload_is_empty') . '</p>');
                         }
 
                         $formatted_json = json_encode(Arr::sortRecursive($payload), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
                         return new HtmlString(
                             '<div class="w-full rounded-lg bg-gray-50 dark:bg-gray-800 p-4">'
-                            .'<pre class="w-full text-sm text-gray-800 dark:text-gray-200 overflow-x-auto whitespace-pre-wrap">'
-                            .e((string) $formatted_json)
-                            .'</pre></div>'
+                            . '<pre class="w-full text-sm text-gray-800 dark:text-gray-200 overflow-x-auto whitespace-pre-wrap">'
+                            . e((string) $formatted_json)
+                            . '</pre></div>',
                         );
                     })
                     ->action(static fn (): null => null),
@@ -271,7 +269,7 @@ class ProductUpdateItemsRelationManager extends RelationManager
                     ])
                     ->action(function (ProductUpdateItem $record, array $data): void {
                         $product_id = (int) ($record->product_id ?? 0);
-                        $shop_ids = collect($data['shop_ids'] ?? [])
+                        $shop_ids   = collect($data['shop_ids'] ?? [])
                             ->map(static fn ($shop_id): int => (int) $shop_id)
                             ->filter(static fn (int $shop_id): bool => $shop_id > 0)
                             ->unique()
@@ -291,7 +289,7 @@ class ProductUpdateItemsRelationManager extends RelationManager
                             [$product_id],
                             $shop_ids,
                             'product_update_items',
-                            is_numeric(auth()->id()) ? (int) auth()->id() : null
+                            is_numeric(auth()->id()) ? (int) auth()->id() : null,
                         );
 
                         Notification::make()
@@ -410,7 +408,7 @@ class ProductUpdateItemsRelationManager extends RelationManager
                                 $product_ids,
                                 $shop_ids,
                                 'product_update_items',
-                                is_numeric(auth()->id()) ? (int) auth()->id() : null
+                                is_numeric(auth()->id()) ? (int) auth()->id() : null,
                             );
 
                             Notification::make()
@@ -454,8 +452,8 @@ class ProductUpdateItemsRelationManager extends RelationManager
                 'product.descriptions',
                 static fn (Builder $description_query): Builder => $description_query->whereRaw(
                     'LOWER(name) LIKE ?',
-                    ['%'.$name.'%']
-                )
+                    ['%' . $name . '%'],
+                ),
             );
         }
 
@@ -464,8 +462,8 @@ class ProductUpdateItemsRelationManager extends RelationManager
                 'product',
                 static fn (Builder $product_query): Builder => $product_query->whereRaw(
                     'LOWER(COALESCE(model, \'\')) LIKE ?',
-                    ['%'.$model.'%']
-                )
+                    ['%' . $model . '%'],
+                ),
             );
         }
 
@@ -474,8 +472,8 @@ class ProductUpdateItemsRelationManager extends RelationManager
                 'product',
                 static fn (Builder $product_query): Builder => $product_query->whereRaw(
                     'LOWER(COALESCE(sku, \'\')) LIKE ?',
-                    ['%'.$sku.'%']
-                )
+                    ['%' . $sku . '%'],
+                ),
             );
         }
 
@@ -484,8 +482,8 @@ class ProductUpdateItemsRelationManager extends RelationManager
                 'product',
                 static fn (Builder $product_query): Builder => $product_query->whereRaw(
                     'LOWER(COALESCE(ean, \'\')) LIKE ?',
-                    ['%'.$ean.'%']
-                )
+                    ['%' . $ean . '%'],
+                ),
             );
         }
 
@@ -501,7 +499,7 @@ class ProductUpdateItemsRelationManager extends RelationManager
                 } else {
                     $product_shop_query->whereRaw(
                         'LOWER(COALESCE(CAST(product_shop.external_product_id AS TEXT), \'\')) LIKE ?',
-                        ['%'.Str::lower($external_product_id).'%']
+                        ['%' . Str::lower($external_product_id) . '%'],
                     );
                 }
             });
@@ -515,7 +513,7 @@ class ProductUpdateItemsRelationManager extends RelationManager
 
                 return $product_query->whereRaw(
                     'LOWER(COALESCE(CAST(quantity AS TEXT), \'\')) LIKE ?',
-                    ['%'.Str::lower($quantity).'%']
+                    ['%' . Str::lower($quantity) . '%'],
                 );
             });
         }
@@ -528,7 +526,7 @@ class ProductUpdateItemsRelationManager extends RelationManager
 
                 return $product_query->whereRaw(
                     'LOWER(COALESCE(CAST(price AS TEXT), \'\')) LIKE ?',
-                    ['%'.Str::lower($price).'%']
+                    ['%' . Str::lower($price) . '%'],
                 );
             });
         }
@@ -538,8 +536,8 @@ class ProductUpdateItemsRelationManager extends RelationManager
                 'product.attributes.descriptions',
                 static fn (Builder $description_query): Builder => $description_query->whereRaw(
                     'LOWER(name) LIKE ?',
-                    ['%'.$attribute_name.'%']
-                )
+                    ['%' . $attribute_name . '%'],
+                ),
             );
         }
 
@@ -548,8 +546,8 @@ class ProductUpdateItemsRelationManager extends RelationManager
                 'product.productToAttributes',
                 static fn (Builder $product_to_attribute_query): Builder => $product_to_attribute_query->whereRaw(
                     'LOWER(COALESCE(text, \'\')) LIKE ?',
-                    ['%'.$attribute_value.'%']
-                )
+                    ['%' . $attribute_value . '%'],
+                ),
             );
         }
 
@@ -558,8 +556,8 @@ class ProductUpdateItemsRelationManager extends RelationManager
                 'product.categories.descriptions',
                 static fn (Builder $description_query): Builder => $description_query->whereRaw(
                     'LOWER(name) LIKE ?',
-                    ['%'.$category_name.'%']
-                )
+                    ['%' . $category_name . '%'],
+                ),
             );
         }
 
@@ -568,8 +566,8 @@ class ProductUpdateItemsRelationManager extends RelationManager
                 'product.productToManufacturerBrand.manufacturer.descriptions',
                 static fn (Builder $description_query): Builder => $description_query->whereRaw(
                     'LOWER(name) LIKE ?',
-                    ['%'.$manufacturer_name.'%']
-                )
+                    ['%' . $manufacturer_name . '%'],
+                ),
             );
         }
 
@@ -578,8 +576,8 @@ class ProductUpdateItemsRelationManager extends RelationManager
                 'product.productToManufacturerBrand.brand.descriptions',
                 static fn (Builder $description_query): Builder => $description_query->whereRaw(
                     'LOWER(name) LIKE ?',
-                    ['%'.$brand_name.'%']
-                )
+                    ['%' . $brand_name . '%'],
+                ),
             );
         }
 

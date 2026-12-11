@@ -25,11 +25,22 @@ class ProcessQueueOnceCommand extends Command
 
     public function handle(): int
     {
+        $retry_after_value = config('queue.connections.database.retry_after', 90);
+        $retry_after       = is_numeric($retry_after_value) ? (int) $retry_after_value : 90;
+        if ($retry_after <= 10) {
+            $this->error('The database queue retry_after must exceed 10 seconds.');
+
+            return self::FAILURE;
+        }
+
+        $worker_timeout_value = config('queue.worker_timeout', 60);
+        $worker_timeout       = min(is_numeric($worker_timeout_value) ? (int) $worker_timeout_value : 60, $retry_after - 10);
         $this->info('Starting queue processing...');
 
         $exit_code = Artisan::call('queue:work', [
             '--stop-when-empty' => true,
             '--tries'           => 1,
+            '--timeout'         => $worker_timeout,
             '--max-jobs'        => 1000, // Optional: Limit the number of jobs processed in one run to prevent long-running processes
             '--max-time'        => 10800, // Maximum total execution time (3 hours)
         ]);
@@ -37,7 +48,7 @@ class ProcessQueueOnceCommand extends Command
         if ($exit_code === 0) {
             $this->info('Queue processing completed successfully.');
         } else {
-            $this->error('Queue processing failed with exit code: '.$exit_code);
+            $this->error('Queue processing failed with exit code: ' . $exit_code);
         }
 
         return $exit_code;

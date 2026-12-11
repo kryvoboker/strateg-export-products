@@ -1,6 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 return [
+
+    'worker_timeout' => (int) env('DB_QUEUE_WORKER_TIMEOUT', 60),
 
     /*
     |--------------------------------------------------------------------------

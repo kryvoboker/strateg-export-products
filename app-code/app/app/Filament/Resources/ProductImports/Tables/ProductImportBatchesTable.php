@@ -4,14 +4,9 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\ProductImports\Tables;
 
-use App\Enums\Product\Export\ProductExportItemsStatusEnum;
 use App\Enums\Product\Import\ProductImportBatchesStatusEnum;
-use App\Enums\Product\Import\ProductImportItemsStatusEnum;
 use App\Filament\Resources\ProductImports\ProductImportBatchResource;
-use App\Models\Products\Exports\ProductExportItem;
 use App\Models\Products\Imports\ProductImportBatch;
-use App\Models\Products\Imports\ProductImportItem;
-use App\Models\Products\ProductShop;
 use App\Models\Shops\Shop;
 use App\Services\Products\ProductExportQueueService;
 use App\Services\Products\ProductShopBindingQueueService;
@@ -26,10 +21,8 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use Throwable;
 
 class ProductImportBatchesTable
 {
@@ -59,16 +52,7 @@ class ProductImportBatchesTable
                 TextColumn::make('status')
                     ->label(__('admin/product_imports/batches.columns.status'))
                     ->badge()
-                    ->formatStateUsing(function (string $state, ProductImportBatch $record): string {
-                        if (
-                            $state === ProductImportBatchesStatusEnum::PROCESSING->value
-                            && (string) $record->getOption('export_state', '') === 'processing'
-                        ) {
-                            return __('admin/product_imports/batches.statuses.exporting_api');
-                        }
-
-                        return __('admin/product_imports/batches.statuses.'.$state);
-                    })
+                    ->formatStateUsing(static fn (string $state, ProductImportBatch $record): string => self::formatBatchStatus($state, $record))
                     ->colors([
                         'gray'    => fn ($state) => $state === ProductImportBatchesStatusEnum::NEW->value,
                         'warning' => fn ($state) => $state === ProductImportBatchesStatusEnum::PROCESSING->value,
@@ -85,6 +69,25 @@ class ProductImportBatchesTable
                 TextColumn::make('total_items')->label(__('admin/product_imports/batches.columns.total_items'))->sortable(),
                 TextColumn::make('processed_items')->label(__('admin/product_imports/batches.columns.processed_items'))->sortable(),
                 TextColumn::make('failed_items')->label(__('admin/product_imports/batches.columns.failed_items'))->sortable(),
+                TextColumn::make('options.export_total_items')
+                    ->label(__('admin/product_imports/batches.columns.export_total_items'))
+                    ->toggleable(),
+                TextColumn::make('options.export_queued_items')
+                    ->label(__('admin/product_imports/batches.columns.export_queued_items'))
+                    ->toggleable(),
+                TextColumn::make('options.export_processing_items')
+                    ->label(__('admin/product_imports/batches.columns.export_processing_items'))
+                    ->toggleable(),
+                TextColumn::make('options.export_exported_items')
+                    ->label(__('admin/product_imports/batches.columns.export_exported_items'))
+                    ->toggleable(),
+                TextColumn::make('options.export_failed_items')
+                    ->label(__('admin/product_imports/batches.columns.export_failed_items'))
+                    ->toggleable(),
+                TextColumn::make('options.export_review_message')
+                    ->label(__('admin/product_imports/batches.columns.export_review_message'))
+                    ->wrap()
+                    ->toggleable(),
                 TextColumn::make('options.last_error')
                     ->label(__('admin/product_imports/batches.columns.last_error'))
                     ->wrap()
@@ -298,6 +301,23 @@ class ProductImportBatchesTable
                     ->dropdownWidth(Width::Large),
             ])
             ->defaultSort('id', 'desc');
+    }
+
+    public static function formatBatchStatus(string $state, ProductImportBatch $record): string
+    {
+        if ((bool) $record->getOption('export_review_required', false)) {
+            return __('admin/product_imports/batches.statuses.export_review_required');
+        }
+
+        if ($state === ProductImportBatchesStatusEnum::PROCESSING->value) {
+            return match ((string) $record->getOption('export_state', '')) {
+                'queued'     => __('admin/product_imports/batches.statuses.export_queued'),
+                'processing' => __('admin/product_imports/batches.statuses.exporting_api'),
+                default      => __('admin/product_imports/batches.statuses.processing'),
+            };
+        }
+
+        return __('admin/product_imports/batches.statuses.' . $state);
     }
 
 }

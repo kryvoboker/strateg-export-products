@@ -33,7 +33,7 @@ Batch statuses: New, Processing, Exporting to API, Completed, Failed, Partially 
 
 Import item statuses: New, Processing, Normalized, Succeeded, and Failed.
 
-Export statuses: Not queued, Exporting, Exported, Export failed, and Partially failed.
+Export statuses: Not queued, Queued, Exporting, Exported, Export failed, and Partially failed. Queued indicates a job waiting for a worker; Exporting indicates a worker has claimed it. A stale item is marked failed with a review reason, and its error states whether the remote result is unknown. Stale items are not retried automatically; inspect the shop before using Retry failed exports.
 
 ## Main Actions
 

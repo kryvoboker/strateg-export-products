@@ -7,34 +7,11 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Illuminate\Support\Str;
-
-if (!function_exists('string_to_array')) {
-    /**
-     * @param string|null $string
-     * @param string      $separator
-     *
-     * @return array
-     */
-    function string_to_array(?string $string, string $separator = ','): array
-    {
-        if ($string === null || Str::trim($string) === '') {
-            return [];
-        }
-
-        $values = array_map(
-            static fn (string $value): string => Str::trim($value),
-            explode($separator, $string),
-        );
-
-        return array_values(array_filter($values));
-    }
-}
 
 $app = Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
-        web     : __DIR__.'/../routes/web.php',
-        commands: __DIR__.'/../routes/console.php',
+        web     : __DIR__ . '/../routes/web.php',
+        commands: __DIR__ . '/../routes/console.php',
         health  : '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
@@ -53,7 +30,7 @@ $app = Application::configure(basePath: dirname(__DIR__))
             }
 
             // Return null to let Laravel handle other errors by default
-            return null;
+            return;
         });
     })->create();
 

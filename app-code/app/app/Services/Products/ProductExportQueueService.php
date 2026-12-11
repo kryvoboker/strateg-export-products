@@ -62,6 +62,7 @@ class ProductExportQueueService
                 ->all();
 
             $summary['products_total'] += count($product_ids);
+            $queued_for_batch = false;
 
             foreach ($product_ids as $product_id) {
                 $item_summary = $this->queueExportForProduct(
@@ -76,6 +77,11 @@ class ProductExportQueueService
                 $summary['already_queued_or_exported'] += $item_summary['already_queued_or_exported'];
                 $summary['skipped_not_bound'] += $item_summary['skipped_not_bound'];
                 $summary['errors'] += $item_summary['errors'];
+                $queued_for_batch = $queued_for_batch || $item_summary['exports_queued'] > 0;
+            }
+
+            if ($queued_for_batch) {
+                $this->markBatchAsExporting((int) $batch->id);
             }
 
             ProductImportBatch::query()->whereKey((int) $batch->id)->update([
@@ -108,6 +114,7 @@ class ProductExportQueueService
             'skipped_not_bound'             => 0,
             'errors'                        => 0,
         ];
+        $batch_ids_to_mark = [];
 
         foreach ($records as $record) {
             if (! $record instanceof ProductImportItem) {
@@ -127,7 +134,7 @@ class ProductExportQueueService
                 continue;
             }
 
-            $batch_id = (int) ($record->product_import_batch_id ?? 0);
+            $batch_id     = (int) ($record->product_import_batch_id ?? 0);
             $item_summary = $this->queueExportForProduct(
                 $product_id,
                 $batch_id,
@@ -141,6 +148,13 @@ class ProductExportQueueService
             $summary['already_queued_or_exported'] += $item_summary['already_queued_or_exported'];
             $summary['skipped_not_bound'] += $item_summary['skipped_not_bound'];
             $summary['errors'] += $item_summary['errors'];
+            if ($item_summary['exports_queued'] > 0 && $batch_id > 0) {
+                $batch_ids_to_mark[$batch_id] = true;
+            }
+        }
+
+        foreach (array_keys($batch_ids_to_mark) as $batch_id) {
+            $this->markBatchAsExporting((int) $batch_id);
         }
 
         return $summary;
@@ -155,12 +169,18 @@ class ProductExportQueueService
         $product_id = (int) ($record->product_id ?? 0);
         $batch_id   = (int) ($record->product_import_batch_id ?? 0);
 
-        return $this->queueExportForProduct(
+        $summary = $this->queueExportForProduct(
             $product_id,
             $batch_id,
             $this->normalizeShopIds($shop_ids),
             $user_id,
         );
+
+        if ($summary['exports_queued'] > 0 && $batch_id > 0) {
+            $this->markBatchAsExporting($batch_id);
+        }
+
+        return $summary;
     }
 
     /**
@@ -192,10 +212,15 @@ class ProductExportQueueService
 
         $queued = 0;
         foreach ($failed_export_items as $failed_export_item) {
+            $payload = is_array($failed_export_item->payload) ? $failed_export_item->payload : [];
+            unset($payload['execution_claimed_at']);
+            unset($payload['failure_reason'], $payload['stale_reason'], $payload['remote_outcome_ambiguous']);
+
             $failed_export_item->update([
-                'status'        => ProductExportItemsStatusEnum::PROCESSING->value,
+                'status'        => ProductExportItemsStatusEnum::QUEUED->value,
                 'error_message' => null,
                 'processed_at'  => null,
+                'payload'       => $payload,
             ]);
 
             ProcessProductExportItemJob::dispatch((int) $failed_export_item->id);
@@ -224,6 +249,7 @@ class ProductExportQueueService
             'failed_found' => 0,
             'queued'       => 0,
         ];
+        $batch_ids_to_mark = [];
 
         foreach ($records as $record) {
             if (! $record instanceof ProductImportItem) {
@@ -248,10 +274,15 @@ class ProductExportQueueService
 
             $queued_for_item = 0;
             foreach ($failed_export_items as $failed_export_item) {
+                $payload = is_array($failed_export_item->payload) ? $failed_export_item->payload : [];
+                unset($payload['execution_claimed_at']);
+                unset($payload['failure_reason'], $payload['stale_reason'], $payload['remote_outcome_ambiguous']);
+
                 $failed_export_item->update([
-                    'status'        => ProductExportItemsStatusEnum::PROCESSING->value,
+                    'status'        => ProductExportItemsStatusEnum::QUEUED->value,
                     'error_message' => null,
                     'processed_at'  => null,
+                    'payload'       => $payload,
                 ]);
 
                 ProcessProductExportItemJob::dispatch((int) $failed_export_item->id);
@@ -260,8 +291,12 @@ class ProductExportQueueService
             }
 
             if ($queued_for_item > 0) {
-                $this->markBatchAsExporting($batch_id);
+                $batch_ids_to_mark[$batch_id] = true;
             }
+        }
+
+        foreach (array_keys($batch_ids_to_mark) as $batch_id) {
+            $this->markBatchAsExporting((int) $batch_id);
         }
 
         return $summary;
@@ -291,10 +326,15 @@ class ProductExportQueueService
 
         $queued = 0;
         foreach ($failed_export_items as $failed_export_item) {
+            $payload = is_array($failed_export_item->payload) ? $failed_export_item->payload : [];
+            unset($payload['execution_claimed_at']);
+            unset($payload['failure_reason'], $payload['stale_reason'], $payload['remote_outcome_ambiguous']);
+
             $failed_export_item->update([
-                'status'        => ProductExportItemsStatusEnum::PROCESSING->value,
+                'status'        => ProductExportItemsStatusEnum::QUEUED->value,
                 'error_message' => null,
                 'processed_at'  => null,
+                'payload'       => $payload,
             ]);
 
             ProcessProductExportItemJob::dispatch((int) $failed_export_item->id);
@@ -380,7 +420,7 @@ class ProductExportQueueService
                         'target_product_id'    => $target_product_id,
                         'requested_by_user_id' => $user_id,
                     ],
-                    'status'        => ProductExportItemsStatusEnum::PROCESSING->value,
+                    'status'        => ProductExportItemsStatusEnum::QUEUED->value,
                     'error_message' => null,
                     'processed_at'  => null,
                 ]);
@@ -388,7 +428,6 @@ class ProductExportQueueService
                 ProcessProductExportItemJob::dispatch((int) $export_item->id);
                 $summary['exports_queued']++;
 
-                $this->markBatchAsExporting($resolved_batch_id);
             } catch (\Throwable $exception) {
                 $summary['errors']++;
 
@@ -477,11 +516,15 @@ class ProductExportQueueService
             'status'  => ProductImportBatchesStatusEnum::PROCESSING->value,
             'options' => [
                 ...($batch->options ?? []),
-                'export_state'       => 'processing',
-                'export_started_at'  => now()->toDateTimeString(),
-                'export_finished_at' => null,
+                'export_state'           => 'queued',
+                'export_queued_at'       => now()->toDateTimeString(),
+                'export_started_at'      => null,
+                'export_finished_at'     => null,
+                'export_review_required' => false,
             ],
         ]);
+
+        app(ProductExportBatchStatusService::class)->recalculate($batch_id);
     }
 
     /**

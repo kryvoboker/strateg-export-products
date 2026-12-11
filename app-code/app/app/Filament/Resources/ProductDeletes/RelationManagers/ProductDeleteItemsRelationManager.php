@@ -47,14 +47,13 @@ class ProductDeleteItemsRelationManager extends RelationManager
             ->defaultSort('id', 'desc')
             ->modifyQueryUsing(
                 fn (Builder $query): Builder => $query->with(['product.descriptions'])
-                    /** @phpstan-ignore-next-line */
-                    ->where('product_delete_batch_id', (int) $this->getOwnerRecord()->id)
+                    ->where('product_delete_batch_id', (int) $this->getOwnerRecord()->id),
             )
             ->columns([
                 TextColumn::make('id')->label('ID')->sortable(),
                 TextColumn::make('status')
                     ->label(__('admin/product_imports/batches.columns.item_status'))
-                    ->formatStateUsing(fn (string $state): string => __('admin/product_deletes/batches.item_statuses.'.$state))
+                    ->formatStateUsing(fn (string $state): string => __('admin/product_deletes/batches.item_statuses.' . $state))
                     ->badge()
                     ->sortable(),
                 TextColumn::make('product_id')
@@ -62,7 +61,7 @@ class ProductDeleteItemsRelationManager extends RelationManager
                     ->sortable(),
                 TextColumn::make('product.product_name')
                     ->label('Назва товару')
-                    ->state(static fn (ProductDeleteItem $record): string => (string) ($record->product?->product_name ?? '#'.(int) ($record->product_id ?? 0)))
+                    ->state(static fn (ProductDeleteItem $record): string => (string) ($record->product?->product_name ?? '#' . (int) ($record->product_id ?? 0)))
                     ->wrap(),
                 TextColumn::make('product.model')
                     ->label('Model')
@@ -125,16 +124,16 @@ class ProductDeleteItemsRelationManager extends RelationManager
                         $payload = $record->payload;
 
                         if (! is_array($payload) || $payload === []) {
-                            return new HtmlString('<p>'.__('admin/product_imports/batches.messages.payload_is_empty').'</p>');
+                            return new HtmlString('<p>' . __('admin/product_imports/batches.messages.payload_is_empty') . '</p>');
                         }
 
                         $formatted_json = json_encode(Arr::sortRecursive($payload), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
                         return new HtmlString(
                             '<div class="w-full rounded-lg bg-gray-50 dark:bg-gray-800 p-4">'
-                            .'<pre class="w-full text-sm text-gray-800 dark:text-gray-200 overflow-x-auto whitespace-pre-wrap">'
-                            .e((string) $formatted_json)
-                            .'</pre></div>'
+                            . '<pre class="w-full text-sm text-gray-800 dark:text-gray-200 overflow-x-auto whitespace-pre-wrap">'
+                            . e((string) $formatted_json)
+                            . '</pre></div>',
                         );
                     })
                     ->action(static fn (): null => null),

@@ -84,7 +84,7 @@ class ProductExportItem extends Model
     }
 
     /**
-     * @return array{total:int, processing:int, failed:int, exported:int}
+     * @return array{total:int, queued:int, processing:int, failed:int, exported:int}
      */
     public static function getBatchStatusCounters(int $batch_id): array
     {
@@ -92,13 +92,14 @@ class ProductExportItem extends Model
     }
 
     /**
-     * @return array{total:int, processing:int, failed:int, exported:int}
+     * @return array{total:int, queued:int, processing:int, failed:int, exported:int}
      */
     public static function getBatchableStatusCounters(string $batchable_type, int $batchable_id): array
     {
         if ($batchable_id <= 0 || Str::trim($batchable_type) === '') {
             return [
                 'total'      => 0,
+                'queued'     => 0,
                 'processing' => 0,
                 'failed'     => 0,
                 'exported'   => 0,
@@ -116,6 +117,7 @@ class ProductExportItem extends Model
 
         return [
             'total'      => $total,
+            'queued'     => (int) ($status_rows->firstWhere('status', ProductExportItemsStatusEnum::QUEUED->value)->status_total ?? 0),
             'processing' => (int) ($status_rows->firstWhere('status', ProductExportItemsStatusEnum::PROCESSING->value)->status_total ?? 0),
             'failed'     => (int) ($status_rows->firstWhere('status', ProductExportItemsStatusEnum::FAILED->value)->status_total ?? 0),
             'exported'   => (int) ($status_rows->firstWhere('status', ProductExportItemsStatusEnum::EXPORTED->value)->status_total ?? 0),
@@ -123,7 +125,7 @@ class ProductExportItem extends Model
     }
 
     /**
-     * @return array{total:int, processing:int, failed:int, exported:int}
+     * @return array{total:int, queued:int, processing:int, failed:int, exported:int}
      */
     public static function getBatchStatusCountersByOperation(int $batch_id, string $operation): array
     {
@@ -131,13 +133,14 @@ class ProductExportItem extends Model
     }
 
     /**
-     * @return array{total:int, processing:int, failed:int, exported:int}
+     * @return array{total:int, queued:int, processing:int, failed:int, exported:int}
      */
     public static function getBatchableStatusCountersByOperation(string $batchable_type, int $batchable_id, string $operation): array
     {
         if ($batchable_id <= 0 || Str::trim($batchable_type) === '') {
             return [
                 'total'      => 0,
+                'queued'     => 0,
                 'processing' => 0,
                 'failed'     => 0,
                 'exported'   => 0,
@@ -156,6 +159,7 @@ class ProductExportItem extends Model
 
         return [
             'total'      => $total,
+            'queued'     => (int) ($status_rows->firstWhere('status', ProductExportItemsStatusEnum::QUEUED->value)->status_total ?? 0),
             'processing' => (int) ($status_rows->firstWhere('status', ProductExportItemsStatusEnum::PROCESSING->value)->status_total ?? 0),
             'failed'     => (int) ($status_rows->firstWhere('status', ProductExportItemsStatusEnum::FAILED->value)->status_total ?? 0),
             'exported'   => (int) ($status_rows->firstWhere('status', ProductExportItemsStatusEnum::EXPORTED->value)->status_total ?? 0),

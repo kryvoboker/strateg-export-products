@@ -47,6 +47,8 @@ Import preparation creates or updates local products and related catalog rows. A
 
 Export is initiated from an import batch, import item, or the catalog product table. `ProductExportQueueService` creates export items and dispatches `ProcessProductExportItemJob`.
 
+Export items use `queued` while waiting in the queue and switch to `processing` only after a worker claims them. Terminal outcomes are `exported` or `failed`. A terminal queue failure is recorded on the item even when writing diagnostic logs fails.
+
 An export item is eligible only when:
 
 - the local product exists;
@@ -96,7 +98,11 @@ Restore is available only when a valid, unused backup exists for the relevant pr
 | Import/update/delete batch | `new`, `processing`, `completed`, `failed`, `partial_failed`, `canceled` | Batch table       |
 | Import/update item         | `new`, `processing`, `normalized`, `successed`, `failed`, `not_queued`   | Item table        |
 | Delete item                | `new`, `processing`, `deleted`, `failed`                                 | Delete item table |
-| Export item                | `processing`, `normalized`, `exported`, `partial_failed`, `failed`       | Export item table |
+| Export item                | `queued`, `processing`, `normalized`, `exported`, `partial_failed`, `failed` | Export item table |
+
+The scheduled stale-export recovery checks aged queued or processing items against pending, delayed, and reserved database queue jobs before changing state. Its effective stale threshold is at least 300 seconds and is raised when necessary to exceed twice the configured queue `retry_after`, the worker timeout, and one scheduler interval; `PRODUCT_EXPORT_STALE_AFTER_SECONDS` can increase the configured threshold. The worker timeout defaults to 60 seconds and is constrained to remain at least 10 seconds below `retry_after`.
+
+Items with no corresponding queue job are marked failed for operator review. An item recovered from `processing` is explicitly recorded as having an unknown remote outcome; a missing queued job is recorded separately. Recovery never re-dispatches an export. Inspect the item error and remote shop before using the existing retry action. The batch status and queued, processing, exported, failed, and total counters are recalculated from persisted item records. The `products:recover-stale-exports` command is also available for an operator to inspect its recovery count.
 
 Use the batch counters and item records as the operational source of truth. Check `options.last_error`, `options.error_log_path`, and the linked error-log snapshot when a batch is partially or fully failed.
 

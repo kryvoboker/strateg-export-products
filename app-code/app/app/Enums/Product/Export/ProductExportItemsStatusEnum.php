@@ -6,6 +6,7 @@ namespace App\Enums\Product\Export;
 
 enum ProductExportItemsStatusEnum: string
 {
+    case QUEUED         = 'queued';
     case PROCESSING     = 'processing'; // item is currently being processed
     case FAILED         = 'failed';
     case PARTIAL_FAILED = 'partial_failed'; // item has some issues but was partially processed, may require manual review

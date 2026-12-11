@@ -113,9 +113,9 @@ class ProductExportQueueServiceTest extends TestCase
         self::assertSame(ProductImportBatch::class, $export_item->batchable_type);
         self::assertSame((int) $batch->id, (int) $export_item->batchable_id);
         self::assertSame(501, (int) $export_item->product_id);
-        self::assertSame(ProductExportItemsStatusEnum::PROCESSING->value, $export_item->status);
-        self::assertSame(2, (int) ($export_item->payload['shop_id'] ?? 0));
-        self::assertSame(77, (int) ($export_item->payload['requested_by_user_id'] ?? 0));
+        self::assertSame(ProductExportItemsStatusEnum::QUEUED->value, $export_item->status);
+        self::assertSame(2, (int) data_get($export_item->getAttribute('payload'), 'shop_id', 0));
+        self::assertSame(77, (int) data_get($export_item->getAttribute('payload'), 'requested_by_user_id', 0));
 
         Queue::assertPushed(ProcessProductExportItemJob::class, static function (ProcessProductExportItemJob $job) use ($export_item): bool {
             return $job->product_export_item_id === (int) $export_item->id;
@@ -124,7 +124,8 @@ class ProductExportQueueServiceTest extends TestCase
         $batch->refresh();
 
         self::assertSame(ProductImportBatchesStatusEnum::PROCESSING->value, $batch->status);
-        self::assertSame('processing', $batch->options['export_state'] ?? null);
+        self::assertSame('queued', data_get($batch->getAttribute('options'), 'export_state'));
+        self::assertSame(1, ProductExportItem::getBatchStatusCounters((int) $batch->id)['queued']);
     }
 
     public function test_it_marks_unbound_shop_exports_as_failed_placeholders(): void
@@ -154,9 +155,9 @@ class ProductExportQueueServiceTest extends TestCase
         self::assertSame(777, (int) $export_item->product_id);
         self::assertSame(ProductExportItemsStatusEnum::FAILED->value, $export_item->status);
         self::assertSame('Product is not bound to selected shop. Export skipped.', $export_item->error_message);
-        self::assertSame(3, (int) ($export_item->payload['shop_id'] ?? 0));
-        self::assertSame('not_bound_to_shop', (string) ($export_item->payload['failure_reason'] ?? ''));
-        self::assertSame(91, (int) ($export_item->payload['requested_by_user_id'] ?? 0));
+        self::assertSame(3, (int) data_get($export_item->getAttribute('payload'), 'shop_id', 0));
+        self::assertSame('not_bound_to_shop', (string) data_get($export_item->getAttribute('payload'), 'failure_reason', ''));
+        self::assertSame(91, (int) data_get($export_item->getAttribute('payload'), 'requested_by_user_id', 0));
 
         Queue::assertNotPushed(ProcessProductExportItemJob::class);
     }

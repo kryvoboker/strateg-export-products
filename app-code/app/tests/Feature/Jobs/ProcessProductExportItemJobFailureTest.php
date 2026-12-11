@@ -19,8 +19,10 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use RuntimeException;
 use Tests\TestCase;
 
 class ProcessProductExportItemJobFailureTest extends TestCase
@@ -54,6 +56,51 @@ class ProcessProductExportItemJobFailureTest extends TestCase
                 ->value('external_product_id'),
         );
         Http::assertNothingSent();
+    }
+
+    public function test_it_persists_failed_status_when_failure_logging_throws(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake();
+
+        [$export_item] = $this->makeOpenCartExportItem([
+            'api_token' => null,
+        ]);
+
+        $log_manager = Log::getFacadeRoot();
+        Log::shouldReceive('channel')
+            ->with('daily')
+            ->andReturn($log_manager->channel('daily'));
+        Log::shouldReceive('channel')
+            ->with('stack')
+            ->andThrow(new RuntimeException('simulated log disk failure'));
+
+        (new ProcessProductExportItemJob((int) $export_item->id))->handle();
+
+        $export_item->refresh();
+
+        self::assertSame(ProductExportItemsStatusEnum::FAILED->value, (string) $export_item->status);
+        self::assertNotNull($export_item->processed_at);
+        self::assertStringContainsString('Missing api_token', (string) $export_item->error_message);
+        Http::assertNothingSent();
+    }
+
+    public function test_failed_queue_callback_persists_terminal_status_and_recalculates_batch(): void
+    {
+        [$export_item] = $this->makeOpenCartExportItem([
+            'api_token' => 'master-token',
+        ]);
+
+        (new ProcessProductExportItemJob((int) $export_item->id))->failed(new RuntimeException('worker timeout'));
+
+        $export_item->refresh();
+        $batch = ProductImportBatch::query()->findOrFail((int) $export_item->batchable_id);
+
+        self::assertSame(ProductExportItemsStatusEnum::FAILED->value, (string) $export_item->status);
+        self::assertSame('worker timeout', $export_item->error_message);
+        self::assertNotNull($export_item->processed_at);
+        self::assertSame(ProductImportBatchesStatusEnum::FAILED->value, (string) $batch->status);
+        self::assertSame('finished', $batch->getOption('export_state'));
     }
 
     public function test_it_marks_export_as_failed_when_opencart_api_returns_server_error(): void
@@ -201,6 +248,10 @@ class ProcessProductExportItemJobFailureTest extends TestCase
         Http::assertSent(static fn (Request $request): bool => str_contains($request->url(), '/api/login')
             && $request['username'] === 'api-user'
             && $request['key'] === 'master-token');
+
+        (new ProcessProductExportItemJob((int) $export_item->id))->handle();
+
+        Http::assertSentCount(4);
     }
 
     public function test_it_refreshes_the_session_token_once_when_opencart_returns_an_invalid_token_error_message(): void
