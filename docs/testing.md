@@ -37,3 +37,4 @@ Narrow the run with `--filter=<TestName>` or a file path. Run the smallest relev
 - [Setup and operations](setup/README.md) — environment and commands.
 - [Project rules](RULES.md) — safety rules.
 - [Architecture](ARCHITECTURE.md) — modules under test.
+- [Orchestration](orchestration.md) — agent environment for subagent worktrees.

@@ -22,6 +22,7 @@ Navigation and ownership for all project documentation. The root [README](../REA
 | [Configuration](configuration.md)     | Environment, stores, and queues            |
 | [Deployment](deployment.md)           | Docker and release flow                    |
 | [Testing](testing.md)                 | Suites and verification limits             |
+| [Orchestration](orchestration.md)     | Subagent bindings and agent environment    |
 | [Security](SECURITY.md)               | Secrets, access rules, and known risks     |
 
 ## Integration

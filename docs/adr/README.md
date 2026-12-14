@@ -10,6 +10,7 @@ Durable decision history. Path pattern: `docs/adr/<YYYY>/<MM>/<NNNN>-<short-titl
 | [0002](2026/10/0002-cache-only-shop-language-data.md)                 | 2026-10-27 | Accepted | Cache shop-language option rows as scalar arrays |
 | [0003](2026/10/0003-recover-stale-product-export-status.md)            | 2026-10-28 | Accepted | Recover stale product export states without automatic retries |
 | [0004](2026/12/0004-local-agent-files-and-root-playground.md)        | 2026-12-11 | Accepted | Local-only agent files, root playground, no AI Factory paths |
+| [0005](2026/12/0005-subagent-orchestration-bindings.md)             | 2026-12-14 | Accepted | Subagent orchestration bindings and per-slot agent environment |
 
 ## See Also
 

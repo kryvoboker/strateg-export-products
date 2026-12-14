@@ -21,6 +21,7 @@
 | Rules                   | `docs/RULES.md`, `docs/rules/base.md`                 | Axioms and detailed conventions                     |
 | Roadmap                 | `docs/ROADMAP.md`                                     |                                                     |
 | Security                | `docs/SECURITY.md`                                    |                                                     |
+| Orchestration bindings  | `docs/orchestration.md`                               | Project bindings of the shared subagent rules       |
 | ADRs                    | `docs/adr/<YYYY>/<MM>/<NNNN>-<short-title>.md`        | Indexed in `docs/adr/README.md`                     |
 | Plans                   | `docs/plans/<Y-m-d>-<plan-name>.md`                   | Implementation plans; local-only, not in git        |
 | Patches                 | `docs/patches/<Y-m-d-H.i>.md`                         | Regression notes; local-only, not in git            |

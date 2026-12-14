@@ -1,0 +1,221 @@
+[Back to README](../README.md) · [Documentation index](README.md) · [Testing →](testing.md)
+
+# Orchestration: Strateg Export Products Bindings
+
+Agents that split work into slices and hand them to subagents follow the shared rules in `~/.agents/docs/orchestration.md` (outside this repository): when to orchestrate, the implementer, tester and reviewer roles, task class, model and effort, the plan, branches, briefs, reports and merges. This page holds only what Strateg Export Products binds or adds (shared section 11). Decision: [ADR 0005](adr/2026/12/0005-subagent-orchestration-bindings.md).
+
+> **Prerequisites.** The agent environment below needs the Redis cache, mailpit, the internal agent network and the agent databases (Beads epic `strateg-export-products-6vt`). Until all of them are in place, the orchestrator does not start subagents for application code.
+
+Placeholders used below:
+
+| Placeholder | Value |
+|---|---|
+| `<root>` | `/home/kamaz/www/strateg-projects/strateg-export-products` (main checkout) |
+| `<id>` | The slice's Beads issue id, for example `strateg-export-products-abc.1` |
+| `<n>` | The slot, `1` to `6` for agents (one per running slice), `7` for the orchestrator |
+| `<wt>` | `<root>/.worktrees/<id>` (the slice worktree, git-ignored through `.git/info/exclude`) |
+| `<scratch>` | The orchestrating session's scratchpad directory, written out in full in every brief |
+| `<work>` | `<scratch>/work/<id>` (the slice's scratch folder) |
+| `<app>` | `/var/webroot/sites/export-products.strateg.ua` (paths inside the container) |
+| `<net>` | `strateg-export-agents-net` (internal Docker network, no internet egress) |
+
+## Agents
+
+Agent files are local-only, like all agent instruction files ([ADR 0004](adr/2026/12/0004-local-agent-files-and-root-playground.md)).
+
+| Agent file | Roles | Default model |
+|---|---|---|
+| `.claude/agents/worktree-worker.md` | implementer, tester | `sonnet` |
+| `.claude/agents/worktree-reviewer.md` | reviewer | `sonnet`, never weaker than the implementer |
+
+## Overrides
+
+| Parameter | Strateg Export Products |
+|---|---|
+| Models | Shared table, plus the risk areas below. |
+| Parallel limit | 6: slots `1`–`6` are for agents, slot `7` is reserved for the orchestrator's post-merge checks (Redis has databases `0`–`15`; `0` and `1` belong to the dev stack). |
+| Effort | Shared rules, no restriction. |
+| Application code | `app-code/app/app/`, `app-code/app/config/`, `app-code/app/database/`, `app-code/app/routes/`, `app-code/app/resources/` (views, `lang/`, CSS, JS), `app-code/app/bootstrap/`. Everything under `docs/` and `openspec/` is documentation. |
+| Test paths | `app-code/app/tests/Unit/` and `app-code/app/tests/Feature/` only. `tests/Feature/ProductImports/SingleProductExportToShopOneLiveTest.php` and `phpunit.live.xml` are never run by an agent. |
+| Test commands | The agent container (below) with the test environment: a single test with `--filter=<TestName>` or a file path, then the whole suite. |
+| Scenario checks | The agent container with the run environment: artisan commands, the queue worker, the scheduler and exchanges with `dev.strateg.ua`, as the brief allows. |
+| Checks (every role, on changed files) | Pint `--test` and PHPStan in the agent container. Report new problems only, compared with the run before the change. |
+| Post-merge checks | The shared ones (write-scope diff, whole suite), plus Pint `--test` and PHPStan on every PHP file the branch changed (compared with the same files on `main` before the merge), and the browser check the plan names for admin UI slices. |
+
+### Risk areas and models
+
+These areas hide invariants that have broken before (`docs/patches/`, local-only). A slice that changes their rules is always **complex**, never mechanical.
+
+| Area | Main classes and paths | Model |
+|---|---|---|
+| Shop binding | `ProductShopBindingService`, `ProductShopBindingQueueService`, `ProcessProductShopBindingJob`, `ProductShop`, `spme_*_shop` writes | `opus` |
+| Multilingual fan-out | `Supports/Services/Ai/*`, `Supports/Services/Translations/*`, `Supports/Services/SeoSlug/*`, `ShopLanguage`, `SeoUrl` | `opus` |
+| Remote shop API boundary | `Jobs/Traits/InteractsWithShopApi`, token lifecycle, `ProductPayloadBuilderService` | `opus` |
+| Backups and restore | `ProductBackupRestoreService`, restore batch and item jobs, `spme_product_backups` | `opus` |
+| Migrations that change existing tables or data | `app-code/app/database/migrations/` | `opus` |
+| Queue services, batch and item jobs, status bookkeeping, locks, `ProductResourceOptionsService` cache invalidation, import parsing | `*QueueService`, `Process*BatchJob`, `Process*ItemJob`, `ProcessProductImportBatchJob` | `sonnet` at least |
+
+## Never give to an agent (in addition to the shared list)
+
+- Commands against the running stack: `docker compose`, `docker exec`, `make up-dev`/`down-dev`/`build-dev`/`stpt`. The dev containers run the main checkout on the dev database.
+- Any database other than the agent's own slot databases: the dev database, `spme_agent_template`, another agent's slot, the `dev.strateg.ua` database. Never `DROP DATABASE`, `TRUNCATE`, or `migrate:fresh` outside the own test database.
+- Any container network other than `<net>`, and any change to the env files or mounts of the agent container.
+- The live shop test, `phpunit.live.xml`, `LIVE_OPENCART_EXPORT_TEST`.
+- Frontend builds: `npm`, `npx`, `make vite`, `make vite-build` (the developer runs them on the host).
+- Edits of `.docker/`, `Makefile`, `composer.json`, `composer.lock`, `package.json`, `package-lock.json`, `app-code/httpdocs/`, and the test and lint configs (`phpunit*.xml`, `phpstan*.neon`, `pint.json`, `phpcs.xml`, `phpmd.xml`, `psalm*.xml`).
+
+## Shared files (owner: orchestrator unless the plan names one agent)
+
+- `docs/adr/README.md`, `docs/README.md`, `docs/DOCUMENTS.md`, `docs/supports.md`, `docs/openapi.yaml`, `docs/patches/`, `docs/PROGRESS.md`.
+- `.beads/`, `graphify-out/`, `openspec/specs/`, and an OpenSpec change's `proposal.md`, `design.md` and `specs/`.
+- `CLAUDE.md` and `.claude/` (local-only).
+- `app-code/app/app/Supports/helpers.php`, `app-code/app/routes/console.php`, `app-code/app/config/`, `app-code/app/resources/lang/`, `app-code/app/database/migrations/`: the plan gives each to at most one agent per round.
+
+## Agent environment
+
+Each running slice gets one slot `<n>`. Nothing in a slot is shared with another slot; the tester and the reviewer of a slice reuse the implementer's slot, worktree and storage.
+
+| Service | Per slot `<n>` | Shared by all slots |
+|---|---|---|
+| Code | Worktree `<wt>` on branch `task/<id>`, made from `main` | `vendor/` and `app-code/httpdocs/` of the main checkout, read-only |
+| PostgreSQL | `spme_agent_<n>`: a copy of the dev database (from `spme_agent_template`) for scenario checks; `spme_agent_<n>_test`: empty, for PHPUnit | The PostgreSQL server `dev-strateg-export-products-postgresql`, role `spme_agent` |
+| Redis (cache and locks) | Database `2n` (default connection) and `2n+1` (cache), prefix `spme_agent_<n>_` | The project Redis server; databases `0` and `1` belong to the dev stack |
+| Queue | `QUEUE_CONNECTION=database` in the slot's own database; jobs run only when the agent starts a worker | — |
+| Scheduler | Runs only when the agent calls `schedule:run`; the dev `cron` container never touches slot databases | — |
+| Mail | Sender and test recipients `agent-<n>@agents.test` | The project mailpit; agents read their own messages by address through its API |
+| Test shop | Only products the agent creates, with model and SKU prefix `AGENT<n>-` | The running `dev.strateg.ua` shop, reached through `<net>` |
+| Storage | `<work>/storage` | — |
+| Network | — | `<net>`: PostgreSQL, Redis, mailpit and `dev.strateg.ua` only, no internet: no production shops, AI providers or Google APIs |
+
+### Rules for the shared test shop
+
+- Agents may export, update, delete and restore only products they created in the current slice (prefix `AGENT<n>-`). They never change products, categories, attributes or settings that already exist on `dev.strateg.ua`.
+- Before a round with exchange checks, the orchestrator dumps the `dev.strateg.ua` database with `agent db-dump`. Restoring it is the developer's decision.
+- Exchange results are verified through the shop API answers and the slot database (`spme_product_shop`, batch and item statuses), never by reading the `dev.strateg.ua` database.
+
+### Environment files
+
+| File | Content | Owner |
+|---|---|---|
+| `~/.config/strateg-export-products/agent-db.env` | `DB_USERNAME`, `DB_PASSWORD` of the role `spme_agent` | The developer; agents pass it with `--env-file` and never read or print it |
+| `<work>/test.env` | Test environment: `APP_ENV=testing`, slot test database | Orchestrator |
+| `<work>/run.env` | Run environment: `APP_ENV=local`, slot copy database | Orchestrator |
+
+Both slot files contain (the differences are marked):
+
+```text
+APP_ENV=testing                     # run.env: APP_ENV=local
+APP_KEY=base64:<throwaway key, one per slot>
+APP_DEBUG=true
+DB_CONNECTION=pgsql
+DB_HOST=dev-strateg-export-products-postgresql
+DB_PORT=5432
+DB_DATABASE=spme_agent_<n>_test     # run.env: spme_agent_<n>
+CACHE_STORE=redis
+CACHE_PREFIX=spme_agent_<n>_
+REDIS_HOST=<redis service of the project>
+REDIS_DB=<2n>
+REDIS_CACHE_DB=<2n+1>
+QUEUE_CONNECTION=database
+SESSION_DRIVER=database
+MAIL_MAILER=smtp
+MAIL_HOST=<mailpit service of the project>
+MAIL_PORT=1025
+MAIL_FROM_ADDRESS=agent-<n>@agents.test
+OPEN_AI_API_KEY=
+NEW_STORAGE_PATH=/var/webroot/sites/export-products.strateg.ua/storage
+NEW_PUBLIC_PATH=/var/webroot/sites/export-products.strateg.ua/httpdocs
+```
+
+The real Redis and mailpit host names are filled in when tasks `6vt.1` and `6vt.2` are done.
+
+### Agent container
+
+Agents run PHP tooling only in a one-off container of the project image, as one bare command line (no `cd`, pipe or variable prefix). `<env>` is `test.env` or `run.env`.
+
+```bash
+docker run --rm --network strateg-export-agents-net --name spme-agent-<n> --entrypoint php \
+  --env-file ~/.config/strateg-export-products/agent-db.env \
+  --env-file <work>/<env> \
+  -v <root>/.docker/dev/php/php.ini:/usr/local/etc/php/php.ini:ro \
+  -v <wt>/app-code/app:<app>/app \
+  -v <root>/app-code/app/vendor:<app>/app/vendor:ro \
+  -v <root>/app-code/httpdocs:<app>/httpdocs:ro \
+  -v <work>/storage:<app>/storage \
+  dev-strateg-export-products-php-fpm:1.0 -d memory_limit=1G <command>
+```
+
+| Purpose | Env | `<command>` |
+|---|---|---|
+| One test | `test.env` | `vendor/bin/phpunit --no-progress --do-not-record-test-run-history --colors=never --filter=<TestName>` (or a path under `tests/`) |
+| Whole suite | `test.env` | `vendor/bin/phpunit --no-progress --do-not-record-test-run-history --colors=never` |
+| Migrations of the slice | `run.env` | `artisan migrate --force` (only the slice's new migrations; also run them on the test database with `test.env`) |
+| Queue | `run.env` | `artisan queue:work --stop-when-empty --tries=1` |
+| Scheduler | `run.env` | `artisan schedule:run` |
+| Other artisan | `run.env` | Project console commands and `tinker --execute` the brief allows, on the slot database only |
+| Style | `test.env` | `vendor/bin/pint --test <files relative to app-code/app>` |
+| Static analysis | `test.env` | `vendor/bin/phpstan analyse -c phpstan.local.neon --no-progress --memory-limit=1G --error-format=raw <files relative to app-code/app>` |
+
+Notes:
+
+- `-d memory_limit=1G` is needed: the suite exceeds the 128 MB limit of `php.ini`.
+- `main` already has PHPStan errors and Pint issues. Run both on the changed files before and after the change and report only the difference; never analyse the whole project for a slice.
+- Tests that set up their own in-memory SQLite connection keep doing so; the other tests use the slot test database. Tests still fake AI clients and every host other than `dev.strateg.ua`.
+- A worker or scheduler run ends with the command; the agent leaves no container running.
+- Built assets come from the main checkout. A slice that changes CSS, JS or Vite input needs `make vite-build` by the developer and a browser check after the merge.
+
+### Orchestrator setup
+
+```bash
+# Per slice, before the implementer starts. The developer runs the worktree command with !.
+git worktree add .worktrees/<id> -b task/<id> main
+mkdir -p <work>/storage/framework/cache/data <work>/storage/framework/views \
+  <work>/storage/framework/sessions <work>/storage/framework/testing \
+  <work>/storage/logs <work>/storage/app/public <work>/storage/app/private
+# Write <work>/test.env and <work>/run.env for slot <n> (template above, fresh APP_KEY).
+# Slot databases, unless they already exist from an earlier round (agent db-confirm):
+#   CREATE DATABASE spme_agent_<n> TEMPLATE spme_agent_template OWNER spme_agent
+#   CREATE DATABASE spme_agent_<n>_test OWNER spme_agent
+# Then migrate the test database: the agent container with test.env and `artisan migrate --force`.
+
+# After ACCEPT, one branch at a time, each step alone (shared section 9).
+git merge --no-ff task/<id>
+git worktree remove .worktrees/<id>      # the developer runs it with !
+git branch -d task/<id>
+agent clean-scratch <work>
+```
+
+A slot database that a finished slice changed is recreated before the slot is reused. Agents and the orchestrator never run `DROP DATABASE` (project rule): the orchestrator gives the developer the exact drop commands. The Redis databases of the slot are cleared by the developer the same way.
+
+Before the first slice starts, the orchestrator runs the whole suite on `main` (Post-merge checks below) and appends the result to the parent issue notes, so later failures can be compared with that baseline.
+
+### Post-merge checks on `main`
+
+The agent container with slot `7`, `-v <root>/app-code/app:<app>/app:ro` instead of the worktree and vendor mounts, the whole suite, and Pint `--test` and PHPStan on the changed PHP files. Admin UI slices also get a browser check on `dev.strateg-export-products.com` (`AGENTS.md` 11.1) once the `cron` and `php-fpm` containers run the merged code.
+
+## Brief lines (in addition to the shared template)
+
+```text
+Slot: <n> (databases spme_agent_<n> and spme_agent_<n>_test, Redis DB <2n>/<2n+1>, mail agent-<n>@agents.test, product prefix AGENT<n>-)
+Env files: <work>/test.env, <work>/run.env, ~/.config/strateg-export-products/agent-db.env
+Storage: <work>/storage
+Allowed scenario commands: <artisan commands, queue, scheduler, exchange with dev.strateg.ua> | tests only
+Regression notes to read: docs/patches/<files> | none
+Risk area: <area from the table above> | none
+```
+
+## Orchestrator duties (in addition to the shared list)
+
+- Assigning slots, writing the slot env files, creating slot databases from `spme_agent_template`, and asking the developer to drop and clear slots before reuse.
+- Keeping `spme_agent_template` safe: every `spme_shops` row points to `dev.strateg.ua` or is disabled, and no real API keys are stored in it.
+- The `dev.strateg.ua` database dump before a round with exchange checks.
+- The baseline suite run on `main` before the first slice, recorded in the parent issue notes.
+- Reading `docs/patches/` for the plan and naming the relevant notes in each brief (agents cannot see them in a worktree: the folder is local-only).
+- Asking the developer for `make vite-build` when a merged slice changed frontend input, then the browser check.
+- `docs/supports.md` and `docs/openapi.yaml` updates when merged slices change public Support methods or the outbound contract.
+
+## See Also
+
+- [Testing](testing.md) — suites and verification limits.
+- [Architecture](ARCHITECTURE.md) — modules and investigation guides.
+- [Document conventions](DOCUMENTS.md) — ADR and artifact rules.
