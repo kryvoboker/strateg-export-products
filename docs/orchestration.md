@@ -58,7 +58,7 @@ These areas hide invariants that have broken before (`docs/patches/`, local-only
 ## Never give to an agent (in addition to the shared list)
 
 - Commands against the running stack: `docker compose`, `docker exec`, `make up-dev`/`down-dev`/`build-dev`/`stpt`. The dev containers run the main checkout on the dev database.
-- Any database other than the agent's own slot databases: the dev database, `spme_agent_template`, another agent's slot, the `dev.strateg.ua` database. Never `DROP DATABASE`, `TRUNCATE`, or `migrate:fresh` outside the own test database.
+- Any database other than the agent's own slot database: the dev database, `spme_agent_template`, another agent's slot, the `dev.strateg.ua` database. Never `DROP DATABASE`, `TRUNCATE`, or `migrate:fresh`.
 - Any container network other than `<net>`, and any change to the env files or mounts of the agent container.
 - The live shop test, `phpunit.live.xml`, `LIVE_OPENCART_EXPORT_TEST`.
 - Frontend builds: `npm`, `npx`, `make vite`, `make vite-build` (the developer runs them on the host).
@@ -78,7 +78,7 @@ Each running slice gets one slot `<n>`. Nothing in a slot is shared with another
 | Service | Per slot `<n>` | Shared by all slots |
 |---|---|---|
 | Code | Worktree `<wt>` on branch `task/<id>`, made from `main` | `vendor/` and `app-code/httpdocs/` of the main checkout, read-only |
-| PostgreSQL | `spme_agent_<n>`: a copy of the dev database (from `spme_agent_template`) for scenario checks; `spme_agent_<n>_test`: empty, for PHPUnit | The PostgreSQL server `dev-strateg-export-products-postgresql`, role `spme_agent` |
+| PostgreSQL | `spme_agent_<n>`: a copy of the dev database (from `spme_agent_template`) for scenario checks. PHPUnit uses no slot database: `phpunit.xml` forces SQLite in memory (ADR 0006) | The PostgreSQL server `dev-strateg-export-products-postgresql`, role `spme_agent` |
 | Redis (cache and locks) | Database `2n` (default connection) and `2n+1` (cache), prefix `spme_agent_<n>_` | The project Redis server; databases `0` and `1` belong to the dev stack |
 | Queue | `QUEUE_CONNECTION=database` in the slot's own database; jobs run only when the agent starts a worker | — |
 | Scheduler | Runs only when the agent calls `schedule:run`; the dev `cron` container never touches slot databases | — |
@@ -98,7 +98,7 @@ Each running slice gets one slot `<n>`. Nothing in a slot is shared with another
 | File | Content | Owner |
 |---|---|---|
 | `~/.config/strateg-export-products/agent-db.env` | `DB_USERNAME`, `DB_PASSWORD` of the role `spme_agent` | The developer; agents pass it with `--env-file` and never read or print it |
-| `<work>/test.env` | Test environment: `APP_ENV=testing`, slot test database | Orchestrator |
+| `<work>/test.env` | Test environment: `APP_ENV=testing`; `phpunit.xml` overrides the database, cache, session, queue and mail settings (ADR 0006) | Orchestrator |
 | `<work>/run.env` | Run environment: `APP_ENV=local`, slot copy database | Orchestrator |
 
 Both slot files contain (the differences are marked):
@@ -110,7 +110,7 @@ APP_DEBUG=true
 DB_CONNECTION=pgsql
 DB_HOST=dev-strateg-export-products-postgresql
 DB_PORT=5432
-DB_DATABASE=spme_agent_<n>_test     # run.env: spme_agent_<n>
+DB_DATABASE=spme_agent_<n>          # PHPUnit replaces it with SQLite in memory
 CACHE_STORE=redis
 CACHE_PREFIX=spme_agent_<n>_
 REDIS_HOST=<redis service of the project>
@@ -149,7 +149,7 @@ docker run --rm --network strateg-export-agents-net --name spme-agent-<n> --entr
 |---|---|---|
 | One test | `test.env` | `vendor/bin/phpunit --no-progress --do-not-record-test-run-history --colors=never --filter=<TestName>` (or a path under `tests/`) |
 | Whole suite | `test.env` | `vendor/bin/phpunit --no-progress --do-not-record-test-run-history --colors=never` |
-| Migrations of the slice | `run.env` | `artisan migrate --force` (only the slice's new migrations; also run them on the test database with `test.env`) |
+| Migrations of the slice | `run.env` | `artisan migrate --force` (only the slice's new migrations) |
 | Queue | `run.env` | `artisan queue:work --stop-when-empty --tries=1` |
 | Scheduler | `run.env` | `artisan schedule:run` |
 | Other artisan | `run.env` | Project console commands and `tinker --execute` the brief allows, on the slot database only |
@@ -160,7 +160,7 @@ Notes:
 
 - `-d memory_limit=1G` is needed: the suite exceeds the 128 MB limit of `php.ini`.
 - `main` already has PHPStan errors and Pint issues. Run both on the changed files before and after the change and report only the difference; never analyse the whole project for a slice.
-- Tests that set up their own in-memory SQLite connection keep doing so; the other tests use the slot test database. Tests still fake AI clients and every host other than `dev.strateg.ua`.
+- Every test runs on SQLite in memory with array cache, session and mail and the `sync` queue, forced by `phpunit.xml` and checked by the guard in `tests/TestCase.php` (ADR 0006); unfaked Laravel HTTP requests fail. PostgreSQL behavior, Redis locks, the queue, mail and shop exchanges are checked in scenario runs with `run.env`. Tests still fake AI clients.
 - A worker or scheduler run ends with the command; the agent leaves no container running.
 - Built assets come from the main checkout. A slice that changes CSS, JS or Vite input needs `make vite-build` by the developer and a browser check after the merge.
 
@@ -173,10 +173,8 @@ mkdir -p <work>/storage/framework/cache/data <work>/storage/framework/views \
   <work>/storage/framework/sessions <work>/storage/framework/testing \
   <work>/storage/logs <work>/storage/app/public <work>/storage/app/private
 # Write <work>/test.env and <work>/run.env for slot <n> (template above, fresh APP_KEY).
-# Slot databases, unless they already exist from an earlier round (agent db-confirm):
+# Slot database, unless it already exists from an earlier round (agent db-confirm):
 #   CREATE DATABASE spme_agent_<n> TEMPLATE spme_agent_template OWNER spme_agent
-#   CREATE DATABASE spme_agent_<n>_test OWNER spme_agent
-# Then migrate the test database: the agent container with test.env and `artisan migrate --force`.
 
 # After ACCEPT, one branch at a time, each step alone (shared section 9).
 git merge --no-ff task/<id>
@@ -196,7 +194,7 @@ The agent container with slot `7`, `-v <root>/app-code/app:<app>/app:ro` instead
 ## Brief lines (in addition to the shared template)
 
 ```text
-Slot: <n> (databases spme_agent_<n> and spme_agent_<n>_test, Redis DB <2n>/<2n+1>, mail agent-<n>@agents.test, product prefix AGENT<n>-)
+Slot: <n> (database spme_agent_<n>, Redis DB <2n>/<2n+1>, mail agent-<n>@agents.test, product prefix AGENT<n>-)
 Env files: <work>/test.env, <work>/run.env, ~/.config/strateg-export-products/agent-db.env
 Storage: <work>/storage
 Allowed scenario commands: <artisan commands, queue, scheduler, exchange with dev.strateg.ua> | tests only
@@ -206,7 +204,7 @@ Risk area: <area from the table above> | none
 
 ## Orchestrator duties (in addition to the shared list)
 
-- Assigning slots, writing the slot env files, creating slot databases from `spme_agent_template`, and asking the developer to drop and clear slots before reuse.
+- Assigning slots, writing the slot env files, creating the slot database from `spme_agent_template`, and asking the developer to drop and clear slots before reuse.
 - Keeping `spme_agent_template` safe: every `spme_shops` row points to `dev.strateg.ua` or is disabled, and no real API keys are stored in it.
 - The `dev.strateg.ua` database dump before a round with exchange checks.
 - The baseline suite run on `main` before the first slice, recorded in the parent issue notes.

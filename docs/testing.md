@@ -27,8 +27,10 @@ Narrow the run with `--filter=<TestName>` or a file path. Run the smallest relev
 
 ## Verification Limits
 
-- `phpunit.xml` only forces `APP_ENV=testing`; it does not switch to an isolated database. Check the active database connection before running tests that write data. Only one test file uses a database refresh trait.
-- `SingleProductExportToShopOneLiveTest` calls a real shop. It is skipped unless `LIVE_OPENCART_EXPORT_TEST=true` is set and the main `pgsql` database has the schema. Never run it without explicit authorization.
+- `phpunit.xml` forces an isolated environment (ADR 0006): SQLite in memory as the default connection, `array` cache, session and mail, and the `sync` queue, through `<server>` and `<env force="true">`, so container and agent env files cannot override it. It also sets `memory_limit=512M`; the full suite needs about 150 MB.
+- `tests/TestCase.php` checks the effective config before any database trait (`RefreshDatabase`) and before a test's own `setUp()`, and fails the test with the names of the non-isolated settings. It also calls `Http::preventStrayRequests()`: fake every Laravel HTTP request. SDK clients with their own transport (OpenAI, Google Sheets, Telegram) are not blocked yet (`strateg-export-products-6vt.7`).
+- PostgreSQL-specific SQL and dev data are not available to tests. A test must create the schema and data it needs.
+- `SingleProductExportToShopOneLiveTest` calls a real shop and is the only exception to the guard (`requiresLiveServices()`). It is skipped unless `LIVE_OPENCART_EXPORT_TEST=true` is set and the default connection is `pgsql` with the schema, so it runs only with `phpunit.live.xml`. Never run it without explicit authorization. Any other test run with `phpunit.live.xml` stops at the guard.
 - Do not run destructive database commands (`TRUNCATE`, `DROP DATABASE`) to prepare tests.
 - Frontend changes are verified by `npm run build` or `npm run dev`, which the developer runs.
 

@@ -22,6 +22,14 @@ use Tests\TestCase;
 
 class SingleProductExportToShopOneLiveTest extends TestCase
 {
+    /**
+     * Live run against the dev database and a real shop; the test's own gate below decides whether it runs.
+     */
+    protected function requiresLiveServices(): bool
+    {
+        return true;
+    }
+
     public function test_it_exports_single_import_product_to_shop_one_via_real_api(): void
     {
         if (! $this->isLiveTestEnabled()) {

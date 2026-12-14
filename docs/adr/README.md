@@ -11,6 +11,7 @@ Durable decision history. Path pattern: `docs/adr/<YYYY>/<MM>/<NNNN>-<short-titl
 | [0003](2026/10/0003-recover-stale-product-export-status.md)            | 2026-10-28 | Accepted | Recover stale product export states without automatic retries |
 | [0004](2026/12/0004-local-agent-files-and-root-playground.md)        | 2026-12-11 | Accepted | Local-only agent files, root playground, no AI Factory paths |
 | [0005](2026/12/0005-subagent-orchestration-bindings.md)             | 2026-12-14 | Accepted | Subagent orchestration bindings and per-slot agent environment |
+| [0006](2026/12/0006-isolated-phpunit-environment.md)                | 2026-12-14 | Accepted | PHPUnit runs in a forced in-memory environment behind a fail-fast guard |
 
 ## See Also
 

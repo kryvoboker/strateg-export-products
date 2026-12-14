@@ -3,7 +3,7 @@
 # 0005. Subagent Orchestration Bindings
 
 - **Date:** 2026-12-14
-- **Status:** Accepted
+- **Status:** Accepted; the PHPUnit test database `spme_agent_<n>_test` is superseded by [ADR 0006](0006-isolated-phpunit-environment.md)
 - **Decided by:** the developer, 2026-12-14 (agent databases, network isolation, test shop use, Redis and mailpit, document location)
 - **Related work:** Beads epic `strateg-export-products-6vt`, issue `strateg-export-products-dfy`
 
