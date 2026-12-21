@@ -2,7 +2,7 @@
 
 # Orchestration: Strateg Export Products Bindings
 
-Agents that split work into slices and hand them to subagents follow the shared rules in `~/.agents/docs/orchestration.md` (outside this repository): when to orchestrate, the implementer, tester and reviewer roles, task class, model and effort, the plan, branches, briefs, reports and merges. This page holds only what Strateg Export Products binds or adds (shared section 11). Decision: [ADR 0005](adr/2026/12/0005-subagent-orchestration-bindings.md).
+Agents that split work into slices and hand them to subagents follow the shared rules in `~/.agents/docs/orchestration.md` (outside this repository): when to orchestrate, the implementer, tester and reviewer roles, task class, model and effort, the plan, branches, briefs, reports and merges. This page holds only what Strateg Export Products binds or adds (shared section 11). Decisions: [ADR 0005](adr/2026/12/0005-subagent-orchestration-bindings.md), [ADR 0008](adr/2026/12/0008-worktree-scripts.md) (worktree scripts).
 
 > **Prerequisites.** The agent environment below needs the Redis cache, mailpit, the internal agent network and the agent databases (Beads epic `strateg-export-products-6vt`). Until all of them are in place, the orchestrator does not start subagents for application code.
 
@@ -13,7 +13,7 @@ Placeholders used below:
 | `<root>` | `/home/kamaz/www/strateg-projects/strateg-export-products` (main checkout) |
 | `<id>` | The slice's Beads issue id, for example `strateg-export-products-abc.1` |
 | `<n>` | The slot, `1` to `6` for agents (one per running slice), `7` for the orchestrator |
-| `<wt>` | `<root>/.worktrees/<id>` (the slice worktree, git-ignored through `.git/info/exclude`) |
+| `<wt>` | `<root>/.worktrees/<id>` (the slice worktree, git-ignored through `.gitignore`); no worktree of this project lives anywhere else |
 | `<scratch>` | The orchestrating session's scratchpad directory, written out in full in every brief |
 | `<work>` | `<scratch>/work/<id>` (the slice's scratch folder) |
 | `<app>` | `/var/webroot/sites/export-products.strateg.ua` (paths inside the container) |
@@ -167,8 +167,8 @@ Notes:
 ### Orchestrator setup
 
 ```bash
-# Per slice, before the implementer starts. The developer runs the worktree command with !.
-git worktree add .worktrees/<id> -b task/<id> main
+# Per slice, before the implementer starts. The developer runs the worktree script with !.
+.docker/dev/bin/worktree-up.sh <id>          # .worktrees/<id> on task/<id> from main
 mkdir -p <work>/storage/framework/cache/data <work>/storage/framework/views \
   <work>/storage/framework/sessions <work>/storage/framework/testing \
   <work>/storage/logs <work>/storage/app/public <work>/storage/app/private
@@ -178,10 +178,16 @@ mkdir -p <work>/storage/framework/cache/data <work>/storage/framework/views \
 
 # After ACCEPT, one branch at a time, each step alone (shared section 9).
 git merge --no-ff task/<id>
-git worktree remove .worktrees/<id>      # the developer runs it with !
-git branch -d task/<id>
+.docker/dev/bin/worktree-down.sh <id>        # the developer runs it with !; worktree and branch
 agent clean-scratch <work>
 ```
+
+Worktree scripts ([ADR 0008](adr/2026/12/0008-worktree-scripts.md)). `git worktree add` and `remove` fail inside the Claude Code sandbox, so the developer runs both scripts with `!` from the main checkout, for example `! .docker/dev/bin/worktree-up.sh strateg-export-products-abc.1`. Nobody creates a worktree of this project by hand or in another folder.
+
+| Script | What it does | Refuses |
+|---|---|---|
+| `worktree-up.sh <id> [base]` | Creates `.worktrees/<id>` on a new branch `task/<id>` from `base` (default `main`) | An id that is not a Beads id (lowercase letters, digits, dots, dashes), an existing `.worktrees/<id>`, a missing base branch, `.worktrees` as a link |
+| `worktree-down.sh <id>` | Stops leftover agent containers labelled `spme.worktree=<id>`, removes the worktree, deletes `task/<id>` with `git branch -d` | An unregistered worktree, a branch not merged into `main`, a worktree with uncommitted or untracked files (git) |
 
 A slot database that a finished slice changed is recreated before the slot is reused. Agents and the orchestrator never run `DROP DATABASE` (project rule): the orchestrator gives the developer the exact drop commands. The Redis databases of the slot are cleared by the developer the same way.
 

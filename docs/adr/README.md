@@ -13,6 +13,7 @@ Durable decision history. Path pattern: `docs/adr/<YYYY>/<MM>/<NNNN>-<short-titl
 | [0005](2026/12/0005-subagent-orchestration-bindings.md)             | 2026-12-14 | Accepted | Subagent orchestration bindings and per-slot agent environment |
 | [0006](2026/12/0006-isolated-phpunit-environment.md)                | 2026-12-14 | Accepted | PHPUnit runs in a forced in-memory environment behind a fail-fast guard |
 | [0007](2026/12/0007-redis-cache-and-lock-store.md)                  | 2026-12-14 | Accepted | Redis as the dev cache and lock store, without persistence |
+| [0008](2026/12/0008-worktree-scripts.md)                            | 2026-12-21 | Accepted | Worktree scripts; every worktree in `.worktrees/` |
 
 ## See Also
 
