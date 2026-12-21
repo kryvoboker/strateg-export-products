@@ -50,6 +50,20 @@ The dev stack keeps cache entries and locks (shop session-token lock, product-fa
 
 Databases `2`–`15` belong to agent slots ([Orchestration](orchestration.md)). Redis keeps no data on disk: every restart empties it. Switching the store follows [Deployment](deployment.md#redis-cache-and-lock-store).
 
+## Mail
+
+The dev stack sends mail to the Mailpit service `dev-strateg-export-products-mailpit` ([ADR 0009](adr/2026/12/0009-mailpit-dev-mail.md)). Without these variables the application uses the `log` mailer.
+
+| Variable (`.docker/dev/env/.env`) | Dev value | Meaning |
+|---|---|---|
+| `MAIL_MAILER` | `smtp` | Send over SMTP; `log` is the rollback |
+| `MAIL_HOST` | `dev-strateg-export-products-mailpit` | Service name on `dev-strateg-export-products-net` |
+| `MAIL_PORT` | `1025` | Mailpit SMTP port; no `MAIL_USERNAME`/`MAIL_PASSWORD` |
+
+- **Reading mail.** The developer opens `http://mailpit.dev.strateg-export-products.com` (through Traefik; the host name is in `/etc/hosts`). The API searches by recipient: `http://mailpit.dev.strateg-export-products.com/api/v1/search?query=to:<address>`. AI agents read it only with `agent web-get <url>`: the command guard blocks `curl` to the container name `dev-strateg-export-products-mailpit:8025`, while the Traefik host name maps to loopback and is allowed.
+- **No relay.** Mailpit only stores mail; no message reaches a real mailbox. No host port is published.
+- **Temporary.** Mail lives on a tmpfs, at most 500 messages (oldest dropped first); every restart empties the store.
+
 ## See Also
 
 - [Getting Started](getting-started.md) — start the containers.

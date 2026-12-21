@@ -13,6 +13,7 @@ Docker Compose file: `.docker/dev/docker-compose.yml`. Services:
 | Nginx          | `dev-strateg-export-products-nginx`        | Web server behind Traefik (`dev.strateg-export-products.com`) |
 | PostgreSQL     | `dev-strateg-export-products-postgresql`   | Database, host port `3343`                    |
 | Redis          | `dev-strateg-export-products-redis`        | Cache and locks, no persistence, host port `127.0.0.1:3344` |
+| Mailpit        | `dev-strateg-export-products-mailpit`      | Dev-only mail catcher, no relay, no host port, UI through Traefik (`mailpit.dev.strateg-export-products.com`), [ADR 0009](adr/2026/12/0009-mailpit-dev-mail.md) |
 
 Commands: `make build-dev`, `make up-dev`, `make down-dev`, `make restart-dev`, `make rebuild-dev`.
 

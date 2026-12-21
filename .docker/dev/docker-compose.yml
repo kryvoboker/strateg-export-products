@@ -189,6 +189,42 @@ services:
     networks:
       - dev-strateg-export-products-net
 
+  # Development-only mail catcher (ADR 0009): SMTP 1025 for php-fpm and cron, UI/API 8025 through Traefik
+  dev-strateg-export-products-mailpit:
+    build:
+      context: ${PWD}
+      dockerfile: .docker/dev/mailpit/Dockerfile
+      args:
+        UID: ${UID:-1000}
+        GID: ${GID:-1000}
+        UMASK: ${UMASK:-0002}
+        USERNAME: mailpit
+    image: dev-strateg-export-products-mailpit:1.0
+    container_name: dev-strateg-export-products-mailpit
+    restart: unless-stopped
+    environment:
+      MP_MAX_MESSAGES: 500      # Oldest messages are dropped first
+      # No MP_DATABASE: storage is a temporary file on tmpfs, emptied on restart
+      # No MP_SMTP_RELAY_*: mail is only stored, never relayed
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=traefik-network"
+      - "traefik.http.routers.dev-strateg-export-products-mailpit.rule=Host(`mailpit.dev.strateg-export-products.com`)"
+      - "traefik.http.routers.dev-strateg-export-products-mailpit.entrypoints=web"
+      - "traefik.http.services.dev-strateg-export-products-mailpit.loadbalancer.server.port=8025"
+    read_only: true             # No persistence; temporary storage on tmpfs
+    tmpfs:
+      - /tmp:size=256M
+    init: true # Ensures proper signal handling and zombie reaping
+    security_opt:
+      - no-new-privileges:true       # Disables setuid/setgid
+      - apparmor=docker-default      # Limits syscalls and file system
+    cap_drop:
+      - ALL # Removes Linux capabilities
+    networks:
+      - dev-strateg-export-products-net
+      - traefik-network
+
 networks:
   traefik-network:
     name: traefik-network

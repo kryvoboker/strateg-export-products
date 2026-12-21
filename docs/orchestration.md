@@ -122,7 +122,7 @@ REDIS_CACHE_DB=<2n+1>
 QUEUE_CONNECTION=database
 SESSION_DRIVER=database
 MAIL_MAILER=smtp
-MAIL_HOST=<mailpit service of the project>
+MAIL_HOST=dev-strateg-export-products-mailpit
 MAIL_PORT=1025
 MAIL_FROM_ADDRESS=agent-<n>@agents.test
 OPEN_AI_API_KEY=
@@ -130,7 +130,7 @@ NEW_STORAGE_PATH=/var/webroot/sites/export-products.strateg.ua/storage
 NEW_PUBLIC_PATH=/var/webroot/sites/export-products.strateg.ua/httpdocs
 ```
 
-The real mailpit host name is filled in when task `6vt.2` is done. Redis is described in [ADR 0007](adr/2026/12/0007-redis-cache-and-lock-store.md). Each slot has its own Redis user `spme_agent_<n>` (`.docker/dev/redis/redis.conf.example`): it reaches only keys that start with `spme_agent_<n>_` and is refused `FLUSHDB`, `FLUSHALL`, `KEYS`, `CONFIG` and the other `@dangerous` commands, so `cache:clear` fails in a slot.
+Mailpit is described in [ADR 0009](adr/2026/12/0009-mailpit-dev-mail.md); a slot reads its own mail with `agent web-get "http://mailpit.dev.strateg-export-products.com/api/v1/search?query=to:agent-<n>@agents.test"` (the command guard blocks `curl` to the container name) and never reads or deletes another address. Redis is described in [ADR 0007](adr/2026/12/0007-redis-cache-and-lock-store.md). Each slot has its own Redis user `spme_agent_<n>` (`.docker/dev/redis/redis.conf.example`): it reaches only keys that start with `spme_agent_<n>_` and is refused `FLUSHDB`, `FLUSHALL`, `KEYS`, `CONFIG` and the other `@dangerous` commands, so `cache:clear` fails in a slot.
 
 ### One-time setup (developer)
 
