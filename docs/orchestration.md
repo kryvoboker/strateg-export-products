@@ -14,8 +14,7 @@ Placeholders used below:
 | `<id>` | The slice's Beads issue id, for example `strateg-export-products-abc.1` |
 | `<n>` | The slot, `1` to `6` for agents (one per running slice), `7` for the orchestrator |
 | `<wt>` | `<root>/.worktrees/<id>` (the slice worktree, git-ignored through `.gitignore`); no worktree of this project lives anywhere else |
-| `<scratch>` | The orchestrating session's scratchpad directory, written out in full in every brief |
-| `<work>` | `<scratch>/work/<id>` (the slice's scratch folder) |
+| `<work>` | `<root>/.worktrees/.work/<id>` (the slice folder: `test.env`, `run.env`, `storage/`; git-ignored with `.worktrees/`) |
 | `<app>` | `/var/webroot/sites/export-products.strateg.ua` (paths inside the container) |
 | `<net>` | `strateg-export-agents-net` (internal Docker network, no internet egress) |
 
@@ -95,9 +94,12 @@ Each running slice gets one slot `<n>`. Nothing in a slot is shared with another
 
 ### Environment files
 
+Every setting of agent worktrees lives inside the project, never in the home directory or a session scratchpad: secrets in `<root>/.docker/dev/env/agents/` (git-ignored, and agents' Read and Edit rules deny `env/`), slice files in `<work>` under `<root>/.worktrees/.work/`.
+
 | File | Content | Owner |
 |---|---|---|
-| `~/.config/strateg-export-products/agent-db.env` | `DB_USERNAME`, `DB_PASSWORD` of the role `spme_agent` | The developer; agents pass it with `--env-file` and never read or print it |
+| `<root>/.docker/dev/env/agents/agent-db.env` | `DB_USERNAME`, `DB_PASSWORD` of the role `spme_agent` | The developer; agents pass it with `--env-file` and never read or print it |
+| `<root>/.docker/dev/env/agents/agent-redis-<n>.env` | `REDIS_USERNAME=spme_agent_<n>`, `REDIS_PASSWORD` of the slot's Redis user | The developer; the same rules |
 | `<work>/test.env` | Test environment: `APP_ENV=testing`; `phpunit.xml` overrides the database, cache, session, queue and mail settings (ADR 0006) | Orchestrator |
 | `<work>/run.env` | Run environment: `APP_ENV=local`, slot copy database | Orchestrator |
 
@@ -114,6 +116,7 @@ DB_DATABASE=spme_agent_<n>          # PHPUnit replaces it with SQLite in memory
 CACHE_STORE=redis
 CACHE_PREFIX=spme_agent_<n>_
 REDIS_HOST=dev-strateg-export-products-redis
+REDIS_PREFIX=spme_agent_<n>_        # the slot's Redis user may touch only these keys
 REDIS_DB=<2n>
 REDIS_CACHE_DB=<2n+1>
 QUEUE_CONNECTION=database
@@ -127,7 +130,17 @@ NEW_STORAGE_PATH=/var/webroot/sites/export-products.strateg.ua/storage
 NEW_PUBLIC_PATH=/var/webroot/sites/export-products.strateg.ua/httpdocs
 ```
 
-The real mailpit host name is filled in when task `6vt.2` is done. Redis is described in [ADR 0007](adr/2026/12/0007-redis-cache-and-lock-store.md); the slot's Redis user is added in `6vt.4`.
+The real mailpit host name is filled in when task `6vt.2` is done. Redis is described in [ADR 0007](adr/2026/12/0007-redis-cache-and-lock-store.md). Each slot has its own Redis user `spme_agent_<n>` (`.docker/dev/redis/redis.conf.example`): it reaches only keys that start with `spme_agent_<n>_` and is refused `FLUSHDB`, `FLUSHALL`, `KEYS`, `CONFIG` and the other `@dangerous` commands, so `cache:clear` fails in a slot.
+
+### One-time setup (developer)
+
+Write every value in the agent env files without quotes (`DB_PASSWORD=abc`, not `DB_PASSWORD="abc"`): `docker --env-file` keeps quotes as part of the value, while a shell `.` removes them, so a quoted password set through the shell never matches.
+
+1. Role: `CREATE ROLE spme_agent LOGIN PASSWORD '<password>'` in `psql` of `dev-strateg-export-products-postgresql`, and `agent-db.env` with mode `600`.
+2. Redis users: the `spme_agent_<n>` lines of `redis.conf.example` with real passwords in `redis.conf`, a Redis restart, and `agent-redis-<n>.env` with mode `600`.
+3. Template: the orchestrator dumps the dev database (`agent db-dump strateg-export-products`). The developer creates `spme_agent_template` owned by `spme_agent` and loads the dump as `spme_agent`, so every object belongs to that role (the gateway runs every statement in a transaction, where `CREATE DATABASE` fails):
+   `docker exec -i dev-strateg-export-products-postgresql psql -v ON_ERROR_STOP=1 -U spme_agent -d spme_agent_template < <dump.sql>`
+4. The developer makes the template safe: every `spme_shops` row points to `dev.strateg.ua` (`http://dev-strateg-nginx`) or is disabled (`UPDATE spme_shops SET is_active = false WHERE id = <id>`). AI keys live only in env files, never in the database.
 
 ### Agent container
 
@@ -135,7 +148,8 @@ Agents run PHP tooling only in a one-off container of the project image, as one 
 
 ```bash
 docker run --rm --network strateg-export-agents-net --name spme-agent-<n> --entrypoint php \
-  --env-file ~/.config/strateg-export-products/agent-db.env \
+  --env-file <root>/.docker/dev/env/agents/agent-db.env \
+  --env-file <root>/.docker/dev/env/agents/agent-redis-<n>.env \
   --env-file <work>/<env> \
   -v <root>/.docker/dev/php/php.ini:/usr/local/etc/php/php.ini:ro \
   -v <wt>/app-code/app:<app>/app \
@@ -173,13 +187,13 @@ mkdir -p <work>/storage/framework/cache/data <work>/storage/framework/views \
   <work>/storage/framework/sessions <work>/storage/framework/testing \
   <work>/storage/logs <work>/storage/app/public <work>/storage/app/private
 # Write <work>/test.env and <work>/run.env for slot <n> (template above, fresh APP_KEY).
-# Slot database, unless it already exists from an earlier round (agent db-confirm):
-#   CREATE DATABASE spme_agent_<n> TEMPLATE spme_agent_template OWNER spme_agent
+# Slot database, unless it already exists from an earlier round; the developer runs it with ! (CREATE DATABASE fails in the gateway transaction):
+#   docker exec dev-strateg-export-products-postgresql sh -c 'psql -U "$POSTGRES_USER" -d postgres -c "CREATE DATABASE spme_agent_<n> TEMPLATE spme_agent_template OWNER spme_agent"'
 
 # After ACCEPT, one branch at a time, each step alone (shared section 9).
 git merge --no-ff task/<id>
 .docker/dev/bin/worktree-down.sh <id>        # the developer runs it with !; worktree and branch
-agent clean-scratch <work>
+agent delete <work>                          # asks; the developer confirms
 ```
 
 Worktree scripts ([ADR 0008](adr/2026/12/0008-worktree-scripts.md)). `git worktree add` and `remove` fail inside the Claude Code sandbox, so the developer runs both scripts with `!` from the main checkout, for example `! .docker/dev/bin/worktree-up.sh strateg-export-products-abc.1`. Nobody creates a worktree of this project by hand or in another folder.
@@ -201,7 +215,7 @@ The agent container with slot `7`, `-v <root>/app-code/app:<app>/app:ro` instead
 
 ```text
 Slot: <n> (database spme_agent_<n>, Redis DB <2n>/<2n+1>, mail agent-<n>@agents.test, product prefix AGENT<n>-)
-Env files: <work>/test.env, <work>/run.env, ~/.config/strateg-export-products/agent-db.env
+Env files: <work>/test.env, <work>/run.env, <root>/.docker/dev/env/agents/agent-db.env, <root>/.docker/dev/env/agents/agent-redis-<n>.env
 Storage: <work>/storage
 Allowed scenario commands: <artisan commands, queue, scheduler, exchange with dev.strateg.ua> | tests only
 Regression notes to read: docs/patches/<files> | none
@@ -210,7 +224,7 @@ Risk area: <area from the table above> | none
 
 ## Orchestrator duties (in addition to the shared list)
 
-- Assigning slots, writing the slot env files, creating the slot database from `spme_agent_template`, and asking the developer to drop and clear slots before reuse.
+- Assigning slots, writing the slot env files, giving the developer the command that creates the slot database from `spme_agent_template`, and asking the developer to drop and clear slots before reuse.
 - Keeping `spme_agent_template` safe: every `spme_shops` row points to `dev.strateg.ua` or is disabled, and no real API keys are stored in it.
 - The `dev.strateg.ua` database dump before a round with exchange checks.
 - The baseline suite run on `main` before the first slice, recorded in the parent issue notes.

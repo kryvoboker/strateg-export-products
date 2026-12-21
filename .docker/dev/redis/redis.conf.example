@@ -27,3 +27,13 @@ user default off
 user change-me on >change-me ~* &* +@all
 # Health-check user: PING only, no keys, no password (used by redis-healthcheck.sh).
 user healthcheck on nopass -@all +ping
+# Agent slot users (docs/orchestration.md): only keys with the slot prefix, no pub/sub,
+# no FLUSHDB, FLUSHALL, KEYS, CONFIG or other @dangerous commands. Put each password in
+# .docker/dev/env/agents/agent-redis-<n>.env as REDIS_USERNAME and REDIS_PASSWORD.
+user spme_agent_1 on >change-me ~spme_agent_1_* resetchannels +@all -@dangerous
+user spme_agent_2 on >change-me ~spme_agent_2_* resetchannels +@all -@dangerous
+user spme_agent_3 on >change-me ~spme_agent_3_* resetchannels +@all -@dangerous
+user spme_agent_4 on >change-me ~spme_agent_4_* resetchannels +@all -@dangerous
+user spme_agent_5 on >change-me ~spme_agent_5_* resetchannels +@all -@dangerous
+user spme_agent_6 on >change-me ~spme_agent_6_* resetchannels +@all -@dangerous
+user spme_agent_7 on >change-me ~spme_agent_7_* resetchannels +@all -@dangerous
