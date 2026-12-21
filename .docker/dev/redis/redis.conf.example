@@ -1,0 +1,29 @@
+# Dev Redis for Strateg Export Products (ADR 0007).
+# Copy to .docker/dev/redis/redis.conf (git-ignored) and replace every change-me.
+
+protected-mode yes
+loglevel notice
+# Log to stdout (docker logs); the container root filesystem is read-only
+logfile ""
+
+# Databases:
+#   0      locks (REDIS_DB): shop session-token lock, family binding lock, scheduler mutexes
+#   1      cache entries (REDIS_CACHE_DB)
+#   2-15   agent slots (2n / 2n+1), see docs/orchestration.md
+databases 16
+
+# No persistence: everything durable lives in PostgreSQL, and a persisted
+# scheduler mutex would block the queue worker after a crash.
+save ""
+appendonly no
+# tmpfs in the container
+dir /tmp
+
+# ACL (Access Control Lists)
+# Built-in default user is disabled: anonymous clients are refused.
+user default off
+# Application user; set REDIS_USERNAME and REDIS_PASSWORD in .docker/dev/env/.env to the same values.
+# Use letters and digits only: a "$" in .env is expanded as a variable and the password arrives cut.
+user change-me on >change-me ~* &* +@all
+# Health-check user: PING only, no keys, no password (used by redis-healthcheck.sh).
+user healthcheck on nopass -@all +ping

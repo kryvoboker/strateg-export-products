@@ -34,6 +34,9 @@ services:
     depends_on:
       dev-strateg-export-products-postgresql:
         condition: service_healthy
+      dev-strateg-export-products-redis:
+        condition: service_healthy
+        restart: true
     networks:
       - dev-strateg-export-products-net
       - traefik-network
@@ -70,6 +73,9 @@ services:
         condition: service_started
       dev-strateg-export-products-postgresql:
         condition: service_healthy
+      dev-strateg-export-products-redis:
+        condition: service_healthy
+        restart: true
     networks:
       - dev-strateg-export-products-net
 
@@ -134,6 +140,46 @@ services:
       - ../../.docker/dev/env/.env.postgresql
     volumes:
       - ../../.db/postgresql:/var/lib/postgresql
+    init: true # Ensures proper signal handling and zombie reaping
+    security_opt:
+      - no-new-privileges:true       # Disables setuid/setgid
+      - apparmor=docker-default      # Limits syscalls and file system
+    cap_drop:
+      - ALL # Removes Linux capabilities
+    networks:
+      - dev-strateg-export-products-net
+
+  dev-strateg-export-products-redis:
+    build:
+      context: ${PWD}
+      dockerfile: .docker/dev/redis/Dockerfile
+      args:
+        UID: ${UID:-1000}
+        GID: ${GID:-1000}
+        UMASK: ${UMASK:-0002}
+        USERNAME: redis
+    image: dev-strateg-export-products-redis:1.0-alpine
+    container_name: dev-strateg-export-products-redis
+    restart: unless-stopped
+    healthcheck:
+      test: [ "CMD", "redis-healthcheck.sh" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    ports:
+      - "127.0.0.1:3344:6379"   # Host loopback only; production publishes no port (ADR 0007)
+    volumes:
+      # Local, git-ignored copy of redis.conf.example; fail instead of creating a directory when it is missing
+      - type: bind
+        source: ../../.docker/dev/redis/redis.conf
+        target: /usr/local/etc/redis/redis.conf
+        read_only: true
+        bind:
+          create_host_path: false
+    read_only: true             # No persistence: logs to stdout, dir /tmp on tmpfs
+    tmpfs:
+      - /tmp
     init: true # Ensures proper signal handling and zombie reaping
     security_opt:
       - no-new-privileges:true       # Disables setuid/setgid

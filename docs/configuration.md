@@ -25,7 +25,7 @@ Import, binding, export, update, deletion, and restoration run as queued jobs.
 | Setting            | Value                                                                                               |
 |--------------------|-----------------------------------------------------------------------------------------------------|
 | Queue driver       | `QUEUE_CONNECTION`, default `database`                                                              |
-| Cache store        | `CACHE_STORE`, default `database`                                                                   |
+| Cache store        | `CACHE_STORE`, default `database`; the dev stack sets `redis` (see [Cache and Locks](#cache-and-locks)) |
 | Worker             | The `cron` container runs `php artisan schedule:run` every minute                                   |
 | Scheduled command  | `ProcessQueueOnceCommand` (`app:process-queue-once-command`) runs `queue:work` once and exits       |
 | Overlap protection | `withoutOverlapping(181)` prevents a second worker from starting for up to 181 minutes              |
@@ -34,6 +34,21 @@ Import, binding, export, update, deletion, and restoration run as queued jobs.
 No separate queue worker container is defined in `.docker/dev/docker-compose.yml`; jobs start within a minute after dispatch while the `cron` container is running.
 
 Check batch and item statuses in the administration panel. External API errors are stored at operation level so the operation can be retried.
+
+## Cache and Locks
+
+The dev stack keeps cache entries and locks (shop session-token lock, product-family binding lock, scheduler `withoutOverlapping` mutexes) in the Redis service `dev-strateg-export-products-redis` ([ADR 0007](adr/2026/12/0007-redis-cache-and-lock-store.md)). Without these variables the application falls back to the `database` store (`cache` and `cache_locks` tables).
+
+| Variable (`.docker/dev/env/.env`) | Dev value | Meaning |
+|---|---|---|
+| `CACHE_STORE` | `redis` | Cache and lock store |
+| `REDIS_HOST` | `dev-strateg-export-products-redis` | Service name on `dev-strateg-export-products-net` |
+| `REDIS_PORT` | `6379` | Port inside the network; the host reaches Redis at `127.0.0.1:3344` |
+| `REDIS_USERNAME`, `REDIS_PASSWORD` | the dev user of `.docker/dev/redis/redis.conf` | The `default` user is off; never commit or print the values |
+| `REDIS_DB` | `0` | Locks (the `redis` store's lock connection is `default`) |
+| `REDIS_CACHE_DB` | `1` | Cache entries; `cache:clear` flushes only this database |
+
+Databases `2`–`15` belong to agent slots ([Orchestration](orchestration.md)). Redis keeps no data on disk: every restart empties it. Switching the store follows [Deployment](deployment.md#redis-cache-and-lock-store).
 
 ## See Also
 

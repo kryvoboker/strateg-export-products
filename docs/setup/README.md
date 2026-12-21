@@ -13,10 +13,17 @@ Read this guide at the start of every work session, then apply the [project rule
 | Compose file     | `.docker/dev/docker-compose.yml`                                                           |
 | PHP container    | `dev-strateg-export-products-php-fpm`                                                      |
 | Database         | `dev-strateg-export-products-postgresql` (host port `3343`)                                |
+| Cache and locks  | `dev-strateg-export-products-redis` (host `127.0.0.1:3344`, no persistence, [ADR 0007](../adr/2026/12/0007-redis-cache-and-lock-store.md)) |
 | Admin panel      | `http://dev.strateg-export-products.com/opa-chirik`                                        |
 | Environment vars | `.docker/dev/env/` (never commit or print values)                                          |
 
 Start and stop the stack with `make build-dev`, `make up-dev`, and `make down-dev`. See [Getting Started](../getting-started.md) for details.
+
+Before the first start with Redis, the developer:
+
+1. Copies `.docker/dev/redis/redis.conf.example` to `.docker/dev/redis/redis.conf` (git-ignored) and replaces each `change-me` with the dev user name and password. Use letters and digits only: Compose expands `$` in `.env` values, so a password with `$` reaches the application cut and Redis answers `WRONGPASS`.
+2. Sets `CACHE_STORE=redis`, `REDIS_HOST=dev-strateg-export-products-redis`, `REDIS_PORT=6379`, `REDIS_USERNAME`, `REDIS_PASSWORD`, `REDIS_DB=0` and `REDIS_CACHE_DB=1` in `.docker/dev/env/.env` ([Configuration](../configuration.md#cache-and-locks)).
+3. Runs `make build-dev` and `make up-dev`. When the stack already runs on the `database` store, follow the switchover in [Deployment](../deployment.md#redis-cache-and-lock-store) instead.
 
 Run application commands inside the PHP container:
 

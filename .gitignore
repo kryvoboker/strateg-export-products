@@ -9,3 +9,5 @@
 !**.env.*.example
 
 login-credentials.md
+# Local Redis config with passwords; only redis.conf.example is tracked
+/.docker/dev/redis/redis.conf

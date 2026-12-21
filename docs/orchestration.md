@@ -113,7 +113,7 @@ DB_PORT=5432
 DB_DATABASE=spme_agent_<n>          # PHPUnit replaces it with SQLite in memory
 CACHE_STORE=redis
 CACHE_PREFIX=spme_agent_<n>_
-REDIS_HOST=<redis service of the project>
+REDIS_HOST=dev-strateg-export-products-redis
 REDIS_DB=<2n>
 REDIS_CACHE_DB=<2n+1>
 QUEUE_CONNECTION=database
@@ -127,7 +127,7 @@ NEW_STORAGE_PATH=/var/webroot/sites/export-products.strateg.ua/storage
 NEW_PUBLIC_PATH=/var/webroot/sites/export-products.strateg.ua/httpdocs
 ```
 
-The real Redis and mailpit host names are filled in when tasks `6vt.1` and `6vt.2` are done.
+The real mailpit host name is filled in when task `6vt.2` is done. Redis is described in [ADR 0007](adr/2026/12/0007-redis-cache-and-lock-store.md); the slot's Redis user is added in `6vt.4`.
 
 ### Agent container
 
