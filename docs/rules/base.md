@@ -6,7 +6,7 @@ Project-specific conventions. Axioms are in `../RULES.md`.
 
 - Linux, Docker-based development. Run application commands in the PHP-FPM container:
   `docker compose -f .docker/dev/docker-compose.yml exec -T dev-strateg-export-products-php-fpm <command>`
-- Tests: add or run them only when the user requests it. Command: `php artisan test --compact` (in the container); run the narrowest relevant test first.
+- Tests: mandatory for every code change, without a separate request (`../testing.md`, Policy). Command: `php artisan test --compact` (in the container); run the narrowest relevant test first.
 - Formatting and static analysis configs live in `app-code/app/` (`pint.json`, `phpcs.xml`, `phpmd.xml`, `phpstan*.neon`, `psalm*.xml`).
 
 ## Code Style

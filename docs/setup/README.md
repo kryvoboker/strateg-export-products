@@ -75,7 +75,7 @@ Task content, acceptance criteria, dependencies, and progress live in Beads only
 
 ## Git Profile
 
-Conservative, local-only. Do not commit, push, pull, or sync unless explicitly requested. Preserve unrelated user changes. Do not add or run application tests unless the user asks; see [Testing](../testing.md).
+Conservative, local-only. Do not commit, push, pull, or sync unless explicitly requested. Preserve unrelated user changes. Tests are mandatory for every code change; see [Testing](../testing.md).
 
 ## See Also
 

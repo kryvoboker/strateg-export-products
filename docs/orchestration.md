@@ -169,6 +169,7 @@ The script needs Docker, so it runs outside the Claude Code sandbox: the develop
 |---|---|---|
 | One test | `test` | `vendor/bin/phpunit --no-progress --do-not-record-test-run-history --colors=never --filter=<TestName>` (or a path under `tests/`) |
 | Whole suite | `test` | `vendor/bin/phpunit --no-progress --do-not-record-test-run-history --colors=never` |
+| Suite with a JUnit report | `test` | `vendor/bin/phpunit --no-output --do-not-record-test-run-history --log-junit <app>/storage/framework/testing/junit.xml` (read it at `<work>/storage/framework/testing/junit.xml`) |
 | Migrations of the slice | `run` | `artisan migrate --force` (only the slice's new migrations) |
 | Queue | `run` | `artisan queue:work --stop-when-empty --tries=1` |
 | Scheduler | `run` | `artisan schedule:run` |
@@ -179,6 +180,8 @@ The script needs Docker, so it runs outside the Claude Code sandbox: the develop
 Notes:
 
 - The script sets `-d memory_limit=1G`: the suite exceeds the 128 MB limit of `php.ini`.
+- The container's `<app>/storage` is `<work>/storage` on the host, not `app-code/storage` of the worktree or the main checkout: logs, JUnit reports and other files a command writes there are read from `<work>/storage`.
+- `--no-output` prints nothing, so the result is only the exit code and the JUnit file: `0` passed, `1` failures, `2` at least one test error. Exit code `2` without text is normal while `main` has known failing tests: compare the failed test names in the JUnit file with the baseline run, and report only new ones. Exit code `2` with a message comes from `worktree-run.sh` refusing the call; no test ran. Check that the file's time belongs to this run.
 - `main` already has PHPStan errors and Pint issues. Run both on the changed files before and after the change and report only the difference; never analyse the whole project for a slice.
 - Every test runs on SQLite in memory with array cache, session and mail and the `sync` queue, forced by `phpunit.xml` and checked by the guard in `tests/TestCase.php` (ADR 0006); unfaked Laravel HTTP requests fail. PostgreSQL behavior, Redis locks, the queue, mail and shop exchanges are checked in scenario runs with `run.env`. Tests still fake AI clients.
 - A worker or scheduler run ends with the command; the agent leaves no container running.
@@ -245,7 +248,7 @@ Risk area: <area from the table above> | none
 - Assigning slots, writing the slot env files, giving the developer the command that creates the slot database from `spme_agent_template`, and asking the developer to drop and clear slots before reuse.
 - Keeping `spme_agent_template` safe: every `spme_shops` row points to `dev.strateg.ua` or is disabled, and no real API keys are stored in it.
 - The `dev.strateg.ua` database dump before a round with exchange checks.
-- The baseline suite run on `main` before the first slice, recorded in the parent issue notes.
+- The baseline suite run on `main` before the first slice, recorded in the parent issue notes, and quoted in the brief of a slice without an implementer (nobody else gives the reviewer a before-run).
 - Reading `docs/patches/` for the plan and naming the relevant notes in each brief (agents cannot see them in a worktree: the folder is local-only).
 - Asking the developer for `make vite-build` when a merged slice changed frontend input, then the browser check.
 - `docs/supports.md` and `docs/openapi.yaml` updates when merged slices change public Support methods or the outbound contract.

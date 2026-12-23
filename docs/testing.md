@@ -4,7 +4,15 @@
 
 ## Policy
 
-Do not add or run application tests unless the user requests testing or verification. Mandatory tool health checks and documentation reviews are separate from application tests.
+Tests for code are mandatory (`~/.agents/AGENTS.md` 4.4). Every change to code comes with automated tests, written and run before the task is reported as done; no separate request is needed:
+
+- **Bug fix:** first a test that reproduces the bug and fails, then the fix.
+- **New or changed behavior:** tests that cover it, including edge and error cases.
+- **Refactoring:** the existing tests pass before and after; add them first where the code has none.
+
+Run the affected tests, and the full suite when the change is broad, and report the command and the result. Never delete, skip or weaken an existing test without the developer's permission. When an automated test is impossible, say so, verify by other means and state what stays unverified. Changes to documentation only need no tests. In an orchestrated slice the tester writes the tests ([Orchestration](orchestration.md)).
+
+The live shop test is the exception: it runs only with explicit authorization (Verification Limits below).
 
 ## Layout
 
