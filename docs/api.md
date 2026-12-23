@@ -4,12 +4,12 @@
 
 ## Inbound Routes
 
-The application does not expose an integration API. It has no `routes/api.php`; `app-code/app/routes/web.php` contains only the `/` welcome route, and the administration panel is a Filament panel with login.
+The application does not expose an integration API. It has no `routes/api.php`; `app-code/app/routes/web.php` contains only the redirect from `/` to the admin panel, and the administration panel is a Filament panel with login.
 
 | Surface         | Path                                | Authentication                |
 |-----------------|-------------------------------------|-------------------------------|
 | Admin panel     | `/opa-chirik`                       | Filament login (users table)  |
-| Welcome page    | `/`                                 | None                          |
+| Root page       | `/` (redirects to `/opa-chirik`)    | None                          |
 
 ## Outbound Integration
 
