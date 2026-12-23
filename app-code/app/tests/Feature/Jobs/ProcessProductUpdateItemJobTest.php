@@ -1,0 +1,396 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Jobs;
+
+use App\Enums\Product\Export\ProductExportItemsStatusEnum;
+use App\Enums\Product\Import\ProductImportBatchesSourceTypeEnum;
+use App\Enums\Product\Import\ProductImportBatchesStatusEnum;
+use App\Enums\Product\Import\ProductImportItemsStatusEnum;
+use App\Enums\Product\Update\ProductUpdateBatchesStatusEnum;
+use App\Enums\Product\Update\ProductUpdateItemsStatusEnum;
+use App\Jobs\ProcessProductUpdateItemJob;
+use App\Models\Products\Exports\ProductExportItem;
+use App\Models\Products\Imports\ProductImportBatch;
+use App\Models\Products\Imports\ProductImportItem;
+use App\Models\Products\Product;
+use App\Models\Products\ProductBackups;
+use App\Models\Products\ProductShop;
+use App\Models\Products\Updates\ProductUpdateBatch;
+use App\Models\Products\Updates\ProductUpdateItem;
+use App\Models\Shops\Shop;
+use App\Models\Users\User;
+use Illuminate\Http\Client\Request;
+use Illuminate\Log\Events\MessageLogged;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Concerns\RunsApplicationMigrations;
+use Tests\TestCase;
+
+class ProcessProductUpdateItemJobTest extends TestCase
+{
+    use RunsApplicationMigrations;
+
+    private const int EXTERNAL_PRODUCT_ID = 333;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->runApplicationMigrations();
+        Http::preventStrayRequests();
+    }
+
+    public function test_it_updates_an_opencart_product_and_logs_the_sent_entity_ids(): void
+    {
+        Http::fake([
+            'shop-update-test.local/api/login'   => Http::response(['api_token' => 'auth-token'], 200),
+            'shop-update-test.local/api/backup*' => Http::response(['data' => ['product_id' => '333']], 200),
+            'shop-update-test.local/api/update*' => Http::response(['status' => 'ok'], 200),
+        ]);
+
+        $update_item = $this->makeUpdateItem([
+            'options' => [
+                'part_api_url_backup_prods' => ' /api/backup ',
+                'part_api_url_update_prods' => ' /api/update ',
+                'api_timeout'               => '10',
+                'api_username'              => 'api-user',
+            ],
+        ]);
+        $shop_id    = Shop::query()->sole()->id;
+        $entity_ids = $this->attachCatalogEntities($update_item, $shop_id);
+
+        $contexts = [];
+        Log::listen(static function (MessageLogged $message) use (&$contexts): void {
+            $contexts[$message->message] = $message->context;
+        });
+
+        (new ProcessProductUpdateItemJob($update_item->id))->handle();
+
+        $update_item->refresh();
+        $backup = ProductBackups::query()->sole();
+
+        self::assertNull($update_item->error_message);
+        self::assertSame(ProductUpdateItemsStatusEnum::SUCCESSED->value, $update_item->status);
+        self::assertSame($backup->id, $update_item->getPayloadValue('backup_id'));
+        self::assertSame(333, $update_item->getPayloadValue('backup_product_id'));
+        self::assertSame('SKU-NEW', $update_item->getPayloadValue('request_payload.update_directives.Product.sku.value'));
+
+        $export_item = ProductExportItem::query()->sole();
+        self::assertSame(ProductExportItemsStatusEnum::EXPORTED->value, $export_item->status);
+
+        self::assertSame([
+            'product_id' => $update_item->product_id,
+            'shop_id'    => $shop_id,
+            ...$entity_ids,
+        ], $contexts['Prepared update payload with shop-scoped catalog entities'] ?? null);
+
+        $summary = $contexts['Update payload entity resolution summary'] ?? [];
+        self::assertSame(1, $summary['categories_total'] ?? null);
+        self::assertSame(1, $summary['attributes_total'] ?? null);
+        self::assertSame(0, $summary['specials_total'] ?? null);
+        self::assertSame(0, $summary['discounts_total'] ?? null);
+
+        Http::assertSentCount(3);
+        Http::assertSent(static fn (Request $request): bool => $request->url() === 'https://shop-update-test.local/api/update?api_token=auth-token'
+            && $request['external_product_id'] === self::EXTERNAL_PRODUCT_ID
+            && $request['operation'] === 'update');
+    }
+
+    public function test_it_updates_a_default_shop_with_its_own_endpoints_and_token(): void
+    {
+        Http::fake([
+            'shop-update-test.local/custom/backup' => Http::response(['id' => 333], 200),
+            'shop-update-test.local/custom/update' => Http::response(['status' => 'ok'], 200),
+        ]);
+
+        $update_item = $this->makeUpdateItem([
+            'type'    => 'custom',
+            'options' => [
+                'product_backup_endpoint'   => ' /custom/backup ',
+                'product_update_endpoint'   => ' /custom/update ',
+                'part_api_url_backup_prods' => '/api/backup',
+                'part_api_url_update_prods' => '/api/update',
+                'api_token'                 => ' option-token ',
+            ],
+        ]);
+
+        (new ProcessProductUpdateItemJob($update_item->id))->handle();
+
+        $update_item->refresh();
+
+        self::assertNull($update_item->error_message);
+        self::assertSame(ProductUpdateItemsStatusEnum::SUCCESSED->value, $update_item->status);
+        Http::assertSentCount(2);
+        Http::assertNotSent(static fn (Request $request): bool => ! $request->hasHeader('Authorization', 'Bearer option-token'));
+    }
+
+    #[DataProvider('shopTypeProvider')]
+    public function test_it_falls_back_to_the_export_endpoint(string $shop_type): void
+    {
+        Http::fake([
+            'shop-update-test.local/api/login'   => Http::response(['api_token' => 'auth-token'], 200),
+            'shop-update-test.local/api/backup*' => Http::response(['id' => 333], 200),
+            'shop-update-test.local/api/export*' => Http::response(['status' => 'ok'], 200),
+        ]);
+
+        $update_item = $this->makeUpdateItem([
+            'type'    => $shop_type,
+            'options' => ['part_api_url_backup_prods' => '/api/backup'],
+        ]);
+
+        (new ProcessProductUpdateItemJob($update_item->id))->handle();
+
+        $update_item->refresh();
+
+        self::assertNull($update_item->error_message);
+        self::assertSame(ProductUpdateItemsStatusEnum::SUCCESSED->value, $update_item->status);
+        Http::assertSent(static fn (Request $request): bool => str_contains($request->url(), '/api/export'));
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function shopTypeProvider(): array
+    {
+        return [
+            'default'  => ['custom'],
+            'opencart' => ['opencart 3'],
+        ];
+    }
+
+    #[DataProvider('unusableBackupProvider')]
+    public function test_it_does_not_update_without_a_usable_backup(string $backup_body, string $expected_error): void
+    {
+        Http::fake([
+            'shop-update-test.local/api/backup' => Http::response($backup_body, 200, ['Content-Type' => 'application/json']),
+        ]);
+
+        $update_item = $this->makeUpdateItem([
+            'type'    => 'custom',
+            'options' => ['part_api_url_backup_prods' => '/api/backup'],
+        ]);
+
+        (new ProcessProductUpdateItemJob($update_item->id))->handle();
+
+        $update_item->refresh();
+
+        self::assertSame(ProductUpdateItemsStatusEnum::FAILED->value, $update_item->status);
+        self::assertSame($expected_error, $update_item->error_message);
+        self::assertSame(0, ProductBackups::query()->count());
+        Http::assertSentCount(1);
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function unusableBackupProvider(): array
+    {
+        return [
+            'not an object'          => ['"accepted"', 'Backup API response is not a JSON object'],
+            'without a product id'   => ['{"data": {"id": "none"}}', 'Backup payload does not contain valid product id'],
+            'with a zero product id' => ['{"product_id": 0}', 'Backup payload does not contain valid product id'],
+        ];
+    }
+
+    public function test_it_fails_an_item_without_a_shop_and_sends_nothing(): void
+    {
+        Http::fake();
+
+        $update_item = $this->makeUpdateItem([]);
+        $update_item->update(['payload' => ['operation' => 'update']]);
+
+        (new ProcessProductUpdateItemJob($update_item->id))->handle();
+
+        $update_item->refresh();
+
+        self::assertSame(ProductUpdateItemsStatusEnum::FAILED->value, $update_item->status);
+        self::assertSame('Missing shop_id or product_id for update', $update_item->error_message);
+        self::assertSame(0, ProductExportItem::query()->count());
+        Http::assertNothingSent();
+    }
+
+    /**
+     * @param list<string> $other_item_statuses
+     */
+    #[DataProvider('batchProgressProvider')]
+    public function test_it_counts_the_batch_items_by_status(
+        array $other_item_statuses,
+        string $expected_status,
+        int $expected_processed,
+        int $expected_failed,
+        string $expected_state,
+    ): void {
+        Http::fake(['shop-update-test.local/*' => Http::response(['id' => 333], 200)]);
+
+        $update_item = $this->makeUpdateItem([
+            'type'    => 'custom',
+            'options' => ['part_api_url_backup_prods' => '/api/backup'],
+        ]);
+
+        foreach ($other_item_statuses as $other_item_status) {
+            ProductUpdateItem::query()->create([
+                'product_update_batch_id' => $update_item->product_update_batch_id,
+                'payload'                 => ['operation' => 'update'],
+                'status'                  => $other_item_status,
+            ]);
+        }
+
+        (new ProcessProductUpdateItemJob($update_item->id))->handle();
+
+        $batch       = ProductUpdateBatch::query()->sole();
+        $total_items = count($other_item_statuses) + 1;
+
+        self::assertSame($expected_status, $batch->status);
+        self::assertSame($total_items, $batch->total_items);
+        self::assertSame($expected_processed, $batch->processed_items);
+        self::assertSame($expected_failed, $batch->failed_items);
+        self::assertSame($expected_state, $batch->options['update_state'] ?? null);
+        self::assertSame($total_items, $batch->options['update_total_items'] ?? null);
+        self::assertSame($expected_processed - $expected_failed, $batch->options['update_success_items'] ?? null);
+        self::assertSame('kept', $batch->options['source_option'] ?? null);
+    }
+
+    /**
+     * @return array<string, array{list<string>, string, int, int, string}>
+     */
+    public static function batchProgressProvider(): array
+    {
+        $successed  = ProductUpdateItemsStatusEnum::SUCCESSED->value;
+        $failed     = ProductUpdateItemsStatusEnum::FAILED->value;
+        $processing = ProductUpdateItemsStatusEnum::PROCESSING->value;
+
+        return [
+            'all updated'      => [[$successed], ProductUpdateBatchesStatusEnum::COMPLETED->value, 2, 0, 'finished'],
+            'some failed'      => [[$failed, $failed], ProductUpdateBatchesStatusEnum::PARTIAL_FAILED->value, 3, 2, 'finished'],
+            'some in progress' => [[$processing, $failed], ProductUpdateBatchesStatusEnum::PROCESSING->value, 2, 1, 'processing'],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $shop_override
+     */
+    private function makeUpdateItem(array $shop_override): ProductUpdateItem
+    {
+        $shop = Shop::query()->create([
+            'name'                      => 'Update Test Shop',
+            'type'                      => 'opencart 3',
+            'base_url'                  => 'https://shop-update-test.local',
+            'api_url'                   => 'https://shop-update-test.local',
+            'api_token'                 => 'master-token',
+            'part_api_url_login'        => '/api/login',
+            'part_api_url_export_prods' => '/api/export',
+            'is_active'                 => true,
+            'options'                   => [],
+            ...$shop_override,
+        ]);
+
+        $user = User::query()->create([
+            'name'      => 'Update Tester',
+            'email'     => 'update-tester@example.test',
+            'password'  => 'password',
+            'is_active' => true,
+        ]);
+
+        $import_batch = ProductImportBatch::query()->create([
+            'user_id'     => $user->id,
+            'source_type' => ProductImportBatchesSourceTypeEnum::ADMIN_PANEL->value,
+            'source_name' => 'update-item-test',
+            'status'      => ProductImportBatchesStatusEnum::NEW->value,
+        ]);
+        $import_item = ProductImportItem::query()->create([
+            'product_import_batch_id' => $import_batch->id,
+            'payload'                 => [],
+            'status'                  => ProductImportItemsStatusEnum::SUCCESSED->value,
+        ]);
+
+        $product = Product::query()->create([
+            'product_import_item_id' => $import_item->id,
+            'family_ulid'            => (string) Str::ulid(),
+            'model'                  => 'UPDATE-MODEL',
+            'sku'                    => 'UPDATE-SKU',
+            'ean'                    => '5900000000002',
+            'quantity'               => 5,
+            'minimum'                => 1,
+            'price'                  => 10,
+            'is_active'              => true,
+        ]);
+
+        ProductShop::query()->create([
+            'product_import_batch_id' => $import_batch->id,
+            'product_id'              => $product->id,
+            'shop_id'                 => $shop->id,
+            'external_product_id'     => self::EXTERNAL_PRODUCT_ID,
+        ]);
+
+        $batch = ProductUpdateBatch::query()->create([
+            'user_id'     => $user->id,
+            'source_type' => 'excel_file',
+            'source_name' => 'update.xlsx',
+            'status'      => ProductUpdateBatchesStatusEnum::NEW->value,
+            'options'     => ['source_option' => 'kept'],
+        ]);
+
+        return ProductUpdateItem::query()->create([
+            'product_update_batch_id' => $batch->id,
+            'product_id'              => $product->id,
+            'payload'                 => [
+                'operation'           => 'update',
+                'shop_id'             => (string) $shop->id,
+                'update_instructions' => [
+                    'Product' => ['fields' => ['sku' => ['action' => 'set', 'value' => 'SKU-NEW']]],
+                ],
+            ],
+            'status' => ProductUpdateItemsStatusEnum::NEW->value,
+        ]);
+    }
+
+    /**
+     * @return array{category_ids: list<int>, attribute_ids: list<int>, manufacturer_id: int, brand_id: int, shop_language_ids: list<int>}
+     */
+    private function attachCatalogEntities(ProductUpdateItem $update_item, int $shop_id): array
+    {
+        $connection = Schema::getConnection();
+        $entity     = static fn (): array => ['family_ulid' => (string) Str::ulid(), 'shop_id' => $shop_id];
+
+        $language_id = $connection->table('shop_languages')->insertGetId([
+            'shop_id'    => $shop_id,
+            'code'       => 'uk',
+            'name'       => 'Ukrainian',
+            'is_default' => true,
+            'is_active'  => true,
+        ]);
+        $category_id     = $connection->table('categories')->insertGetId($entity());
+        $attribute_id    = $connection->table('attributes')->insertGetId($entity());
+        $manufacturer_id = $connection->table('manufacturers')->insertGetId($entity());
+        $brand_id        = $connection->table('brands')->insertGetId($entity());
+
+        $connection->table('category_product')->insert([
+            'product_id'  => $update_item->product_id,
+            'category_id' => $category_id,
+        ]);
+        $connection->table('product_to_attributes')->insert([
+            'product_id'       => $update_item->product_id,
+            'attribute_id'     => $attribute_id,
+            'shop_language_id' => $language_id,
+            'text'             => 'Blue',
+        ]);
+        $connection->table('product_to_manufacturer_brand')->insert([
+            'product_id'      => $update_item->product_id,
+            'manufacturer_id' => $manufacturer_id,
+            'brand_id'        => $brand_id,
+        ]);
+
+        return [
+            'category_ids'      => [$category_id],
+            'attribute_ids'     => [$attribute_id],
+            'manufacturer_id'   => $manufacturer_id,
+            'brand_id'          => $brand_id,
+            'shop_language_ids' => [$language_id],
+        ];
+    }
+}

@@ -50,8 +50,8 @@ class ProcessProductUpdateItemJob implements ShouldQueue
             return;
         }
 
-        $payload             = is_array($product_update_item->payload) ? $product_update_item->payload : [];
-        $shop_id             = (int) Arr::get($payload, 'shop_id', 0);
+        $payload             = normalize_array_payload($product_update_item->payload);
+        $shop_id             = integer_value(Arr::get($payload, 'shop_id', 0));
         $product_id          = (int) ($product_update_item->product_id ?? 0);
         $product_export_item = $this->resolveOrCreateProductExportItem($product_update_item, $product_id, $shop_id, $payload);
 
@@ -122,20 +122,19 @@ class ProcessProductUpdateItemJob implements ShouldQueue
                 'received_at'         => now()->toDateTimeString(),
             ], $shop_id, (string) $external_product_id);
 
-            $update_instructions = Arr::get($payload, 'update_instructions', []);
-            $request_payload     = $this->buildRequestPayload(
+            $request_payload = $this->buildRequestPayload(
                 $product,
                 $shop_id,
-                is_array($update_instructions) ? $update_instructions : [],
+                normalize_array_payload(Arr::get($payload, 'update_instructions')),
             );
             Log::channel('daily')->info('Prepared update payload with shop-scoped catalog entities', [
                 'product_id'        => $product_id,
                 'shop_id'           => $shop_id,
-                'category_ids'      => collect(Arr::get($request_payload, 'categories', []))->pluck('id')->map(static fn ($id): int => (int) $id)->values()->all(),
-                'attribute_ids'     => collect(Arr::get($request_payload, 'attributes', []))->pluck('attribute_id')->map(static fn ($id): int => (int) $id)->values()->all(),
-                'manufacturer_id'   => (int) (Arr::get($request_payload, 'product.manufacturer_id') ?? 0),
-                'brand_id'          => (int) (Arr::get($request_payload, 'product.brand_id') ?? 0),
-                'shop_language_ids' => collect(Arr::get($request_payload, 'shop_languages', []))->pluck('id')->map(static fn ($id): int => (int) $id)->values()->all(),
+                'category_ids'      => $this->pluckEntityIds($request_payload, 'categories', 'id'),
+                'attribute_ids'     => $this->pluckEntityIds($request_payload, 'attributes', 'attribute_id'),
+                'manufacturer_id'   => integer_value(Arr::get($request_payload, 'product.manufacturer_id')),
+                'brand_id'          => integer_value(Arr::get($request_payload, 'product.brand_id')),
+                'shop_language_ids' => $this->pluckEntityIds($request_payload, 'shop_languages', 'id'),
             ]);
             $response = $this->sendUpdateRequest($shop, $request_payload, $external_product_id);
 
@@ -248,6 +247,7 @@ class ProcessProductUpdateItemJob implements ShouldQueue
     }
 
     /**
+     * @param  array<string, mixed>  $update_instructions
      * @return array<string, mixed>
      */
     private function buildRequestPayload(Product $product, int $shop_id, array $update_instructions = []): array
@@ -260,10 +260,10 @@ class ProcessProductUpdateItemJob implements ShouldQueue
         Log::channel('daily')->debug('Update payload entity resolution summary', [
             'product_id'               => (int) $product->id,
             'shop_id'                  => $shop_id,
-            'categories_total'         => count(Arr::get($payload, 'categories', [])),
-            'attributes_total'         => count(Arr::get($payload, 'attributes', [])),
-            'specials_total'           => count(Arr::get($payload, 'specials', [])),
-            'discounts_total'          => count(Arr::get($payload, 'discounts', [])),
+            'categories_total'         => count(array_value(Arr::get($payload, 'categories'))),
+            'attributes_total'         => count(array_value(Arr::get($payload, 'attributes'))),
+            'specials_total'           => count(array_value(Arr::get($payload, 'specials'))),
+            'discounts_total'          => count(array_value(Arr::get($payload, 'discounts'))),
             'external_product_id'      => Arr::get($payload, 'product.external_product_id'),
             'external_manufacturer_id' => Arr::get($payload, 'manufacturer_brand.external_manufacturer_id'),
             'external_brand_id'        => Arr::get($payload, 'manufacturer_brand.external_brand_id'),
@@ -272,13 +272,16 @@ class ProcessProductUpdateItemJob implements ShouldQueue
         return $payload;
     }
 
-    private function isEntityInShopScope(int $entity_shop_id, int $shop_id): bool
+    /**
+     * @param  array<string, mixed>  $payload
+     * @return list<int>
+     */
+    private function pluckEntityIds(array $payload, string $entities_key, string $id_key): array
     {
-        if ($shop_id <= 0) {
-            return true;
-        }
-
-        return $entity_shop_id === $shop_id;
+        return array_map(
+            integer_value(...),
+            array_values(Arr::pluck(array_value(Arr::get($payload, $entities_key)), $id_key)),
+        );
     }
 
     /**
@@ -305,7 +308,7 @@ class ProcessProductUpdateItemJob implements ShouldQueue
                     continue;
                 }
 
-                $action = Str::trim((string) Arr::get($field_instruction, 'action', ''));
+                $action = Str::trim(string_value(Arr::get($field_instruction, 'action', '')));
                 if (! in_array($action, ['set', 'delete', 'no_change', 'skip'], true)) {
                     continue;
                 }
@@ -362,9 +365,9 @@ class ProcessProductUpdateItemJob implements ShouldQueue
     private function sendDefaultBackupRequest(Shop $shop, Product $product, int $external_product_id): Response
     {
         $options  = is_array($shop->options) ? $shop->options : [];
-        $endpoint = Str::trim((string) Arr::get($options, 'product_backup_endpoint', ''));
+        $endpoint = Str::trim(string_value(Arr::get($options, 'product_backup_endpoint', '')));
         if ($endpoint === '') {
-            $endpoint = Str::trim((string) Arr::get($options, 'part_api_url_backup_prods', ''));
+            $endpoint = Str::trim(string_value(Arr::get($options, 'part_api_url_backup_prods', '')));
         }
 
         if ($endpoint === '') {
@@ -372,13 +375,13 @@ class ProcessProductUpdateItemJob implements ShouldQueue
         }
 
         $base_url = $this->resolveBaseUrlForDefaultApi($shop);
-        $timeout  = max((int) Arr::get($options, 'api_timeout', 30), 5);
+        $timeout  = max((int) string_value(Arr::get($options, 'api_timeout', 30)), 5);
         $url      = $this->resolveAbsoluteEndpointUrl($base_url, $endpoint, 'product backup');
 
         $request = Http::timeout($timeout)->asForm();
         $request = $this->applyDebugCookieForDevelopment($request);
 
-        $api_token = Str::trim((string) Arr::get($options, 'api_token', ''));
+        $api_token = Str::trim(string_value(Arr::get($options, 'api_token', '')));
         if ($api_token !== '') {
             $request = $request->withToken($api_token);
         }
@@ -400,9 +403,9 @@ class ProcessProductUpdateItemJob implements ShouldQueue
     {
         $options = is_array($shop->options) ? $shop->options : [];
 
-        $endpoint = Str::trim((string) Arr::get($options, 'product_update_endpoint', ''));
+        $endpoint = Str::trim(string_value(Arr::get($options, 'product_update_endpoint', '')));
         if ($endpoint === '') {
-            $endpoint = Str::trim((string) Arr::get($options, 'part_api_url_update_prods', ''));
+            $endpoint = Str::trim(string_value(Arr::get($options, 'part_api_url_update_prods', '')));
         }
 
         if ($endpoint === '') {
@@ -414,13 +417,13 @@ class ProcessProductUpdateItemJob implements ShouldQueue
         }
 
         $base_url = $this->resolveBaseUrlForDefaultApi($shop);
-        $timeout  = max((int) Arr::get($options, 'api_timeout', 30), 5);
+        $timeout  = max((int) string_value(Arr::get($options, 'api_timeout', 30)), 5);
         $url      = $this->resolveAbsoluteEndpointUrl($base_url, $endpoint, 'product update');
 
         $request = Http::timeout($timeout)->asForm();
         $request = $this->applyDebugCookieForDevelopment($request);
 
-        $api_token = Str::trim((string) Arr::get($options, 'api_token', ''));
+        $api_token = Str::trim(string_value(Arr::get($options, 'api_token', '')));
         if ($api_token !== '') {
             $request = $request->withToken($api_token);
         }
@@ -438,7 +441,7 @@ class ProcessProductUpdateItemJob implements ShouldQueue
     private function sendOpenCartBackupRequest(Shop $shop, Product $product, int $external_product_id): Response
     {
         $options      = is_array($shop->options) ? $shop->options : [];
-        $timeout      = max((int) Arr::get($options, 'api_timeout', 30), 5);
+        $timeout      = max((int) string_value(Arr::get($options, 'api_timeout', 30)), 5);
         $api_base_url = $this->resolveApiBaseUrl($shop);
         $backup_url   = $this->resolveBackupUrl($shop, $api_base_url);
 
@@ -466,7 +469,7 @@ class ProcessProductUpdateItemJob implements ShouldQueue
     private function sendOpenCartUpdateRequest(Shop $shop, array $request_payload, int $external_product_id): Response
     {
         $options      = is_array($shop->options) ? $shop->options : [];
-        $timeout      = max((int) Arr::get($options, 'api_timeout', 30), 5);
+        $timeout      = max((int) string_value(Arr::get($options, 'api_timeout', 30)), 5);
         $api_base_url = $this->resolveApiBaseUrl($shop);
         $update_url   = $this->resolveUpdateUrl($shop, $api_base_url);
 
@@ -485,6 +488,9 @@ class ProcessProductUpdateItemJob implements ShouldQueue
         );
     }
 
+    /**
+     * @param  array<mixed>  $backup_payload
+     */
     private function resolveProductIdFromBackupPayload(array $backup_payload): int
     {
         $candidate_paths = [
@@ -526,7 +532,7 @@ class ProcessProductUpdateItemJob implements ShouldQueue
     private function resolveUpdateUrl(Shop $shop, string $api_base_url): string
     {
         $options                   = is_array($shop->options) ? $shop->options : [];
-        $part_api_url_update_prods = Str::trim((string) Arr::get($options, 'part_api_url_update_prods', ''));
+        $part_api_url_update_prods = Str::trim(string_value(Arr::get($options, 'part_api_url_update_prods', '')));
         if ($part_api_url_update_prods === '') {
             $part_api_url_update_prods = Str::trim((string) ($shop->part_api_url_export_prods ?? ''));
         }
@@ -541,36 +547,13 @@ class ProcessProductUpdateItemJob implements ShouldQueue
     private function resolveBackupUrl(Shop $shop, string $api_base_url): string
     {
         $options                   = is_array($shop->options) ? $shop->options : [];
-        $part_api_url_backup_prods = Str::trim((string) Arr::get($options, 'part_api_url_backup_prods', ''));
+        $part_api_url_backup_prods = Str::trim(string_value(Arr::get($options, 'part_api_url_backup_prods', '')));
 
         if ($part_api_url_backup_prods === '') {
             throw new RuntimeException('Missing part_api_url_backup_prods for backup API');
         }
 
         return $this->resolveAbsoluteEndpointUrl($api_base_url, $part_api_url_backup_prods, 'opencart product backup');
-    }
-
-    private function resolveOpenCartLoginUrl(Shop $shop, string $api_base_url): string
-    {
-        return $this->shopApiResolveOpenCartLoginUrl($shop, $api_base_url);
-    }
-
-    private function resolveStoredAuthApiToken(Shop $shop): string
-    {
-        return $this->shopApiResolveStoredAuthApiToken($shop);
-    }
-
-    private function persistOpenCartAuthApiToken(Shop $shop, string $auth_api_token): void
-    {
-        $this->shopApiPersistOpenCartAuthApiToken($shop, $auth_api_token);
-    }
-
-    /**
-     * @throws ConnectionException
-     */
-    private function requestOpenCartAuthApiToken(Shop $shop, string $api_base_url, int $timeout): string
-    {
-        return $this->shopApiRequestOpenCartAuthApiTokenWithKey($shop, $api_base_url, $timeout);
     }
 
     /**
@@ -595,11 +578,6 @@ class ProcessProductUpdateItemJob implements ShouldQueue
     private function applyDebugCookieForDevelopment(PendingRequest $request): PendingRequest
     {
         return $this->shopApiApplyDebugCookieForDevelopment($request);
-    }
-
-    private function isInvalidOpenCartAuthTokenResponse(Response $response): bool
-    {
-        return $this->shopApiIsInvalidOpenCartAuthTokenResponse($response);
     }
 
     private function truncateResponseBody(string $response_body): string
@@ -635,15 +613,16 @@ class ProcessProductUpdateItemJob implements ShouldQueue
             ->groupBy('status')
             ->get();
 
-        $total_update_items = (int) $status_rows->sum('status_total');
+        $status_totals      = $status_rows->pluck('status_total', 'status')->map(integer_value(...));
+        $total_update_items = integer_value($status_totals->sum());
 
         if ($total_update_items <= 0) {
             return;
         }
 
-        $processing_count = (int) ($status_rows->firstWhere('status', ProductUpdateItemsStatusEnum::PROCESSING->value)->status_total ?? 0);
-        $failed_count     = (int) ($status_rows->firstWhere('status', ProductUpdateItemsStatusEnum::FAILED->value)->status_total ?? 0);
-        $updated_count    = (int) ($status_rows->firstWhere('status', ProductUpdateItemsStatusEnum::SUCCESSED->value)->status_total ?? 0);
+        $processing_count = $status_totals->get(ProductUpdateItemsStatusEnum::PROCESSING->value, 0);
+        $failed_count     = $status_totals->get(ProductUpdateItemsStatusEnum::FAILED->value, 0);
+        $updated_count    = $status_totals->get(ProductUpdateItemsStatusEnum::SUCCESSED->value, 0);
 
         if ($processing_count > 0) {
             $batch->update([
@@ -686,10 +665,5 @@ class ProcessProductUpdateItemJob implements ShouldQueue
                 'update_finished_at'   => now()->toDateTimeString(),
             ],
         ]);
-    }
-
-    private function normalizeDateTimeValue(mixed $value): ?string
-    {
-        return $this->shopApiNormalizeDateTimeValue($value);
     }
 }

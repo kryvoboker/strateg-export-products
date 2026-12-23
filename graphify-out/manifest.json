@@ -654,8 +654,8 @@
     "semantic_hash": ""
   },
   "app-code/app/app/Jobs/ProcessProductExportItemJob.php": {
-    "mtime": 1798046146.3823922,
-    "seen": 1798046210.767493,
+    "mtime": 1798046296.323104,
+    "seen": 1798046703.8327312,
     "ast_hash": "b0582762f56816ca8f6932138b42c69b",
     "semantic_hash": ""
   },
@@ -690,9 +690,9 @@
     "semantic_hash": ""
   },
   "app-code/app/app/Jobs/ProcessProductUpdateItemJob.php": {
-    "mtime": 1797259288.8017244,
-    "seen": 1797274310.6775203,
-    "ast_hash": "de91afab1f7fbd0e79e80f91be9f5ec1",
+    "mtime": 1798046700.7964249,
+    "seen": 1798046703.832735,
+    "ast_hash": "7b9b7ddd7781821f592141b719f4c39a",
     "semantic_hash": ""
   },
   "app-code/app/app/Jobs/Traits/InteractsWithShopApi.php": {
@@ -954,9 +954,9 @@
     "semantic_hash": ""
   },
   "app-code/app/app/Services/Products/Payload/ProductPayloadBuilderService.php": {
-    "mtime": 1798046146.38268,
-    "seen": 1798046210.7675333,
-    "ast_hash": "8d37469977172d5c55034a4d866a356c",
+    "mtime": 1798046296.3232248,
+    "seen": 1798046703.8327615,
+    "ast_hash": "b775dd08046ea62abcb59d4731ce3f62",
     "semantic_hash": ""
   },
   "app-code/app/app/Services/Products/ProductBatchErrorAuditService.php": {
@@ -984,8 +984,8 @@
     "semantic_hash": ""
   },
   "app-code/app/app/Services/Products/ProductExportQueueService.php": {
-    "mtime": 1798046146.3825238,
-    "seen": 1798046210.767537,
+    "mtime": 1798046296.3233156,
+    "seen": 1798046703.8327644,
     "ast_hash": "878e3f0c32fff8165ee5f6de16cadf62",
     "semantic_hash": ""
   },
@@ -1842,14 +1842,14 @@
     "semantic_hash": ""
   },
   "app-code/app/tests/Feature/Jobs/ProcessProductExportItemJobFailureTest.php": {
-    "mtime": 1798046121.1615813,
-    "seen": 1798046210.7676487,
+    "mtime": 1798046296.3234117,
+    "seen": 1798046703.8328545,
     "ast_hash": "842f4b95580806d7f75184500379f33d",
     "semantic_hash": ""
   },
   "app-code/app/tests/Feature/Jobs/ProcessProductExportItemJobShopScopePayloadTest.php": {
-    "mtime": 1798046121.161772,
-    "seen": 1798046210.7676497,
+    "mtime": 1798046296.3235347,
+    "seen": 1798046703.832855,
     "ast_hash": "405e095b9921121cfad24fd6f8d78a59",
     "semantic_hash": ""
   },
@@ -2118,8 +2118,8 @@
     "semantic_hash": ""
   },
   "app-code/app/tests/Unit/Services/ProductExportQueueServiceTest.php": {
-    "mtime": 1798046146.3797698,
-    "seen": 1798046210.7676895,
+    "mtime": 1798046296.3236263,
+    "seen": 1798046703.8328886,
     "ast_hash": "0b89904874f1ca370f507dbcbd222678",
     "semantic_hash": ""
   },
@@ -2271,6 +2271,12 @@
     "mtime": 1798045782.8959951,
     "seen": 1798046210.7676954,
     "ast_hash": "4aa671f8cf40dd48943d8e7e2eb2c1c5",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Feature/Jobs/ProcessProductUpdateItemJobTest.php": {
+    "mtime": 1798046653.7373059,
+    "seen": 1798046703.8328617,
+    "ast_hash": "3c6fbfaa6104fdc6b58abbe922f201c1",
     "semantic_hash": ""
   }
 }
