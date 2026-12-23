@@ -14,18 +14,7 @@ trait NormalizesProductServiceInput
      */
     protected function normalizePositiveIntList(array $values, bool $is_sort = false): array
     {
-        $normalized_values = collect($values)
-            ->map(static fn (mixed $value): int => (int) $value)
-            ->filter(static fn (int $value): bool => $value > 0)
-            ->unique();
-
-        if ($is_sort) {
-            $normalized_values = $normalized_values->sort();
-        }
-
-        return $normalized_values
-            ->values()
-            ->all();
+        return normalize_positive_int_list($values, $is_sort);
     }
 
     protected function normalizeLanguageCode(string $language_code): string

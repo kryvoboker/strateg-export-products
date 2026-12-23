@@ -1481,9 +1481,6 @@ class ProductShopBindingServiceAttributeTranslationTest extends TestCase
         );
     }
 
-    /**
-     * @param  array<int, mixed>  $arguments
-     */
     public function test_it_generates_and_keeps_a_family_ulid_for_an_imported_product_without_one(): void
     {
         $import_item = ProductImportItem::query()->create(['product_import_batch_id' => 1]);
@@ -1508,6 +1505,9 @@ class ProductShopBindingServiceAttributeTranslationTest extends TestCase
         self::assertSame($family_ulid, $this->invokePrivateMethod($service, 'ensureProductFamilyUlid', [$product]));
     }
 
+    /**
+     * @param  array<int, mixed>  $arguments
+     */
     private function invokePrivateMethod(object $target, string $method_name, array $arguments = []): mixed
     {
         $method = new ReflectionMethod($target, $method_name);

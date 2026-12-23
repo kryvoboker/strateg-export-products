@@ -16,6 +16,7 @@ use Illuminate\Support\ServiceProvider;
 use OpenAI;
 use OpenAI\Client;
 use RuntimeException;
+use Stringable;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -24,7 +25,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        $new_storage_path = config('filesystems.new_storage_path');
+        $new_storage_path = string_value(config('filesystems.new_storage_path'));
 
         if ($new_storage_path) {
             config([
@@ -38,7 +39,7 @@ class AppServiceProvider extends ServiceProvider
         }
 
         $this->app->singleton(Client::class, function () {
-            $api_key = (string) config('open-ai.api_key');
+            $api_key = string_value(config('open-ai.api_key'));
 
             if (empty($api_key)) {
                 throw new RuntimeException('OpenAI API key is not configured');
@@ -59,8 +60,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        $new_storage_path = config('filesystems.new_storage_path');
-        $new_public_path  = config('filesystems.new_public_path');
+        $new_storage_path = string_value(config('filesystems.new_storage_path'));
+        $new_public_path  = string_value(config('filesystems.new_public_path'));
 
         if ($new_storage_path && $new_public_path) {
             // Override symbolic links configuration
@@ -81,7 +82,7 @@ class AppServiceProvider extends ServiceProvider
                 // Replace placeholders with quoted bindings for readable SQL.
                 $sql_template = str_replace(['%', '?'], ['#', '%s'], $query->sql);
 
-                $sql = vsprintf($sql_template, array_map(function ($binding) {
+                $sql = vsprintf($sql_template, array_map(function (mixed $binding): string {
                     if (is_string($binding)) {
                         return "'".addslashes($binding)."'";
                     }
@@ -94,7 +95,11 @@ class AppServiceProvider extends ServiceProvider
                         return $binding ? '1' : '0';
                     }
 
-                    return $binding === null ? 'NULL' : $binding;
+                    if ($binding instanceof Stringable) {
+                        return (string) $binding;
+                    }
+
+                    return $binding === null ? 'NULL' : string_value($binding);
                 }, $bindings)) ?: $query->sql;
 
                 $res = $sql;

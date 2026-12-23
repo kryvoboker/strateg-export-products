@@ -696,9 +696,9 @@
     "semantic_hash": ""
   },
   "app-code/app/app/Jobs/Traits/InteractsWithShopApi.php": {
-    "mtime": 1797259288.8017244,
-    "seen": 1797274310.677521,
-    "ast_hash": "4f5352ecb3d9ab7dcb477abce9ab6924",
+    "mtime": 1798045554.1897826,
+    "seen": 1798045701.8831916,
+    "ast_hash": "629fd8453cf4c8f1343ee5742e0d9d3b",
     "semantic_hash": ""
   },
   "app-code/app/app/Models/Ai/AiTranslationCache.php": {
@@ -708,8 +708,8 @@
     "semantic_hash": ""
   },
   "app-code/app/app/Models/Attributes/Attribute.php": {
-    "mtime": 1798045091.9442499,
-    "seen": 1798045094.9762828,
+    "mtime": 1798045185.5635662,
+    "seen": 1798045701.8831933,
     "ast_hash": "d24ef562b195aeb0b3183029d62970ab",
     "semantic_hash": ""
   },
@@ -726,8 +726,8 @@
     "semantic_hash": ""
   },
   "app-code/app/app/Models/Brands/Brand.php": {
-    "mtime": 1798045091.9443438,
-    "seen": 1798045094.9762852,
+    "mtime": 1798045185.5636435,
+    "seen": 1798045701.8831954,
     "ast_hash": "5ab5f2b2faace8870397cdb667029d4c",
     "semantic_hash": ""
   },
@@ -768,8 +768,8 @@
     "semantic_hash": ""
   },
   "app-code/app/app/Models/Manufacturers/Manufacturer.php": {
-    "mtime": 1798045091.9444072,
-    "seen": 1798045094.9762893,
+    "mtime": 1798045185.5636435,
+    "seen": 1798045701.8832,
     "ast_hash": "063c0cd5bdf03d9b0e8745663d152ecb",
     "semantic_hash": ""
   },
@@ -912,9 +912,9 @@
     "semantic_hash": ""
   },
   "app-code/app/app/Models/Trait/DescriptionsTrait.php": {
-    "mtime": 1798045091.9444592,
-    "seen": 1798045094.9763029,
-    "ast_hash": "380d0da955e767ec5d91984108a9177e",
+    "mtime": 1798045185.5637693,
+    "seen": 1798045701.8832164,
+    "ast_hash": "488edf9c3992b9fbd40760b95e6cff64",
     "semantic_hash": ""
   },
   "app-code/app/app/Models/Trait/SeoUrlRelationTrait.php": {
@@ -930,9 +930,9 @@
     "semantic_hash": ""
   },
   "app-code/app/app/Providers/AppServiceProvider.php": {
-    "mtime": 1797259288.8068879,
-    "seen": 1797274310.677542,
-    "ast_hash": "9d1c9c50822c35ac0fde943597e530e3",
+    "mtime": 1798045554.1901336,
+    "seen": 1798045701.8832183,
+    "ast_hash": "3ba497d5d6d605ce2e6c59c797043124",
     "semantic_hash": ""
   },
   "app-code/app/app/Providers/Filament/OpaChirikPanelProvider.php": {
@@ -1074,9 +1074,9 @@
     "semantic_hash": ""
   },
   "app-code/app/app/Supports/Services/Products/Traits/NormalizesProductServiceInput.php": {
-    "mtime": 1797259288.8107314,
-    "seen": 1797274310.677555,
-    "ast_hash": "8d44fd5c1b0f05fd8b9d4feaefe3827e",
+    "mtime": 1798045554.1899414,
+    "seen": 1798045701.8832343,
+    "ast_hash": "e8353d741314e1bc0581dfb123dafed6",
     "semantic_hash": ""
   },
   "app-code/app/app/Supports/Services/SeoSlug/Concerns/HasCyrillicTransliterationMaps.php": {
@@ -1086,9 +1086,9 @@
     "semantic_hash": ""
   },
   "app-code/app/app/Supports/Services/SeoSlug/Concerns/NormalizesSeoSlug.php": {
-    "mtime": 1797259288.811168,
-    "seen": 1797274310.6775563,
-    "ast_hash": "a0a93ca5a0fc1c619a134608bae4537f",
+    "mtime": 1798045554.1898875,
+    "seen": 1798045701.8832357,
+    "ast_hash": "0d6765896e8915765a5aee0377241f2f",
     "semantic_hash": ""
   },
   "app-code/app/app/Supports/Services/SeoSlug/DeSeoSlugService.php": {
@@ -1200,9 +1200,9 @@
     "semantic_hash": ""
   },
   "app-code/app/app/Supports/helpers.php": {
-    "mtime": 1797259288.8123262,
-    "seen": 1797274310.6775675,
-    "ast_hash": "4ea3cc7d21d275b0062f711d9c44c12c",
+    "mtime": 1798045585.0600142,
+    "seen": 1798045701.8832498,
+    "ast_hash": "7b34aec4c4e484e0c01d09d6fa6e3b0b",
     "semantic_hash": ""
   },
   "app-code/app/artisan": {
@@ -1230,9 +1230,9 @@
     "semantic_hash": ""
   },
   "app-code/app/config/app.php": {
-    "mtime": 1797259288.8133402,
-    "seen": 1797274310.6775713,
-    "ast_hash": "d6fd1f95ad9515d69c70eac4216d5db4",
+    "mtime": 1798045554.1901946,
+    "seen": 1798045701.8832533,
+    "ast_hash": "31dac56ae454d9a7591e291b41216f61",
     "semantic_hash": ""
   },
   "app-code/app/config/auth.php": {
@@ -1290,9 +1290,9 @@
     "semantic_hash": ""
   },
   "app-code/app/config/logging.php": {
-    "mtime": 1797259288.8146386,
-    "seen": 1797274310.6775768,
-    "ast_hash": "e5bde83c1473201b16b72248e7411487",
+    "mtime": 1798045554.1902595,
+    "seen": 1798045701.88326,
+    "ast_hash": "ed38846d8b6fe25f2a3b846671c9af2d",
     "semantic_hash": ""
   },
   "app-code/app/config/mail.php": {
@@ -2052,8 +2052,8 @@
     "semantic_hash": ""
   },
   "app-code/app/tests/Unit/Models/CatalogEntityShopScopedDuplicationTest.php": {
-    "mtime": 1798045068.364658,
-    "seen": 1798045094.9764156,
+    "mtime": 1798045185.5638525,
+    "seen": 1798045701.8833523,
     "ast_hash": "197ffe90e6f59ff8e11f3d1b93f114a0",
     "semantic_hash": ""
   },
@@ -2142,9 +2142,9 @@
     "semantic_hash": ""
   },
   "app-code/app/tests/Unit/Services/ProductShopBindingServiceAttributeTranslationTest.php": {
-    "mtime": 1798045021.880771,
-    "seen": 1798045094.976427,
-    "ast_hash": "036998e314a70f52ed4b133ecb49ee83",
+    "mtime": 1798045648.3422234,
+    "seen": 1798045701.8833654,
+    "ast_hash": "31455d796e667c9801348fa76970e613",
     "semantic_hash": ""
   },
   "app-code/app/tests/Unit/Services/ProductShopBindingServiceExternalMappingsTest.php": {
@@ -2253,6 +2253,24 @@
     "mtime": 1798044846.7685027,
     "seen": 1798044929.4032269,
     "ast_hash": "5161c15a6149ef1203b133fca2f06f53",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Unit/Jobs/InteractsWithShopApiTest.php": {
+    "mtime": 1798045618.6648366,
+    "seen": 1798045701.8833482,
+    "ast_hash": "027f2efc004210a451a04894e96ae555",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Unit/Providers/AppServiceProviderTest.php": {
+    "mtime": 1798045527.3974838,
+    "seen": 1798045701.8833575,
+    "ast_hash": "064d8745867b6d0de45778c6161767f1",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Unit/Supports/HelpersTest.php": {
+    "mtime": 1798045618.5138183,
+    "seen": 1798045701.883367,
+    "ast_hash": "4aa671f8cf40dd48943d8e7e2eb2c1c5",
     "semantic_hash": ""
   }
 }

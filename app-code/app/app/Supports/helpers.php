@@ -13,6 +13,8 @@ use Longman\TelegramBot\Entities\Update;
 
 if (! function_exists('string_to_array')) {
     /**
+     * @param non-empty-string $separator
+     *
      * @return list<string>
      */
     function string_to_array(?string $string, string $separator = ','): array
@@ -65,7 +67,7 @@ if (! function_exists('parse_telephone')) {
         $phone_length = Str::length($telephone);
 
         for ($index_number = 0; $index_number < $phone_length; $index_number++) {
-            $mask = preg_replace('/_/', $telephone[$index_number], $mask, 1);
+            $mask = preg_replace('/_/', $telephone[$index_number], $mask, 1) ?? $mask;
         }
 
         return $mask;
@@ -74,9 +76,9 @@ if (! function_exists('parse_telephone')) {
 
 if (! function_exists('trim_strs_in_arr')) {
     /**
-     * @param array $arr
+     * @param array<mixed> $arr
      *
-     * @return array
+     * @return array<mixed>
      */
     function trim_strs_in_arr(array $arr): array
     {
@@ -156,7 +158,7 @@ if (! function_exists('get_now_date')) {
      */
     function get_now_date(?string $time_zone = null): Carbon|CarbonInterface
     {
-        return now($time_zone ?: config('app.timezone'));
+        return now($time_zone ?: nullable_string(config('app.timezone')));
     }
 }
 
@@ -243,15 +245,15 @@ if (!function_exists('sanitize_str')) {
 
 if (! function_exists('normalize_positive_int_list')) {
     /**
-     * @param array $values
-     * @param bool  $is_sort
+     * @param array<mixed> $values
+     * @param bool         $is_sort
      *
-     * @return array<int>
+     * @return list<int>
      */
     function normalize_positive_int_list(array $values, bool $is_sort = false): array
     {
         $normalized_values = collect($values)
-            ->map(static fn (mixed $value): int => (int) $value)
+            ->map(static fn (mixed $value): int => is_scalar($value) ? (int) $value : 0)
             ->filter(static fn (int $value): bool => $value > 0)
             ->unique();
 
@@ -259,9 +261,7 @@ if (! function_exists('normalize_positive_int_list')) {
             $normalized_values = $normalized_values->sort();
         }
 
-        return $normalized_values
-            ->values()
-            ->all();
+        return array_values($normalized_values->all());
     }
 }
 
@@ -303,7 +303,10 @@ if (! function_exists('normalize_array_payload')) {
      */
     function normalize_array_payload(mixed $value): array
     {
-        return is_array($value) ? $value : [];
+        /** @var array<string, mixed> $payload */
+        $payload = is_array($value) ? $value : [];
+
+        return $payload;
     }
 }
 

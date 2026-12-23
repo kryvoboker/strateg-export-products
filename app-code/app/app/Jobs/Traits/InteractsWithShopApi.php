@@ -51,7 +51,7 @@ trait InteractsWithShopApi
         }
 
         foreach ($allowed_types as $allowed_type) {
-            if (Str::lower(Str::trim((string) $allowed_type)) === $shop_type) {
+            if (Str::lower(Str::trim(string_value($allowed_type))) === $shop_type) {
                 return true;
             }
         }
@@ -101,7 +101,7 @@ trait InteractsWithShopApi
     {
         $options = is_array($shop->options) ? $shop->options : [];
 
-        return Str::trim((string) Arr::get($options, 'auth_api_token', ''));
+        return Str::trim(string_value(Arr::get($options, 'auth_api_token')));
     }
 
     protected function shopApiPersistOpenCartAuthApiToken(Shop $shop, string $auth_api_token): void
@@ -157,9 +157,9 @@ trait InteractsWithShopApi
         int $timeout,
         ?string $rejected_auth_api_token = null,
     ): string {
-        $lock = Cache::lock('shop-opencart-auth-token:' . $shop->getKey(), max($timeout * 2, 60));
+        $lock = Cache::lock('shop-opencart-auth-token:' . $shop->id, max($timeout * 2, 60));
 
-        return $lock->block(max($timeout, 5), function () use ($shop, $api_base_url, $timeout, $rejected_auth_api_token): string {
+        $auth_api_token = $lock->block(max($timeout, 5), function () use ($shop, $api_base_url, $timeout, $rejected_auth_api_token): string {
             $fresh_shop = $shop->fresh();
 
             if (! $fresh_shop instanceof Shop) {
@@ -177,6 +177,8 @@ trait InteractsWithShopApi
 
             return $auth_api_token;
         });
+
+        return string_value($auth_api_token);
     }
 
     protected function shopApiAssertOpenCartResponseHasNoMessages(string $operation, Response $response): void
@@ -211,7 +213,7 @@ trait InteractsWithShopApi
         $login_url = $this->shopApiResolveOpenCartLoginUrl($shop, $api_base_url);
         $options   = is_array($shop->options) ? $shop->options : [];
 
-        $api_username = Str::trim((string) Arr::get($options, 'api_username', ''));
+        $api_username = Str::trim(string_value(Arr::get($options, 'api_username')));
         $api_token    = Str::trim((string) ($shop->api_token ?? ''));
 
         if ($api_token === '') {
@@ -228,8 +230,8 @@ trait InteractsWithShopApi
 
         $this->shopApiAssertOpenCartResponseHasNoMessages('OpenCart login API', $response);
 
-        $response_data  = $response->json();
-        $auth_api_token = Str::trim((string) Arr::get($response_data, 'api_token', ''));
+        $response_data  = array_value($response->json());
+        $auth_api_token = Str::trim(string_value(Arr::get($response_data, 'api_token')));
 
         if ($auth_api_token === '') {
             throw new RuntimeException('OpenCart login API did not return api_token');
@@ -363,8 +365,8 @@ trait InteractsWithShopApi
         }
 
         $message_text = Str::lower(implode(' ', array_filter([
-            (string) Arr::get($response_data, 'error', ''),
-            (string) Arr::get($response_data, 'warning', ''),
+            string_value(Arr::get($response_data, 'error')),
+            string_value(Arr::get($response_data, 'warning')),
         ])));
 
         $is_invalid_auth_token_message = Str::contains($message_text, 'token')
@@ -412,10 +414,10 @@ trait InteractsWithShopApi
         }
 
         if (is_object($value) && method_exists($value, 'toDateTimeString')) {
-            return (string) $value->toDateTimeString();
+            return string_value($value->toDateTimeString());
         }
 
-        $clean_value = trim((string) $value);
+        $clean_value = trim(string_value($value));
 
         return $clean_value !== '' ? $clean_value : null;
     }

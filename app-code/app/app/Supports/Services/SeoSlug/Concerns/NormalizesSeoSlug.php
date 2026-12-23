@@ -22,6 +22,9 @@ trait NormalizesSeoSlug
         return $normalized_slug;
     }
 
+    /**
+     * @param  array<string, string>  $transliteration_map
+     */
     protected static function finalizeSeoSlug(
         string $text,
         array $transliteration_map = [],
