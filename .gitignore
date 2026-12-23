@@ -13,3 +13,5 @@ login-credentials.md
 /.docker/dev/redis/redis.conf
 # Slice worktrees of subagent orchestration (ADR 0008); nowhere else
 /.worktrees/
+# Derived graphify cache; `graphify update .` rebuilds it
+/graphify-out/cache/
