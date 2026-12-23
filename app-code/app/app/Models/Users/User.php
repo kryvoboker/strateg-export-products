@@ -73,11 +73,14 @@ class User extends Authenticatable implements FilamentUser
             $incoming_password = $user->getAttribute('password');
 
             if (($incoming_password === null || $incoming_password === '') && $user->isDirty('password')) {
-                $user->password = $user->getOriginal('password');
+                $user->setAttribute('password', $user->getOriginal('password'));
             }
         });
     }
 
+    /**
+     * @return Attribute<string|null, string|null>
+     */
     public function telephone(): Attribute
     {
         return Attribute::make(

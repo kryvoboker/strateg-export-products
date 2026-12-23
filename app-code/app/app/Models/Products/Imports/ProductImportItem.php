@@ -35,6 +35,9 @@ class ProductImportItem extends Model
         ];
     }
 
+    /**
+     * @return BelongsTo<ProductImportBatch, $this>
+     */
     public function batch(): BelongsTo
     {
         return $this->belongsTo(ProductImportBatch::class, 'product_import_batch_id');
@@ -66,7 +69,7 @@ class ProductImportItem extends Model
 
     public function getSourceFilePath(): ?string
     {
-        $source_file_path = Str::trim((string) $this->getPayloadValue('source_meta.path', ''));
+        $source_file_path = Str::trim(string_value($this->getPayloadValue('source_meta.path', '')));
 
         return $source_file_path === '' ? null : $source_file_path;
     }
@@ -186,9 +189,9 @@ class ProductImportItem extends Model
             return 0;
         }
 
-        return (int) (static::query()
+        return integer_value(static::query()
             ->whereKey($product_import_item_id)
-            ->value('product_import_batch_id') ?? 0);
+            ->value('product_import_batch_id'));
     }
 
     public static function resolveLatestBatchIdByProductId(int $product_id): int
@@ -197,10 +200,10 @@ class ProductImportItem extends Model
             return 0;
         }
 
-        return (int) (static::query()
+        return integer_value(static::query()
             ->where('product_id', $product_id)
             ->orderByDesc('id')
-            ->value('product_import_batch_id') ?? 0);
+            ->value('product_import_batch_id'));
     }
 
     public static function resolveUlidById(int $product_import_item_id): string
@@ -209,8 +212,8 @@ class ProductImportItem extends Model
             return '';
         }
 
-        return Str::trim((string) (static::query()
+        return Str::trim(string_value(static::query()
             ->whereKey($product_import_item_id)
-            ->value('ulid') ?? ''));
+            ->value('ulid')));
     }
 }

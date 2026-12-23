@@ -170,6 +170,10 @@ class ProductBackups extends Model
         return $backup->markAsUsed();
     }
 
+    /**
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
     public function scopeLocalProductSnapshots(Builder $query): Builder
     {
         return $query
@@ -178,6 +182,10 @@ class ProductBackups extends Model
             ->where('backup_kind', 'local_product_snapshot');
     }
 
+    /**
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
     public function scopeExternalProductSnapshots(Builder $query): Builder
     {
         return $query
@@ -392,7 +400,7 @@ class ProductBackups extends Model
         $sorted_scope_backup_ids = (clone $scope_query)
             ->orderByDesc('id')
             ->pluck('id')
-            ->map(static fn ($backup_id): int => (int) $backup_id)
+            ->map(static fn (mixed $backup_id): int => integer_value($backup_id))
             ->filter(static fn (int $backup_id): bool => $backup_id > 0)
             ->values()
             ->all();
@@ -422,7 +430,7 @@ class ProductBackups extends Model
 
     private static function resolveMaxBackupsPerScope(): int
     {
-        $configured_max_backups_per_scope = (int) config('app.product_backups_max_per_scope', 15);
+        $configured_max_backups_per_scope = integer_value(config('app.product_backups_max_per_scope', 15));
 
         return max($configured_max_backups_per_scope, 1);
     }

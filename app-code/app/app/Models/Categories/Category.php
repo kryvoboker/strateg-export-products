@@ -33,7 +33,7 @@ class Category extends Model
     protected static function booted(): void
     {
         static::creating(function (self $category): void {
-            if (Str::trim((string) $category->getAttribute('family_ulid')) === '') {
+            if (Str::trim((string) $category->family_ulid) === '') {
                 $category->setAttribute('family_ulid', (string) Str::ulid());
             }
         });
@@ -176,7 +176,7 @@ class Category extends Model
 
         $category_id = $query->value('categories.id');
 
-        return $category_id !== null ? (int) $category_id : null;
+        return $category_id !== null ? integer_value($category_id) : null;
     }
 
     public function duplicateForShop(int $target_shop_id, ?int $target_parent_id = null): self
@@ -185,7 +185,7 @@ class Category extends Model
             return $this;
         }
 
-        $source_family_ulid = Str::trim((string) $this->getAttribute('family_ulid'));
+        $source_family_ulid = Str::trim((string) $this->family_ulid);
         if ($source_family_ulid === '') {
             $source_family_ulid = (string) Str::ulid();
             $this->update([
@@ -205,7 +205,7 @@ class Category extends Model
             return $target_category;
         }
 
-        $source_shop_id = (int) ($this->getAttribute('shop_id') ?? 0);
+        $source_shop_id = (int) $this->shop_id;
 
         if ($source_shop_id <= 0) {
             $updated_data = [
@@ -268,6 +268,10 @@ class Category extends Model
 
         if ($target_default_shop_language_id <= 0) {
             throw new RuntimeException('Target default shop language not found for shop ID: '.$target_shop_id);
+        }
+
+        if ($source_description === null) {
+            throw new RuntimeException('Source description not found for category ID: '.$this->id);
         }
 
         $duplicate->descriptions()->create([

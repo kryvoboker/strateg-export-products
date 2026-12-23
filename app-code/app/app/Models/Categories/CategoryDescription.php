@@ -93,7 +93,7 @@ class CategoryDescription extends Model
                 'shop_language_id' => $shop_language_id > 0 ? $shop_language_id : null,
             ],
             [
-                'name'             => Str::trim((string) ($values['name'] ?? '')),
+                'name'             => Str::trim(string_value($values['name'] ?? '')),
                 'description'      => $values['description'] ?? null,
                 'h1_title'         => $values['h1_title'] ?? null,
                 'meta_title'       => $values['meta_title'] ?? null,
@@ -113,20 +113,18 @@ class CategoryDescription extends Model
         $query = Category::query()
             ->select('categories.id')
             ->join('category_descriptions', 'category_descriptions.category_id', '=', 'categories.id')
-            ->whereRaw('LOWER('.config('database.db_prefix').'category_descriptions.name) = ?', [$normalized_category_name])
+            ->whereRaw('LOWER(name) = ?', [$normalized_category_name])
             ->when(
                 $parent_category_id === null,
                 static fn ($builder) => $builder->whereNull('categories.parent_id'),
                 static fn ($builder) => $builder->where('categories.parent_id', $parent_category_id),
             )
-            ->orderByRaw(
-                'CASE WHEN '.config('database.db_prefix').'category_descriptions.shop_language_id IS NULL THEN 0 ELSE 1 END'
-            )
+            ->orderByRaw('CASE WHEN shop_language_id IS NULL THEN 0 ELSE 1 END')
             ->orderBy('categories.id');
 
         $category_id = $query->value('categories.id');
 
-        return $category_id !== null ? (int) $category_id : null;
+        return $category_id !== null ? integer_value($category_id) : null;
     }
 
     public static function ensureDefaultDescription(int $category_id, ?int $shop_language_id, string $category_name): void

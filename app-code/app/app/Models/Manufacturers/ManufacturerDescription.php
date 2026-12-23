@@ -51,7 +51,7 @@ class ManufacturerDescription extends Model
             return 0;
         }
 
-        return (int) (self::query()
+        return integer_value(self::query()
             ->whereRaw('LOWER(name) = ?', [Str::lower($clean_name)])
             ->when(
                 $shop_language_id > 0,
@@ -65,7 +65,7 @@ class ManufacturerDescription extends Model
                         ->orderByRaw('CASE WHEN shop_language_id = ? THEN 0 ELSE 1 END', [$shop_language_id]);
                 }
             )
-            ->value('manufacturer_id') ?? 0);
+            ->value('manufacturer_id'));
     }
 
     public static function upsertName(int $manufacturer_id, int $shop_language_id, string $name): self|Model

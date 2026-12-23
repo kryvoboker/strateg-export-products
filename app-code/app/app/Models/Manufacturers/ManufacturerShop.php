@@ -52,9 +52,9 @@ class ManufacturerShop extends Model
             return 0;
         }
 
-        return (int) (self::query()
+        return integer_value(self::query()
             ->where('manufacturer_id', $manufacturer_id)
             ->where('shop_id', $shop_id)
-            ->value('external_manufacturer_id') ?? 0);
+            ->value('external_manufacturer_id'));
     }
 }

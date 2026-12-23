@@ -88,6 +88,9 @@ class ProductImportBatch extends Model
         return Arr::get($this->options ?? [], $key, $default);
     }
 
+    /**
+     * @param  array<string, mixed>  $options
+     */
     public function mergeOptions(array $options): bool
     {
         return $this->update([
@@ -100,7 +103,7 @@ class ProductImportBatch extends Model
 
     public function getErrorLogPath(): ?string
     {
-        $path = Str::trim((string) $this->getOption('error_log_path', ''));
+        $path = Str::trim(string_value($this->getOption('error_log_path', '')));
 
         return $path === '' ? null : $path;
     }

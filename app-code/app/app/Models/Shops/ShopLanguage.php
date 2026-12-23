@@ -173,14 +173,13 @@ class ShopLanguage extends Model
      */
     public static function getActiveCodes(): array
     {
-        return self::query()
+        return array_values(self::query()
             ->where('is_active', true)
             ->pluck('code')
             ->filter()
-            ->map(static fn ($code) => Str::lower(Str::trim((string) $code)))
+            ->map(static fn (mixed $code): string => Str::lower(Str::trim(string_value($code))))
             ->unique()
-            ->values()
-            ->all();
+            ->all());
     }
 
     public static function getDefaultLanguageIdByShopId(int $shop_id): int
@@ -189,10 +188,10 @@ class ShopLanguage extends Model
             return 0;
         }
 
-        return (int) (self::query()
+        return integer_value(self::query()
             ->where('shop_id', $shop_id)
             ->where('is_default', true)
-            ->value('id') ?? 0);
+            ->value('id'));
     }
 
     /**
@@ -267,9 +266,9 @@ class ShopLanguage extends Model
             return '';
         }
 
-        return Str::lower(Str::trim((string) (self::query()
+        return Str::lower(Str::trim(string_value(self::query()
             ->whereKey($shop_language_id)
-            ->value('code') ?? '')));
+            ->value('code'))));
     }
 
     /**
@@ -282,16 +281,15 @@ class ShopLanguage extends Model
             return [];
         }
 
-        return self::query()
+        return array_values(self::query()
             ->whereRaw('LOWER(code) = ?', [$normalized_language_code])
             ->orderByRaw('CASE WHEN shop_id = ? THEN 0 ELSE 1 END', [$shop_id])
             ->orderByDesc('is_default')
             ->orderBy('id')
             ->pluck('id')
-            ->map(static fn (mixed $shop_language_id): int => (int) $shop_language_id)
+            ->map(static fn (mixed $shop_language_id): int => integer_value($shop_language_id))
             ->filter(static fn (int $shop_language_id): bool => $shop_language_id > 0)
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**

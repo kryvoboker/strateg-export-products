@@ -93,7 +93,7 @@ class ProductDeleteBatch extends Model
 
     public function getErrorLogPath(): ?string
     {
-        $path = Str::trim((string) $this->getOption('error_log_path', ''));
+        $path = Str::trim(string_value($this->getOption('error_log_path', '')));
 
         return $path === '' ? null : $path;
     }

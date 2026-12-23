@@ -67,7 +67,7 @@ class ProductDeleteItem extends Model
 
     public function getSourceFilePath(): ?string
     {
-        $source_file_path = Str::trim((string) $this->getPayloadValue('source_meta.path', ''));
+        $source_file_path = Str::trim(string_value($this->getPayloadValue('source_meta.path', '')));
 
         return $source_file_path === '' ? null : $source_file_path;
     }
@@ -147,10 +147,10 @@ class ProductDeleteItem extends Model
             ->get();
 
         return [
-            'total'      => (int) $status_rows->sum('status_total'),
-            'processing' => (int) ($status_rows->firstWhere('status', ProductDeleteItemsStatusEnum::PROCESSING->value)->status_total ?? 0),
-            'deleted'    => (int) ($status_rows->firstWhere('status', ProductDeleteItemsStatusEnum::DELETED->value)->status_total ?? 0),
-            'failed'     => (int) ($status_rows->firstWhere('status', ProductDeleteItemsStatusEnum::FAILED->value)->status_total ?? 0),
+            'total'      => integer_value($status_rows->sum('status_total')),
+            'processing' => integer_value($status_rows->firstWhere('status', ProductDeleteItemsStatusEnum::PROCESSING->value)->status_total ?? 0),
+            'deleted'    => integer_value($status_rows->firstWhere('status', ProductDeleteItemsStatusEnum::DELETED->value)->status_total ?? 0),
+            'failed'     => integer_value($status_rows->firstWhere('status', ProductDeleteItemsStatusEnum::FAILED->value)->status_total ?? 0),
         ];
     }
 }

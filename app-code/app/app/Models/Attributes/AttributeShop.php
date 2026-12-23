@@ -63,6 +63,6 @@ class AttributeShop extends Model
             ->mapWithKeys(static fn ($external_attribute_id, $attribute_id): array => [
                 (int) $attribute_id => is_numeric($external_attribute_id) ? (int) $external_attribute_id : null,
             ])
-            ->toArray();
+            ->all();
     }
 }

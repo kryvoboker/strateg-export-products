@@ -216,7 +216,7 @@ class Product extends Model
 
         $now_date                             = now();
         $attributes['product_import_item_id'] = $product_import_item_id;
-        $attributes['family_ulid']            = Str::trim((string) ($attributes['family_ulid'] ?? '')) ?: (string) Str::ulid();
+        $attributes['family_ulid']            = Str::trim(string_value($attributes['family_ulid'] ?? '')) ?: (string) Str::ulid();
         $attributes['created_at']             = $now_date;
         $attributes['updated_at']             = $now_date;
 

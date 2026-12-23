@@ -63,6 +63,6 @@ class CategoryShop extends Model
             ->mapWithKeys(static fn ($external_category_id, $category_id): array => [
                 (int) $category_id => is_numeric($external_category_id) ? (int) $external_category_id : null,
             ])
-            ->toArray();
+            ->all();
     }
 }

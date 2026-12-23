@@ -92,12 +92,16 @@ class ProductShop extends Model
             return 0;
         }
 
-        return (int) (self::query()
+        return integer_value(self::query()
             ->where('product_id', $product_id)
             ->where('shop_id', $shop_id)
-            ->value('external_product_id') ?? 0);
+            ->value('external_product_id'));
     }
 
+    /**
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
     public function scopeForProductAndShop(Builder $query, int $product_id, int $shop_id): Builder
     {
         return $query
@@ -126,12 +130,12 @@ class ProductShop extends Model
             return 0;
         }
 
-        return (int) (self::query()
+        return integer_value(self::query()
             ->join('products', 'products.id', '=', 'product_shop.product_id')
             ->where('products.family_ulid', $normalized_family_ulid)
             ->where('shop_id', $shop_id)
             ->orderByDesc('product_shop.id')
-            ->value('product_shop.product_id') ?? 0);
+            ->value('product_shop.product_id'));
     }
 
     public static function resolveLatestBatchIdByProductId(int $product_id): int
@@ -140,10 +144,10 @@ class ProductShop extends Model
             return 0;
         }
 
-        return (int) (self::query()
+        return integer_value(self::query()
             ->where('product_id', $product_id)
             ->orderByDesc('id')
-            ->value('product_import_batch_id') ?? 0);
+            ->value('product_import_batch_id'));
     }
 
     /**
@@ -156,13 +160,12 @@ class ProductShop extends Model
             return [];
         }
 
-        return self::baseBindingsQuery($product_id, $product_import_batch_id)
+        return array_values(self::baseBindingsQuery($product_id, $product_import_batch_id)
             ->pluck('shop_id')
-            ->map(static fn (int|string|null $shop_id): int => (int) $shop_id)
+            ->map(static fn (mixed $shop_id): int => integer_value($shop_id))
             ->filter(static fn (int $shop_id): bool => $shop_id > 0)
             ->unique()
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
@@ -174,15 +177,14 @@ class ProductShop extends Model
             return [];
         }
 
-        return self::baseBindingsQuery($product_id, $product_import_batch_id)
+        return array_values(self::baseBindingsQuery($product_id, $product_import_batch_id)
             ->join('shops', 'shops.id', '=', 'product_shop.shop_id')
             ->orderBy('shops.name')
             ->pluck('shops.name')
-            ->map(static fn (mixed $shop_name): string => Str::squish((string) $shop_name))
+            ->map(static fn (mixed $shop_name): string => Str::squish(string_value($shop_name)))
             ->filter(static fn (string $shop_name): bool => $shop_name !== '')
             ->unique()
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
@@ -195,14 +197,13 @@ class ProductShop extends Model
             return [];
         }
 
-        return self::baseBindingsQuery($product_id, $product_import_batch_id)
+        return array_values(self::baseBindingsQuery($product_id, $product_import_batch_id)
             ->whereNotNull('external_product_id')
             ->pluck('external_product_id')
-            ->map(static fn (int|string|null $external_product_id): string => Str::trim((string) $external_product_id))
+            ->map(static fn (mixed $external_product_id): string => Str::trim(string_value($external_product_id)))
             ->filter(static fn (string $external_product_id): bool => $external_product_id !== '')
             ->unique()
-            ->values()
-            ->all();
+            ->all());
     }
 
     public static function hasAnyExternalBinding(int $product_id): bool
@@ -234,13 +235,16 @@ class ProductShop extends Model
             ->join('shops', 'shops.id', '=', 'product_shop.shop_id')
             ->orderBy('shops.name')
             ->pluck('shops.name', 'product_shop.shop_id')
-            ->mapWithKeys(static fn (string $shop_name, int|string $shop_id): array => [(int) $shop_id => Str::squish($shop_name)])
-            ->toArray();
+            ->mapWithKeys(static fn (mixed $shop_name, int|string $shop_id): array => [(int) $shop_id => Str::squish(string_value($shop_name))])
+            ->all();
     }
 
+    /**
+     * @return Builder<self>
+     */
     private static function baseBindingsQuery(int $product_id, ?int $product_import_batch_id = null): Builder
     {
-        return static::query()
+        return self::query()
             ->where('product_id', $product_id)
             ->when(
                 $product_import_batch_id !== null && $product_import_batch_id > 0,

@@ -52,9 +52,9 @@ class BrandShop extends Model
             return 0;
         }
 
-        return (int) (self::query()
+        return integer_value(self::query()
             ->where('brand_id', $brand_id)
             ->where('shop_id', $shop_id)
-            ->value('external_brand_id') ?? 0);
+            ->value('external_brand_id'));
     }
 }

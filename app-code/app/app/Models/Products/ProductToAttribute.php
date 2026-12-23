@@ -65,13 +65,12 @@ class ProductToAttribute extends Model
             return [];
         }
 
-        return self::query()
+        return array_values(self::query()
             ->where('product_id', $product_id)
             ->pluck('attribute_id')
             ->filter()
-            ->map(static fn ($attribute_id): int => (int) $attribute_id)
+            ->map(static fn (mixed $attribute_id): int => integer_value($attribute_id))
             ->unique()
-            ->values()
-            ->all();
+            ->all());
     }
 }

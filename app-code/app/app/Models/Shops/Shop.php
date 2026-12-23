@@ -163,8 +163,8 @@ class Shop extends Model
             ->where('is_active', true)
             ->orderBy('name')
             ->pluck('name', 'id')
-            ->mapWithKeys(static fn (string $name, int|string $id): array => [(int) $id => Str::squish($name)])
-            ->toArray();
+            ->mapWithKeys(static fn (mixed $name, int|string $id): array => [(int) $id => Str::squish(string_value($name))])
+            ->all();
     }
 
     /**
@@ -193,8 +193,8 @@ class Shop extends Model
             )
             ->orderBy('name')
             ->pluck('name', 'id')
-            ->mapWithKeys(static fn (string $name, int|string $id): array => [(int) $id => Str::squish($name)])
-            ->toArray();
+            ->mapWithKeys(static fn (mixed $name, int|string $id): array => [(int) $id => Str::squish(string_value($name))])
+            ->all();
     }
 
     public static function resolveNameById(int $shop_id): string
@@ -203,6 +203,6 @@ class Shop extends Model
             return '';
         }
 
-        return Str::squish((string) (static::query()->whereKey($shop_id)->value('name') ?? ''));
+        return Str::squish(string_value(static::query()->whereKey($shop_id)->value('name')));
     }
 }

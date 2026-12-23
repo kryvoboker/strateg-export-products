@@ -53,13 +53,12 @@ class CategoryProduct extends Model
             return [];
         }
 
-        return self::query()
+        return array_values(self::query()
             ->where('product_id', $product_id)
             ->pluck('category_id')
             ->filter()
-            ->map(static fn ($category_id): int => (int) $category_id)
+            ->map(static fn (mixed $category_id): int => integer_value($category_id))
             ->unique()
-            ->values()
-            ->all();
+            ->all());
     }
 }

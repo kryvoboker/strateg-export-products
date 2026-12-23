@@ -53,6 +53,10 @@ class ProductExportItem extends Model
         return $this->belongsTo(Product::class);
     }
 
+    /**
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
     public function scopeForBatchable(Builder $query, string $batchable_type, int $batchable_id): Builder
     {
         if ($batchable_id <= 0 || Str::trim($batchable_type) === '') {
@@ -64,6 +68,10 @@ class ProductExportItem extends Model
             ->where('batchable_id', $batchable_id);
     }
 
+    /**
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
     public function scopeForBatchProductShop(Builder $query, int $batch_id, int $product_id, int $shop_id): Builder
     {
         $query = $this->scopeForBatchable($query, ProductImportBatch::class, $batch_id);
@@ -73,6 +81,10 @@ class ProductExportItem extends Model
             ->where('payload->shop_id', $shop_id);
     }
 
+    /**
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
     public function scopeForOperation(Builder $query, string $operation): Builder
     {
         $operation = Str::lower(Str::trim($operation));

@@ -31,7 +31,7 @@ class Manufacturer extends Model
     protected static function booted(): void
     {
         static::creating(function (self $manufacturer): void {
-            if (Str::trim((string) $manufacturer->getAttribute('family_ulid')) === '') {
+            if (Str::trim((string) $manufacturer->family_ulid) === '') {
                 $manufacturer->setAttribute('family_ulid', (string) Str::ulid());
             }
         });
@@ -129,7 +129,7 @@ class Manufacturer extends Model
             return $this;
         }
 
-        $source_family_ulid = Str::trim((string) $this->getAttribute('family_ulid'));
+        $source_family_ulid = Str::trim((string) $this->family_ulid);
 
         if ($source_family_ulid === '') {
             $source_family_ulid = (string) Str::ulid();
@@ -145,7 +145,7 @@ class Manufacturer extends Model
             return $target_manufacturer;
         }
 
-        $source_shop_id = (int) ($this->getAttribute('shop_id') ?? 0);
+        $source_shop_id = (int) $this->shop_id;
 
         if ($source_shop_id <= 0) {
             $this->update([

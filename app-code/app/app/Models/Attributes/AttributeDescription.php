@@ -51,33 +51,33 @@ class AttributeDescription extends Model
             return '';
         }
 
-        $name = (string) (self::query()
+        $name = string_value(self::query()
             ->where('attribute_id', $attribute_id)
             ->when(
                 $shop_language_id > 0,
                 static fn ($query) => $query->where('shop_language_id', $shop_language_id),
                 static fn ($query) => $query->whereNull('shop_language_id')
             )
-            ->value('name') ?? '');
+            ->value('name'));
 
         $name = Str::trim($name);
         if ($name !== '') {
             return $name;
         }
 
-        $name = (string) (self::query()
+        $name = string_value(self::query()
             ->where('attribute_id', $attribute_id)
             ->whereNull('shop_language_id')
-            ->value('name') ?? '');
+            ->value('name'));
 
         $name = Str::trim($name);
         if ($name !== '') {
             return $name;
         }
 
-        return Str::trim((string) (self::query()
+        return Str::trim(string_value(self::query()
             ->where('attribute_id', $attribute_id)
-            ->value('name') ?? ''));
+            ->value('name')));
     }
 
     public static function findAttributeIdByNameForLanguage(string $attribute_name, int $shop_language_id): int
@@ -87,7 +87,7 @@ class AttributeDescription extends Model
             return 0;
         }
 
-        return (int) (self::query()
+        return integer_value(self::query()
             ->whereRaw('LOWER(name) = ?', [Str::lower($clean_attribute_name)])
             ->when(
                 $shop_language_id > 0,
@@ -102,7 +102,7 @@ class AttributeDescription extends Model
                     );
                 }
             )
-            ->value('attribute_id') ?? 0);
+            ->value('attribute_id'));
     }
 
     public static function upsertName(int $attribute_id, int $shop_language_id, string $name): self|Model
