@@ -17,6 +17,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class ProcessProductDeleteItemJobTest extends TestCase
@@ -82,9 +83,93 @@ class ProcessProductDeleteItemJobTest extends TestCase
     }
 
     /**
+     * @param array<string, string> $url_options
+     */
+    #[DataProvider('backupUrlProvider')]
+    public function test_it_takes_the_backup_url_from_options_then_from_the_shop_column(
+        string $shop_type,
+        array $url_options,
+        string $expected_path,
+    ): void {
+        Http::fake([
+            'shop.example.test/api/login' => Http::response(['api_token' => 'auth-token'], 200),
+            'shop.example.test/*'         => Http::response(['product_id' => 333], 200),
+        ]);
+
+        [$delete_item] = $this->seedDeleteItem([
+            'type'                      => $shop_type,
+            'part_api_url_backup_prods' => ' /api/column-backup ',
+            'options'                   => $url_options,
+        ]);
+
+        (new ProcessProductDeleteItemJob((int) $delete_item->id))->handle(app(\App\Supports\Services\Products\ProductDeleteQueueService::class));
+
+        $delete_item->refresh();
+
+        $sent_paths = Http::recorded(static fn (Request $request): bool => isset($request['operation']))
+            ->map(static fn (array $record): mixed => parse_url($record[0]->url(), PHP_URL_PATH))
+            ->all();
+
+        self::assertNull($delete_item->error_message);
+        self::assertSame(ProductDeleteItemsStatusEnum::DELETED->value, $delete_item->status);
+        self::assertSame([$expected_path, '/api/delete'], array_values($sent_paths));
+    }
+
+    /**
+     * @return array<string, array{string, array<string, string>, string}>
+     */
+    public static function backupUrlProvider(): array
+    {
+        $option = ['part_api_url_backup_prods' => '/api/option-backup'];
+        $blank  = ['part_api_url_backup_prods' => ' '];
+
+        return [
+            'default, column only'         => ['custom', [], '/api/column-backup'],
+            'default, blank option'        => ['custom', $blank, '/api/column-backup'],
+            'default, option and column'   => ['custom', $option, '/api/option-backup'],
+            'default, endpoint and option' => ['custom', ['product_backup_endpoint' => '/api/endpoint-backup', ...$option], '/api/endpoint-backup'],
+            'opencart, column only'        => ['opencart 4', [], '/api/column-backup'],
+            'opencart, blank option'       => ['opencart 4', $blank, '/api/column-backup'],
+            'opencart, option and column'  => ['opencart 4', $option, '/api/option-backup'],
+        ];
+    }
+
+    #[DataProvider('missingBackupUrlProvider')]
+    public function test_it_sends_nothing_without_a_backup_url(string $shop_type, string $expected_error): void
+    {
+        Http::fake();
+
+        [$delete_item] = $this->seedDeleteItem([
+            'type'    => $shop_type,
+            'options' => [],
+        ]);
+
+        (new ProcessProductDeleteItemJob((int) $delete_item->id))->handle(app(\App\Supports\Services\Products\ProductDeleteQueueService::class));
+
+        $delete_item->refresh();
+
+        self::assertSame(ProductDeleteItemsStatusEnum::FAILED->value, $delete_item->status);
+        self::assertSame($expected_error, $delete_item->error_message);
+        Http::assertNothingSent();
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function missingBackupUrlProvider(): array
+    {
+        return [
+            'default'  => ['custom', 'Missing product backup endpoint'],
+            'opencart' => ['opencart 4', 'Shop backup API path is missing'],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $shop_override
+     *
      * @return array{0: ProductDeleteItem, 1: ProductDeleteBatch}
      */
-    private function seedDeleteItem(): array
+    private function seedDeleteItem(array $shop_override = []): array
     {
         $batch = ProductDeleteBatch::query()->create([
             'user_id'         => null,
@@ -103,8 +188,8 @@ class ProcessProductDeleteItemJobTest extends TestCase
             'type'                      => 'custom',
             'base_url'                  => 'http://shop.example.test',
             'api_url'                   => null,
-            'api_token'                 => null,
-            'part_api_url_login'        => null,
+            'api_token'                 => 'master-token',
+            'part_api_url_login'        => '/api/login',
             'part_api_url_export_prods' => null,
             'part_api_url_update_prods' => null,
             'part_api_url_restore_prods'=> null,
@@ -114,6 +199,7 @@ class ProcessProductDeleteItemJobTest extends TestCase
                 'part_api_url_backup_prods' => '/api/backup',
                 'api_timeout'               => 10,
             ],
+            ...$shop_override,
         ]);
 
         $product = Product::query()->create([
@@ -173,6 +259,7 @@ class ProcessProductDeleteItemJobTest extends TestCase
             $table->string('part_api_url_login')->nullable();
             $table->string('part_api_url_export_prods')->nullable();
             $table->string('part_api_url_update_prods')->nullable();
+            $table->string('part_api_url_backup_prods')->nullable();
             $table->string('part_api_url_restore_prods')->nullable();
             $table->string('part_api_url_delete_prods')->nullable();
             $table->boolean('is_active')->default(true);

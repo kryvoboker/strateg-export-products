@@ -371,6 +371,10 @@ class ProcessProductUpdateItemJob implements ShouldQueue
         }
 
         if ($endpoint === '') {
+            $endpoint = Str::trim((string) ($shop->part_api_url_backup_prods ?? ''));
+        }
+
+        if ($endpoint === '') {
             throw new RuntimeException('Missing product backup endpoint');
         }
 
@@ -556,6 +560,9 @@ class ProcessProductUpdateItemJob implements ShouldQueue
     {
         $options                   = is_array($shop->options) ? $shop->options : [];
         $part_api_url_backup_prods = Str::trim(string_value(Arr::get($options, 'part_api_url_backup_prods', '')));
+        if ($part_api_url_backup_prods === '') {
+            $part_api_url_backup_prods = Str::trim((string) ($shop->part_api_url_backup_prods ?? ''));
+        }
 
         if ($part_api_url_backup_prods === '') {
             throw new RuntimeException('Missing part_api_url_backup_prods for backup API');

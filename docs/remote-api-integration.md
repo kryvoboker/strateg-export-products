@@ -23,7 +23,7 @@ The default client sends form-encoded `POST` requests. A configured `api_token` 
 | Authentication for OpenCart-like shops | `part_api_url_login`                                                                    | `InteractsWithShopApi`                                           | Response contains `api_token`                                   |
 | Export                                 | `product_export_endpoint` or `part_api_url_export_prods`                                | `ProcessProductExportItemJob` and `ProductPayloadBuilderService` | Response contains an external product ID                        |
 | Update                                 | `product_update_endpoint`, `part_api_url_update_prods`, or the export endpoint fallback | `ProcessProductUpdateItemJob`                                    | Successful HTTP response                                        |
-| Backup before update/delete            | `product_backup_endpoint` or `part_api_url_backup_prods` in options                     | Update/delete item jobs                                          | Successful backup response is persisted as an external snapshot |
+| Backup before update/delete            | `product_backup_endpoint` or `part_api_url_backup_prods`                                | Update/delete item jobs                                          | Successful backup response is persisted as an external snapshot |
 | Delete                                 | `product_delete_endpoint` or `part_api_url_delete_prods`                                | `ProcessProductDeleteItemJob`                                    | Successful HTTP response                                        |
 | Restore                                | `product_restore_endpoint` or `part_api_url_restore_prods`                              | `ProcessCatalogProductRestoreItemJob`                            | Successful HTTP response                                        |
 
@@ -34,7 +34,13 @@ The update job takes the first filled value in this order ([ADR 0018](adr/2026/1
 3. the shop field `part_api_url_update_prods`;
 4. the shop field `part_api_url_export_prods`.
 
-The backup URL has no shop field: it is read only from options, and without it an update or delete item fails before its main request.
+The update and delete jobs take the backup URL in this order ([ADR 0019](adr/2026/12/0019-backup-url-shop-column.md)):
+
+1. `product_backup_endpoint` in options (default shops only);
+2. `part_api_url_backup_prods` in options;
+3. the shop field `part_api_url_backup_prods`.
+
+Without a backup URL an update or delete item fails before any request. The shop must also implement the route: on 2026-12-23 the source of `dev.strateg.ua` had only `api/product/import`, without `backup`, `update`, `delete` and `restore`.
 
 For OpenCart-like shops, item jobs reuse the saved session token, obtain one when absent, and refresh and retry once when the response indicates an invalid token. A cache lock coordinates refreshes per shop. Responses containing a non-empty `error` or `warning` are treated as failures even when the HTTP status is successful. See [OpenCart API Token Lifecycle](opencart-api-token-lifecycle.md) for the authentication and retry details.
 

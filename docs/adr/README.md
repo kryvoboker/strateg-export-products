@@ -24,6 +24,7 @@ Durable decision history. Path pattern: `docs/adr/<YYYY>/<MM>/<NNNN>-<short-titl
 | [0016](2026/12/0016-phpstan-configuration-policy.md)                | 2026-12-23 | Accepted | PHPStan levels, cast parsing, PHPDoc certainty, no baseline, one config per area |
 | [0017](2026/12/0017-source-name-of-copied-catalog-entities.md)      | 2026-12-23 | Accepted | Name order for attributes, brands and manufacturers copied to another shop |
 | [0018](2026/12/0018-update-url-source-order.md)                     | 2026-12-23 | Accepted | Product update URL: options, then the shop's update field, then the export field |
+| [0019](2026/12/0019-backup-url-shop-column.md)                      | 2026-12-23 | Accepted | Product backup URL: options, then the new shop field `part_api_url_backup_prods` |
 
 ## See Also
 

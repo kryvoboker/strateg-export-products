@@ -474,9 +474,9 @@
     "semantic_hash": ""
   },
   "app-code/app/app/Filament/Resources/Shops/Shops/Schemas/ShopForm.php": {
-    "mtime": 1797259288.7977023,
-    "seen": 1797274310.6775017,
-    "ast_hash": "5d0288c5328a531ba131fb7b1bb4b60f",
+    "mtime": 1798049986.2763124,
+    "seen": 1798050140.8303018,
+    "ast_hash": "e4d5c50162474326623b4c6af8630f80",
     "semantic_hash": ""
   },
   "app-code/app/app/Filament/Resources/Shops/Shops/ShopResource.php": {
@@ -648,9 +648,9 @@
     "semantic_hash": ""
   },
   "app-code/app/app/Jobs/ProcessProductDeleteItemJob.php": {
-    "mtime": 1797259288.7995994,
-    "seen": 1797274310.6775167,
-    "ast_hash": "9b15d706113e1867cfb0deafbfe6a882",
+    "mtime": 1798049986.2756534,
+    "seen": 1798050140.8304458,
+    "ast_hash": "e7e7ef46f973dfef5f007ddb91910043",
     "semantic_hash": ""
   },
   "app-code/app/app/Jobs/ProcessProductExportItemJob.php": {
@@ -690,9 +690,9 @@
     "semantic_hash": ""
   },
   "app-code/app/app/Jobs/ProcessProductUpdateItemJob.php": {
-    "mtime": 1798048114.0778756,
-    "seen": 1798048170.4739513,
-    "ast_hash": "162f47b0dd176b01736bd38fd20ab201",
+    "mtime": 1798049986.274861,
+    "seen": 1798050140.8304725,
+    "ast_hash": "bc43fb800dd8946ff9b41ea2157f41a9",
     "semantic_hash": ""
   },
   "app-code/app/app/Jobs/Traits/InteractsWithShopApi.php": {
@@ -888,9 +888,9 @@
     "semantic_hash": ""
   },
   "app-code/app/app/Models/Shops/Shop.php": {
-    "mtime": 1798044323.630392,
-    "seen": 1798044773.843275,
-    "ast_hash": "ad72a351f832e59772cba80c2251700a",
+    "mtime": 1798049986.2760386,
+    "seen": 1798050140.830623,
+    "ast_hash": "ac6e126b7dc6f4b275e3f2f1e9f0b952",
     "semantic_hash": ""
   },
   "app-code/app/app/Models/Shops/ShopLanguage.php": {
@@ -1716,9 +1716,9 @@
     "semantic_hash": ""
   },
   "app-code/app/resources/lang/uk/admin/shops/shops.php": {
-    "mtime": 1797259288.822272,
-    "seen": 1797274310.6776185,
-    "ast_hash": "21fd2ddcaa07e5fc4ad5e5c09a82aada",
+    "mtime": 1798049986.2775478,
+    "seen": 1798050140.8313117,
+    "ast_hash": "def0c2b6ce6d71fdd495b9c056575e86",
     "semantic_hash": ""
   },
   "app-code/app/resources/lang/uk/admin/users/users.php": {
@@ -1836,9 +1836,9 @@
     "semantic_hash": ""
   },
   "app-code/app/tests/Feature/Jobs/ProcessProductDeleteItemJobTest.php": {
-    "mtime": 1797259288.8241706,
-    "seen": 1797274310.6776304,
-    "ast_hash": "222bc582060cd397a729be6db7d7ec1a",
+    "mtime": 1798049915.146304,
+    "seen": 1798050140.8314044,
+    "ast_hash": "2f9ec97ee5768aa8b9389d00a4c6f89a",
     "semantic_hash": ""
   },
   "app-code/app/tests/Feature/Jobs/ProcessProductExportItemJobFailureTest.php": {
@@ -2274,9 +2274,21 @@
     "semantic_hash": ""
   },
   "app-code/app/tests/Feature/Jobs/ProcessProductUpdateItemJobTest.php": {
-    "mtime": 1798048086.68599,
-    "seen": 1798048170.4742546,
-    "ast_hash": "c459536d9b86a4f47c0adfc966adf819",
+    "mtime": 1798049915.1456,
+    "seen": 1798050140.8314538,
+    "ast_hash": "d22ca7e78f5add3dc359be3d759c9409",
+    "semantic_hash": ""
+  },
+  "app-code/app/database/migrations/2026_12_23_200000_add_part_api_url_backup_prods_to_shops_table.php": {
+    "mtime": 1798049915.1053035,
+    "seen": 1798050140.8312151,
+    "ast_hash": "8f902038372855e7a7d0123f68392472",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Feature/Filament/ShopBackupUrlFieldTest.php": {
+    "mtime": 1798049915.1663039,
+    "seen": 1798050140.8313909,
+    "ast_hash": "a11035a3a38248e891bb604efa42a731",
     "semantic_hash": ""
   }
 }

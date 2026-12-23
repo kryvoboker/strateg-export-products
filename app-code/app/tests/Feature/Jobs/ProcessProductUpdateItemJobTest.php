@@ -180,6 +180,88 @@ class ProcessProductUpdateItemJobTest extends TestCase
         ];
     }
 
+    /**
+     * @param array<string, string> $url_options
+     */
+    #[DataProvider('backupUrlProvider')]
+    public function test_it_takes_the_backup_url_from_options_then_from_the_shop_column(
+        string $shop_type,
+        array $url_options,
+        string $expected_path,
+    ): void {
+        Http::fake([
+            'shop-update-test.local/api/login' => Http::response(['api_token' => 'auth-token'], 200),
+            'shop-update-test.local/*'         => Http::response(['id' => 333], 200),
+        ]);
+
+        $update_item = $this->makeUpdateItem([
+            'type'                      => $shop_type,
+            'part_api_url_backup_prods' => ' /api/column-backup ',
+            'options'                   => $url_options,
+        ]);
+
+        (new ProcessProductUpdateItemJob($update_item->id))->handle();
+
+        $update_item->refresh();
+
+        $backup_paths = Http::recorded(static fn (Request $request): bool => ($request['operation'] ?? null) === 'backup')
+            ->map(static fn (array $record): mixed => parse_url($record[0]->url(), PHP_URL_PATH))
+            ->all();
+
+        self::assertNull($update_item->error_message);
+        self::assertSame(ProductUpdateItemsStatusEnum::SUCCESSED->value, $update_item->status);
+        self::assertSame([$expected_path], array_values($backup_paths));
+    }
+
+    /**
+     * @return array<string, array{string, array<string, string>, string}>
+     */
+    public static function backupUrlProvider(): array
+    {
+        $option = ['part_api_url_backup_prods' => '/api/option-backup'];
+        $blank  = ['part_api_url_backup_prods' => ' '];
+
+        return [
+            'default, column only'         => ['custom', [], '/api/column-backup'],
+            'default, blank option'        => ['custom', $blank, '/api/column-backup'],
+            'default, option and column'   => ['custom', $option, '/api/option-backup'],
+            'default, endpoint and option' => ['custom', ['product_backup_endpoint' => '/api/endpoint-backup', ...$option], '/api/endpoint-backup'],
+            'opencart, column only'        => ['opencart 4', [], '/api/column-backup'],
+            'opencart, blank option'       => ['opencart 4', $blank, '/api/column-backup'],
+            'opencart, option and column'  => ['opencart 4', $option, '/api/option-backup'],
+        ];
+    }
+
+    #[DataProvider('missingBackupUrlProvider')]
+    public function test_it_sends_nothing_without_a_backup_url(string $shop_type, string $expected_error): void
+    {
+        Http::fake();
+
+        $update_item = $this->makeUpdateItem([
+            'type'                      => $shop_type,
+            'part_api_url_backup_prods' => ' ',
+        ]);
+
+        (new ProcessProductUpdateItemJob($update_item->id))->handle();
+
+        $update_item->refresh();
+
+        self::assertSame(ProductUpdateItemsStatusEnum::FAILED->value, $update_item->status);
+        self::assertSame($expected_error, $update_item->error_message);
+        Http::assertNothingSent();
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function missingBackupUrlProvider(): array
+    {
+        return [
+            'default'  => ['custom', 'Missing product backup endpoint'],
+            'opencart' => ['opencart 4', 'Missing part_api_url_backup_prods for backup API'],
+        ];
+    }
+
     #[DataProvider('shopTypeProvider')]
     public function test_it_falls_back_to_the_export_endpoint(string $shop_type): void
     {

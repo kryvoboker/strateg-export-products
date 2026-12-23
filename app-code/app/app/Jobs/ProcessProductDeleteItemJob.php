@@ -212,6 +212,9 @@ class ProcessProductDeleteItemJob implements ShouldQueue
             $endpoint = Str::trim((string) Arr::get($options, 'part_api_url_backup_prods', ''));
         }
         if ($endpoint === '') {
+            $endpoint = Str::trim((string) ($shop->part_api_url_backup_prods ?? ''));
+        }
+        if ($endpoint === '') {
             throw new RuntimeException('Missing product backup endpoint');
         }
 
@@ -339,6 +342,9 @@ class ProcessProductDeleteItemJob implements ShouldQueue
     {
         $options     = is_array($shop->options) ? $shop->options : [];
         $backup_path = Str::trim((string) Arr::get($options, 'part_api_url_backup_prods', ''));
+        if ($backup_path === '') {
+            $backup_path = Str::trim((string) ($shop->part_api_url_backup_prods ?? ''));
+        }
         if ($backup_path === '') {
             throw new RuntimeException('Shop backup API path is missing');
         }
