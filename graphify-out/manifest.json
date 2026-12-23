@@ -690,9 +690,9 @@
     "semantic_hash": ""
   },
   "app-code/app/app/Jobs/ProcessProductUpdateItemJob.php": {
-    "mtime": 1798046700.7964249,
-    "seen": 1798046703.832735,
-    "ast_hash": "7b9b7ddd7781821f592141b719f4c39a",
+    "mtime": 1798048114.0778756,
+    "seen": 1798048170.4739513,
+    "ast_hash": "162f47b0dd176b01736bd38fd20ab201",
     "semantic_hash": ""
   },
   "app-code/app/app/Jobs/Traits/InteractsWithShopApi.php": {
@@ -2274,9 +2274,9 @@
     "semantic_hash": ""
   },
   "app-code/app/tests/Feature/Jobs/ProcessProductUpdateItemJobTest.php": {
-    "mtime": 1798046653.7373059,
-    "seen": 1798046703.8328617,
-    "ast_hash": "3c6fbfaa6104fdc6b58abbe922f201c1",
+    "mtime": 1798048086.68599,
+    "seen": 1798048170.4742546,
+    "ast_hash": "c459536d9b86a4f47c0adfc966adf819",
     "semantic_hash": ""
   }
 }

@@ -129,6 +129,57 @@ class ProcessProductUpdateItemJobTest extends TestCase
         Http::assertNotSent(static fn (Request $request): bool => ! $request->hasHeader('Authorization', 'Bearer option-token'));
     }
 
+    /**
+     * @param array<string, string> $url_options
+     */
+    #[DataProvider('updateUrlProvider')]
+    public function test_it_takes_the_update_url_from_options_then_from_the_shop_column(
+        string $shop_type,
+        array $url_options,
+        string $expected_path,
+    ): void {
+        Http::fake([
+            'shop-update-test.local/api/login' => Http::response(['api_token' => 'auth-token'], 200),
+            'shop-update-test.local/*'         => Http::response(['id' => 333], 200),
+        ]);
+
+        $update_item = $this->makeUpdateItem([
+            'type'                      => $shop_type,
+            'part_api_url_update_prods' => ' /api/column-update ',
+            'options'                   => ['part_api_url_backup_prods' => '/api/backup', ...$url_options],
+        ]);
+
+        (new ProcessProductUpdateItemJob($update_item->id))->handle();
+
+        $update_item->refresh();
+
+        $update_paths = Http::recorded(static fn (Request $request): bool => ($request['operation'] ?? null) === 'update')
+            ->map(static fn (array $record): mixed => parse_url($record[0]->url(), PHP_URL_PATH))
+            ->all();
+
+        self::assertNull($update_item->error_message);
+        self::assertSame(ProductUpdateItemsStatusEnum::SUCCESSED->value, $update_item->status);
+        self::assertSame([$expected_path], array_values($update_paths));
+    }
+
+    /**
+     * @return array<string, array{string, array<string, string>, string}>
+     */
+    public static function updateUrlProvider(): array
+    {
+        $option = ['part_api_url_update_prods' => '/api/option-update'];
+        $blank  = ['part_api_url_update_prods' => ' '];
+
+        return [
+            'default, column only'        => ['custom', [], '/api/column-update'],
+            'default, blank option'       => ['custom', $blank, '/api/column-update'],
+            'default, option and column'  => ['custom', $option, '/api/option-update'],
+            'opencart, column only'       => ['opencart 4', [], '/api/column-update'],
+            'opencart, blank option'      => ['opencart 4', $blank, '/api/column-update'],
+            'opencart, option and column' => ['opencart 4', $option, '/api/option-update'],
+        ];
+    }
+
     #[DataProvider('shopTypeProvider')]
     public function test_it_falls_back_to_the_export_endpoint(string $shop_type): void
     {

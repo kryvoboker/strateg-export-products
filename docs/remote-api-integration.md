@@ -27,6 +27,15 @@ The default client sends form-encoded `POST` requests. A configured `api_token` 
 | Delete                                 | `product_delete_endpoint` or `part_api_url_delete_prods`                                | `ProcessProductDeleteItemJob`                                    | Successful HTTP response                                        |
 | Restore                                | `product_restore_endpoint` or `part_api_url_restore_prods`                              | `ProcessCatalogProductRestoreItemJob`                            | Successful HTTP response                                        |
 
+The update job takes the first filled value in this order ([ADR 0018](adr/2026/12/0018-update-url-source-order.md)):
+
+1. `product_update_endpoint` in options (default shops only);
+2. `part_api_url_update_prods` in options;
+3. the shop field `part_api_url_update_prods`;
+4. the shop field `part_api_url_export_prods`.
+
+The backup URL has no shop field: it is read only from options, and without it an update or delete item fails before its main request.
+
 For OpenCart-like shops, item jobs reuse the saved session token, obtain one when absent, and refresh and retry once when the response indicates an invalid token. A cache lock coordinates refreshes per shop. Responses containing a non-empty `error` or `warning` are treated as failures even when the HTTP status is successful. See [OpenCart API Token Lifecycle](opencart-api-token-lifecycle.md) for the authentication and retry details.
 
 ## Payload identity and scope

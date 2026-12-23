@@ -409,6 +409,10 @@ class ProcessProductUpdateItemJob implements ShouldQueue
         }
 
         if ($endpoint === '') {
+            $endpoint = Str::trim((string) ($shop->part_api_url_update_prods ?? ''));
+        }
+
+        if ($endpoint === '') {
             $endpoint = Str::trim((string) ($shop->part_api_url_export_prods ?? ''));
         }
 
@@ -533,6 +537,10 @@ class ProcessProductUpdateItemJob implements ShouldQueue
     {
         $options                   = is_array($shop->options) ? $shop->options : [];
         $part_api_url_update_prods = Str::trim(string_value(Arr::get($options, 'part_api_url_update_prods', '')));
+        if ($part_api_url_update_prods === '') {
+            $part_api_url_update_prods = Str::trim((string) ($shop->part_api_url_update_prods ?? ''));
+        }
+
         if ($part_api_url_update_prods === '') {
             $part_api_url_update_prods = Str::trim((string) ($shop->part_api_url_export_prods ?? ''));
         }
