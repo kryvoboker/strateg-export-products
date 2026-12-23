@@ -2,9 +2,9 @@
 
 # Orchestration: Strateg Export Products Bindings
 
-Agents that split work into slices and hand them to subagents follow the shared rules in `~/.agents/docs/orchestration.md` (outside this repository): when to orchestrate, the implementer, tester and reviewer roles, task class, model and effort, the plan, branches, briefs, reports and merges. This page holds only what Strateg Export Products binds or adds (shared section 11). Decisions: [ADR 0005](adr/2026/12/0005-subagent-orchestration-bindings.md), [ADR 0008](adr/2026/12/0008-worktree-scripts.md) (worktree scripts), [ADR 0010](adr/2026/12/0010-agent-network.md) (agent network), [ADR 0011](adr/2026/12/0011-agent-container-script.md) (agent container script).
+Agents that split work into slices and hand them to subagents follow the shared rules in `~/.agents/docs/orchestration.md` (outside this repository): when to orchestrate, the implementer, tester and reviewer roles, task class, model and effort, the plan, branches, briefs, reports and merges. This page holds only what Strateg Export Products binds or adds (shared section 11). Decisions: [ADR 0005](adr/2026/12/0005-subagent-orchestration-bindings.md), [ADR 0008](adr/2026/12/0008-worktree-scripts.md) (worktree scripts), [ADR 0010](adr/2026/12/0010-agent-network.md) (agent network), [ADR 0011](adr/2026/12/0011-agent-container-script.md) (agent container script), [ADR 0012](adr/2026/12/0012-agent-commit-script.md) (agent commit script).
 
-> **Prerequisites.** The agent environment below needs the Redis cache, mailpit, the internal agent network and the agent databases (Beads epic `strateg-export-products-6vt`). Until all of them are in place, the orchestrator does not start subagents for application code.
+> **Prerequisites.** The Redis cache, mailpit, the internal agent network, the `spme_agent` role with its template database and the worktree scripts are in place (Beads epic `strateg-export-products-6vt`). Before a round, the orchestrator checks that the database of every slot it needs exists (Orchestrator setup below).
 
 Placeholders used below:
 
@@ -33,7 +33,7 @@ Agent files are local-only, like all agent instruction files ([ADR 0004](adr/202
 |---|---|
 | Models | Shared table, plus the risk areas below. |
 | Parallel limit | 6: slots `1`–`6` are for agents, slot `7` is reserved for the orchestrator's post-merge checks (Redis has databases `0`–`15`; `0` and `1` belong to the dev stack). |
-| Effort | Shared rules, no restriction. |
+| Effort | Shared rules (`low` or `medium`), no further restriction. |
 | Application code | `app-code/app/app/`, `app-code/app/config/`, `app-code/app/database/`, `app-code/app/routes/`, `app-code/app/resources/` (views, `lang/`, CSS, JS), `app-code/app/bootstrap/`. Everything under `docs/` and `openspec/` is documentation. |
 | Test paths | `app-code/app/tests/Unit/` and `app-code/app/tests/Feature/` only. `tests/Feature/ProductImports/SingleProductExportToShopOneLiveTest.php` and `phpunit.live.xml` are never run by an agent. |
 | Test commands | The agent container (below) with the test environment: a single test with `--filter=<TestName>` or a file path, then the whole suite. |
@@ -65,7 +65,7 @@ These areas hide invariants that have broken before (`docs/patches/`, local-only
 
 ## Shared files (owner: orchestrator unless the plan names one agent)
 
-- `docs/adr/README.md`, `docs/README.md`, `docs/DOCUMENTS.md`, `docs/supports.md`, `docs/openapi.yaml`, `docs/patches/`, `docs/PROGRESS.md`.
+- `docs/adr/README.md`, `docs/README.md`, `docs/DOCUMENTS.md`, `docs/supports.md`, `docs/openapi.yaml`, `docs/patches/`, `docs/HANDOFF.md`.
 - `.beads/`, `graphify-out/`, `openspec/specs/`, and an OpenSpec change's `proposal.md`, `design.md` and `specs/`.
 - `CLAUDE.md` and `.claude/` (local-only).
 - `app-code/app/app/Supports/helpers.php`, `app-code/app/routes/console.php`, `app-code/app/config/`, `app-code/app/resources/lang/`, `app-code/app/database/migrations/`: the plan gives each to at most one agent per round.
@@ -184,6 +184,16 @@ Notes:
 - A worker or scheduler run ends with the command; the agent leaves no container running.
 - Built assets come from the main checkout. A slice that changes CSS, JS or Vite input needs `make vite-build` by the developer and a browser check after the merge.
 
+### Commits
+
+`.git/worktrees` is read-only inside the Claude Code sandbox, so `git add` and `git commit` fail in a slice worktree. The implementer and the tester commit only through `worktree-commit.sh` ([ADR 0012](adr/2026/12/0012-agent-commit-script.md)), as one bare command line, by the absolute path of the main checkout:
+
+```bash
+<root>/.docker/dev/bin/worktree-commit.sh <id> '<message with a Co-Authored-By line>' <file> <file>...
+```
+
+Files are relative to the worktree root and named one by one, deleted files too. The script runs outside the sandbox under the same exclusion rule as `worktree-run.sh` and runs no git hooks. Reading (`git -C <wt> status`, `log`, `diff`, `show`) works inside the sandbox.
+
 ### Orchestrator setup
 
 ```bash
@@ -202,12 +212,13 @@ git merge --no-ff task/<id>
 agent delete <work>                          # asks; the developer confirms
 ```
 
-Worktree scripts ([ADR 0008](adr/2026/12/0008-worktree-scripts.md)). `git worktree add` and `remove` fail inside the Claude Code sandbox, so the developer runs both scripts with `!` from the main checkout, for example `! .docker/dev/bin/worktree-up.sh strateg-export-products-abc.1`. Nobody creates a worktree of this project by hand or in another folder.
+Worktree scripts ([ADR 0008](adr/2026/12/0008-worktree-scripts.md)). `git worktree add` and `remove` fail inside the Claude Code sandbox, so the developer runs `worktree-up.sh` and `worktree-down.sh` with `!` from the main checkout, for example `! .docker/dev/bin/worktree-up.sh strateg-export-products-abc.1`. Nobody creates a worktree of this project by hand or in another folder.
 
 | Script | What it does | Refuses |
 |---|---|---|
 | `worktree-up.sh <id> [base]` | Creates `.worktrees/<id>` on a new branch `task/<id>` from `base` (default `main`) | An id that is not a Beads id (lowercase letters, digits, dots, dashes), an existing `.worktrees/<id>`, a missing base branch, `.worktrees` as a link |
 | `worktree-run.sh <id> <n> <test\|run> <command>` | Runs one PHP command in the agent container of the slice (Agent container above); agents and the orchestrator call it themselves | An unregistered worktree, a slot other than `1`–`7`, a missing env file, storage folder or network, an env file of another slot, a link in place of the app folder, storage or env file |
+| `worktree-commit.sh <id> <message> <file>...` | Commits the named files on `task/<id>`; the implementer and the tester call it themselves | An unregistered worktree, another branch, a folder, a path outside the worktree, a message without `Co-Authored-By` |
 | `worktree-down.sh <id>` | Stops leftover agent containers labelled `spme.worktree=<id>`, removes the worktree, deletes `task/<id>` with `git branch -d` | An unregistered worktree, a branch not merged into `main`, a worktree with uncommitted or untracked files (git) |
 
 A slot database that a finished slice changed is recreated before the slot is reused. Agents and the orchestrator never run `DROP DATABASE` (project rule): the orchestrator gives the developer the exact drop commands. The Redis databases of the slot are cleared by the developer the same way.
