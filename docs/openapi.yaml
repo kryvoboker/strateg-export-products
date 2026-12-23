@@ -162,7 +162,9 @@ paths:
     post:
       tags: [Products]
       summary: Delete a product from the remote shop
-      description: Logical path mapped from product_delete_endpoint or part_api_url_delete_prods.
+      description: >-
+        Logical path mapped from product_delete_endpoint or part_api_url_delete_prods. The product is removed
+        physically. The application stores a backup before each request, because the shop makes none.
       operationId: deleteProduct
       security:
         - bearerAuth: []

@@ -40,7 +40,7 @@ The update and delete jobs take the backup URL in this order ([ADR 0019](adr/202
 2. `part_api_url_backup_prods` in options;
 3. the shop field `part_api_url_backup_prods`.
 
-Without a backup URL an update or delete item fails before any request. The item also fails, and stores no backup, when the returned product ID differs from the `external_product_id` of the binding. The shop must implement the route: `dev.strateg.ua` has `api/product/import` and, on the branch `feat/shop-product-lifecycle-api`, `api/product/backup`, `api/product/update` and `api/product/restore`; `delete` does not exist there yet.
+Without a backup URL an update or delete item fails before any request. The item also fails, and stores no backup, when the returned product ID differs from the `external_product_id` of the binding. The shop must implement the route: `dev.strateg.ua` has `api/product/import` and, on the branch `feat/shop-product-lifecycle-api`, `api/product/backup`, `api/product/update`, `api/product/restore` and `api/product/delete`. Its delete is physical and keeps orders and statistics.
 
 An update request names the fields to change in `update_directives[Sheet][field][action]` (`set` or `delete`); values come from the payload. Each changed list also needs `update_scopes[Sheet]`: `mode` is `replace` (the shop list becomes the payload list) or `rows` (the payload list has only the rows to write, `removed` has the rows to take away, all other rows stay). See [ADR 0020](adr/2026/12/0020-point-product-updates.md).
 
