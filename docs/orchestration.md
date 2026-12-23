@@ -2,7 +2,7 @@
 
 # Orchestration: Strateg Export Products Bindings
 
-Agents that split work into slices and hand them to subagents follow the shared rules in `~/.agents/docs/orchestration.md` (outside this repository): when to orchestrate, the implementer, tester and reviewer roles, task class, model and effort, the plan, branches, briefs, reports and merges. This page holds only what Strateg Export Products binds or adds (shared section 11). Decisions: [ADR 0005](adr/2026/12/0005-subagent-orchestration-bindings.md), [ADR 0008](adr/2026/12/0008-worktree-scripts.md) (worktree scripts), [ADR 0010](adr/2026/12/0010-agent-network.md) (agent network).
+Agents that split work into slices and hand them to subagents follow the shared rules in `~/.agents/docs/orchestration.md` (outside this repository): when to orchestrate, the implementer, tester and reviewer roles, task class, model and effort, the plan, branches, briefs, reports and merges. This page holds only what Strateg Export Products binds or adds (shared section 11). Decisions: [ADR 0005](adr/2026/12/0005-subagent-orchestration-bindings.md), [ADR 0008](adr/2026/12/0008-worktree-scripts.md) (worktree scripts), [ADR 0010](adr/2026/12/0010-agent-network.md) (agent network), [ADR 0011](adr/2026/12/0011-agent-container-script.md) (agent container script).
 
 > **Prerequisites.** The agent environment below needs the Redis cache, mailpit, the internal agent network and the agent databases (Beads epic `strateg-export-products-6vt`). Until all of them are in place, the orchestrator does not start subagents for application code.
 
@@ -109,10 +109,21 @@ Both slot files contain (the differences are marked):
 APP_ENV=testing                     # run.env: APP_ENV=local
 APP_KEY=base64:<throwaway key, one per slot>
 APP_DEBUG=true
+APP_URL=http://dev.strateg-export-products.com
+APP_LOCALE=uk
+APP_ALLOWED_LOCALES=en,uk
+APP_TIMEZONE=Europe/Kyiv
+ALLOWED_OPENCART_PROJECTS_TYPES=opencart 3,opencart 4
+AI_TRANSLATION_ENABLED=false
+FILESYSTEM_DISK=public
+LOG_STACK=daily
+SHEETS_PATH=sheets
+DEFAULT_PRODUCT_NO_IMAGE_PATH=images/no-image.png
 DB_CONNECTION=pgsql
 DB_HOST=dev-strateg-export-products-postgresql
 DB_PORT=5432
-DB_DATABASE=spme_agent_<n>          # PHPUnit replaces it with SQLite in memory
+DB_DATABASE=spme_agent_<n>          # PHPUnit replaces it with SQLite in memory; worktree-run.sh checks the slot
+DB_PREFIX=spme_                     # without it artisan migrate creates a second, unprefixed set of tables
 CACHE_STORE=redis
 CACHE_PREFIX=spme_agent_<n>_
 REDIS_HOST=dev-strateg-export-products-redis
@@ -144,35 +155,30 @@ Write every value in the agent env files without quotes (`DB_PASSWORD=abc`, not 
 
 ### Agent container
 
-Agents run PHP tooling only in a one-off container of the project image, as one bare command line (no `cd`, pipe or variable prefix). `<env>` is `test.env` or `run.env`.
+Agents run PHP tooling only through `worktree-run.sh` ([ADR 0011](adr/2026/12/0011-agent-container-script.md)), as one bare command line (no `cd`, pipe or variable prefix), by the absolute path of the main checkout:
 
 ```bash
-docker run --rm --network strateg-export-agents-net --name spme-agent-<n> --entrypoint php \
-  --env-file <root>/.docker/dev/env/agents/agent-db.env \
-  --env-file <root>/.docker/dev/env/agents/agent-redis-<n>.env \
-  --env-file <work>/<env> \
-  -v <root>/.docker/dev/php/php.ini:/usr/local/etc/php/php.ini:ro \
-  -v <wt>/app-code/app:<app>/app \
-  -v <root>/app-code/app/vendor:<app>/app/vendor:ro \
-  -v <root>/app-code/httpdocs:<app>/httpdocs:ro \
-  -v <work>/storage:<app>/storage \
-  dev-strateg-export-products-php-fpm:1.0 -d memory_limit=1G <command>
+<root>/.docker/dev/bin/worktree-run.sh <id> <n> <test|run> <command>
 ```
 
-| Purpose | Env | `<command>` |
+It starts a one-off container of the project image with `php` as the entry point, on `<net>`, named `spme-agent-<n>` and labelled `spme.worktree=<id>`. The third argument picks `<work>/test.env` or `<work>/run.env`; the two secret env files of the slot are added by the script. The worktree's `app-code/app` and `<work>/storage` are writable; `vendor/`, `app-code/httpdocs/` and `php.ini` come from the main checkout read-only. A slot runs one command at a time: a second call fails with a container name conflict until the first ends.
+
+The script needs Docker, so it runs outside the Claude Code sandbox: the developer excludes it in `.claude/settings.local.json` by its absolute path only. A relative path would also match the copy in a worktree, which agents can edit.
+
+| Purpose | Argument | `<command>` |
 |---|---|---|
-| One test | `test.env` | `vendor/bin/phpunit --no-progress --do-not-record-test-run-history --colors=never --filter=<TestName>` (or a path under `tests/`) |
-| Whole suite | `test.env` | `vendor/bin/phpunit --no-progress --do-not-record-test-run-history --colors=never` |
-| Migrations of the slice | `run.env` | `artisan migrate --force` (only the slice's new migrations) |
-| Queue | `run.env` | `artisan queue:work --stop-when-empty --tries=1` |
-| Scheduler | `run.env` | `artisan schedule:run` |
-| Other artisan | `run.env` | Project console commands and `tinker --execute` the brief allows, on the slot database only |
-| Style | `test.env` | `vendor/bin/pint --test <files relative to app-code/app>` |
-| Static analysis | `test.env` | `vendor/bin/phpstan analyse -c phpstan.local.neon --no-progress --memory-limit=1G --error-format=raw <files relative to app-code/app>` |
+| One test | `test` | `vendor/bin/phpunit --no-progress --do-not-record-test-run-history --colors=never --filter=<TestName>` (or a path under `tests/`) |
+| Whole suite | `test` | `vendor/bin/phpunit --no-progress --do-not-record-test-run-history --colors=never` |
+| Migrations of the slice | `run` | `artisan migrate --force` (only the slice's new migrations) |
+| Queue | `run` | `artisan queue:work --stop-when-empty --tries=1` |
+| Scheduler | `run` | `artisan schedule:run` |
+| Other artisan | `run` | Project console commands and `tinker --execute` the brief allows, on the slot database only |
+| Style | `test` | `vendor/bin/pint --test <files relative to app-code/app>` |
+| Static analysis | `test` | `vendor/bin/phpstan analyse -c phpstan.local.neon --no-progress --memory-limit=1G --error-format=raw <files relative to app-code/app>` |
 
 Notes:
 
-- `-d memory_limit=1G` is needed: the suite exceeds the 128 MB limit of `php.ini`.
+- The script sets `-d memory_limit=1G`: the suite exceeds the 128 MB limit of `php.ini`.
 - `main` already has PHPStan errors and Pint issues. Run both on the changed files before and after the change and report only the difference; never analyse the whole project for a slice.
 - Every test runs on SQLite in memory with array cache, session and mail and the `sync` queue, forced by `phpunit.xml` and checked by the guard in `tests/TestCase.php` (ADR 0006); unfaked Laravel HTTP requests fail. PostgreSQL behavior, Redis locks, the queue, mail and shop exchanges are checked in scenario runs with `run.env`. Tests still fake AI clients.
 - A worker or scheduler run ends with the command; the agent leaves no container running.
@@ -201,6 +207,7 @@ Worktree scripts ([ADR 0008](adr/2026/12/0008-worktree-scripts.md)). `git worktr
 | Script | What it does | Refuses |
 |---|---|---|
 | `worktree-up.sh <id> [base]` | Creates `.worktrees/<id>` on a new branch `task/<id>` from `base` (default `main`) | An id that is not a Beads id (lowercase letters, digits, dots, dashes), an existing `.worktrees/<id>`, a missing base branch, `.worktrees` as a link |
+| `worktree-run.sh <id> <n> <test\|run> <command>` | Runs one PHP command in the agent container of the slice (Agent container above); agents and the orchestrator call it themselves | An unregistered worktree, a slot other than `1`–`7`, a missing env file, storage folder or network, an env file of another slot, a link in place of the app folder, storage or env file |
 | `worktree-down.sh <id>` | Stops leftover agent containers labelled `spme.worktree=<id>`, removes the worktree, deletes `task/<id>` with `git branch -d` | An unregistered worktree, a branch not merged into `main`, a worktree with uncommitted or untracked files (git) |
 
 A slot database that a finished slice changed is recreated before the slot is reused. Agents and the orchestrator never run `DROP DATABASE` (project rule): the orchestrator gives the developer the exact drop commands. The Redis databases of the slot are cleared by the developer the same way.
@@ -209,7 +216,7 @@ Before the first slice starts, the orchestrator runs the whole suite on `main` (
 
 ### Post-merge checks on `main`
 
-The agent container with slot `7`, `-v <root>/app-code/app:<app>/app:ro` instead of the worktree and vendor mounts, the whole suite, and Pint `--test` and PHPStan on the changed PHP files. Admin UI slices also get a browser check on `dev.strateg-export-products.com` (`AGENTS.md` 11.1) once the `cron` and `php-fpm` containers run the merged code.
+A worktree of the merged `main` with slot `7` (`worktree-up.sh <parent-id>-check`, its slot files, then `worktree-run.sh`): the whole suite, and Pint `--test` and PHPStan on the changed PHP files. Admin UI slices also get a browser check on `dev.strateg-export-products.com` (`AGENTS.md` 11.1) once the `cron` and `php-fpm` containers run the merged code.
 
 ## Brief lines (in addition to the shared template)
 
