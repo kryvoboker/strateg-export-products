@@ -56,7 +56,7 @@ class ProcessProductExportItemJob implements ShouldQueue
         $this->syncBatchStatusByExportItems($product_export_item);
 
         $payload    = is_array($product_export_item->payload) ? $product_export_item->payload : [];
-        $shop_id    = (int) Arr::get($payload, 'shop_id', 0);
+        $shop_id    = integer_value(Arr::get($payload, 'shop_id', 0));
         $product_id = (int) ($product_export_item->product_id ?? 0);
 
         try {
@@ -84,11 +84,11 @@ class ProcessProductExportItemJob implements ShouldQueue
             Log::channel('daily')->info('Prepared export payload with shop-scoped catalog entities', [
                 'product_id'        => $product_id,
                 'shop_id'           => $shop_id,
-                'category_ids'      => collect(Arr::get($request_payload, 'categories', []))->pluck('id')->map(static fn ($id): int => (int) $id)->values()->all(),
-                'attribute_ids'     => collect(Arr::get($request_payload, 'attributes', []))->pluck('attribute_id')->map(static fn ($id): int => (int) $id)->values()->all(),
-                'manufacturer_id'   => (int) (Arr::get($request_payload, 'manufacturer_brand.manufacturer_id') ?? 0),
-                'brand_id'          => (int) (Arr::get($request_payload, 'manufacturer_brand.brand_id') ?? 0),
-                'shop_language_ids' => collect(Arr::get($request_payload, 'shop_languages', []))->pluck('id')->map(static fn ($id): int => (int) $id)->values()->all(),
+                'category_ids'      => $this->pluckEntityIds($request_payload, 'categories', 'id'),
+                'attribute_ids'     => $this->pluckEntityIds($request_payload, 'attributes', 'attribute_id'),
+                'manufacturer_id'   => integer_value(Arr::get($request_payload, 'manufacturer_brand.manufacturer_id')),
+                'brand_id'          => integer_value(Arr::get($request_payload, 'manufacturer_brand.brand_id')),
+                'shop_language_ids' => $this->pluckEntityIds($request_payload, 'shop_languages', 'id'),
             ]);
             $response = $this->sendExportRequest($shop, $request_payload);
 
@@ -225,10 +225,10 @@ class ProcessProductExportItemJob implements ShouldQueue
         Log::channel('daily')->debug('Export payload entity resolution summary', [
             'product_id'               => (int) $product->id,
             'shop_id'                  => $shop_id,
-            'categories_total'         => count(Arr::get($payload, 'categories', [])),
-            'attributes_total'         => count(Arr::get($payload, 'attributes', [])),
-            'specials_total'           => count(Arr::get($payload, 'specials', [])),
-            'discounts_total'          => count(Arr::get($payload, 'discounts', [])),
+            'categories_total'         => count(array_value(Arr::get($payload, 'categories'))),
+            'attributes_total'         => count(array_value(Arr::get($payload, 'attributes'))),
+            'specials_total'           => count(array_value(Arr::get($payload, 'specials'))),
+            'discounts_total'          => count(array_value(Arr::get($payload, 'discounts'))),
             'external_product_id'      => Arr::get($payload, 'product.external_product_id'),
             'external_manufacturer_id' => Arr::get($payload, 'manufacturer_brand.external_manufacturer_id'),
             'external_brand_id'        => Arr::get($payload, 'manufacturer_brand.external_brand_id'),
@@ -237,13 +237,16 @@ class ProcessProductExportItemJob implements ShouldQueue
         return $payload;
     }
 
-    private function isEntityInShopScope(int $entity_shop_id, int $shop_id): bool
+    /**
+     * @param  array<string, mixed>  $payload
+     * @return list<int>
+     */
+    private function pluckEntityIds(array $payload, string $entities_key, string $id_key): array
     {
-        if ($shop_id <= 0) {
-            return true;
-        }
-
-        return $entity_shop_id === $shop_id;
+        return array_map(
+            integer_value(...),
+            array_values(Arr::pluck(array_value(Arr::get($payload, $entities_key)), $id_key)),
+        );
     }
 
     /**
@@ -269,7 +272,7 @@ class ProcessProductExportItemJob implements ShouldQueue
     {
         $options = is_array($shop->options) ? $shop->options : [];
 
-        $endpoint = Str::trim((string) Arr::get($options, 'product_export_endpoint'));
+        $endpoint = Str::trim(string_value(Arr::get($options, 'product_export_endpoint')));
         if ($endpoint === '') {
             $endpoint = Str::trim((string) ($shop->part_api_url_export_prods ?? ''));
         }
@@ -283,21 +286,21 @@ class ProcessProductExportItemJob implements ShouldQueue
             ? $api_url
             : Str::trim((string) $shop->base_url);
 
-        $timeout = max((int) Arr::get($options, 'api_timeout', 30), 5);
+        $timeout = max((int) string_value(Arr::get($options, 'api_timeout', 30)), 5);
         $url     = $this->resolveAbsoluteEndpointUrl($base_url, $endpoint, 'product export');
 
         $request = Http::timeout($timeout)
             ->asForm();
         $request = $this->applyDebugCookieForDevelopment($request);
 
-        $api_token = Str::trim((string) Arr::get($options, 'api_token', ''));
+        $api_token = Str::trim(string_value(Arr::get($options, 'api_token', '')));
 
         if ($api_token !== '') {
             $request = $request->withToken($api_token);
         }
 
-        $header_name  = Str::trim((string) Arr::get($options, 'api_header_name', ''));
-        $header_value = Str::trim((string) Arr::get($options, 'api_header_value', ''));
+        $header_name  = Str::trim(string_value(Arr::get($options, 'api_header_name', '')));
+        $header_value = Str::trim(string_value(Arr::get($options, 'api_header_value', '')));
 
         if ($header_name !== '' && $header_value !== '') {
             $request = $request->withHeaders([
@@ -317,7 +320,7 @@ class ProcessProductExportItemJob implements ShouldQueue
     {
         $options = is_array($shop->options) ? $shop->options : [];
 
-        $timeout      = max((int) Arr::get($options, 'api_timeout', 30), 5);
+        $timeout      = max((int) string_value(Arr::get($options, 'api_timeout', 30)), 5);
         $api_base_url = $this->resolveApiBaseUrl($shop);
         $export_url   = $this->resolveExportUrl($shop, $api_base_url);
 
@@ -355,29 +358,6 @@ class ProcessProductExportItemJob implements ShouldQueue
         return $this->resolveAbsoluteEndpointUrl($api_base_url, $part_api_url_export_prods, 'opencart product export');
     }
 
-    private function resolveOpenCartLoginUrl(Shop $shop, string $api_base_url): string
-    {
-        return $this->shopApiResolveOpenCartLoginUrl($shop, $api_base_url);
-    }
-
-    private function resolveStoredAuthApiToken(Shop $shop): string
-    {
-        return $this->shopApiResolveStoredAuthApiToken($shop);
-    }
-
-    private function persistOpenCartAuthApiToken(Shop $shop, string $auth_api_token): void
-    {
-        $this->shopApiPersistOpenCartAuthApiToken($shop, $auth_api_token);
-    }
-
-    /**
-     * @throws ConnectionException
-     */
-    private function requestOpenCartAuthApiToken(Shop $shop, string $api_base_url, int $timeout): string
-    {
-        return $this->shopApiRequestOpenCartAuthApiTokenWithKey($shop, $api_base_url, $timeout);
-    }
-
     /**
      * @param  array<string, mixed>  $request_payload
      *
@@ -409,15 +389,7 @@ class ProcessProductExportItemJob implements ShouldQueue
             && app()->isLocal();
     }
 
-    private function isInvalidOpenCartAuthTokenResponse(Response $response): bool
-    {
-        return $this->shopApiIsInvalidOpenCartAuthTokenResponse($response);
-    }
-
-    /**
-     * @param  array<string, mixed>|null  $response_data
-     */
-    private function resolveExternalProductIdFromResponse(?array $response_data): int
+    private function resolveExternalProductIdFromResponse(mixed $response_data): int
     {
         if (! is_array($response_data)) {
             return 0;
@@ -458,11 +430,6 @@ class ProcessProductExportItemJob implements ShouldQueue
     private function buildFailedApiResponseMessage(string $operation, Response $response): string
     {
         return $this->shopApiBuildFailedResponseMessage($operation, $response);
-    }
-
-    private function normalizeDateTimeValue(mixed $value): ?string
-    {
-        return $this->shopApiNormalizeDateTimeValue($value);
     }
 
     private function syncBatchStatusByExportItems(ProductExportItem $product_export_item): void

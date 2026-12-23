@@ -10,6 +10,7 @@ use App\Models\Attributes\AttributeShop;
 use App\Models\Brands\Brand;
 use App\Models\Brands\BrandShop;
 use App\Models\Categories\Category;
+use App\Models\Categories\CategoryDescription;
 use App\Models\Categories\CategoryShop;
 use App\Models\Manufacturers\Manufacturer;
 use App\Models\Manufacturers\ManufacturerShop;
@@ -101,12 +102,12 @@ class ProductPayloadBuilderService
 
         $category_external_id_map = CategoryShop::resolveExternalIdMapByCategoryIds(
             $shop_id,
-            $filtered_categories->pluck('id')->map(static fn ($id): int => (int) $id)->all()
+            array_values($filtered_categories->pluck('id')->map(integer_value(...))->all()),
         );
 
         $attribute_external_id_map = AttributeShop::resolveExternalIdMapByAttributeIds(
             $shop_id,
-            $filtered_product_attributes->pluck('attribute_id')->map(static fn ($id): int => (int) $id)->all()
+            array_values($filtered_product_attributes->pluck('attribute_id')->map(integer_value(...))->all()),
         );
 
         $external_manufacturer_id = $manufacturer instanceof Manufacturer
@@ -243,9 +244,9 @@ class ProductPayloadBuilderService
             'categories' => $filtered_categories
                 ->map(static function (Category $category) use ($shop_language_ids, $shop_language_map_by_id, $category_external_id_map): array {
                     $descriptions = $category->descriptions
-                        ->filter(static fn ($description): bool => $shop_language_ids === []
+                        ->filter(static fn (CategoryDescription $description): bool => $shop_language_ids === []
                             || in_array((int) $description->shop_language_id, $shop_language_ids, true))
-                        ->map(static function ($description) use ($shop_language_map_by_id): array {
+                        ->map(static function (CategoryDescription $description) use ($shop_language_map_by_id): array {
                             $shop_language_id = (int) $description->shop_language_id;
 
                             return [
@@ -337,10 +338,10 @@ class ProductPayloadBuilderService
         }
 
         if (is_object($value) && method_exists($value, 'toDateTimeString')) {
-            return (string) $value->toDateTimeString();
+            return string_value($value->toDateTimeString());
         }
 
-        $clean_value = trim((string) $value);
+        $clean_value = trim(string_value($value));
 
         return $clean_value !== '' ? $clean_value : null;
     }
@@ -368,7 +369,7 @@ class ProductPayloadBuilderService
 
             $shop_language_ids = $shop_languages
                 ->pluck('id')
-                ->map(static fn ($shop_language_id): int => (int) $shop_language_id)
+                ->map(integer_value(...))
                 ->filter(static fn (int $shop_language_id): bool => $shop_language_id > 0)
                 ->values()
                 ->all();

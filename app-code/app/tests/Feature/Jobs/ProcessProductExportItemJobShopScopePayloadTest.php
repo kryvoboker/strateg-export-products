@@ -271,6 +271,17 @@ class ProcessProductExportItemJobShopScopePayloadTest extends TestCase
         self::assertSame(50101, (int) ($payload['product']['external_product_id'] ?? 0));
         self::assertSame(60101, (int) ($payload['categories'][0]['external_category_id'] ?? 0));
         self::assertSame(70101, (int) ($payload['attributes'][0]['external_attribute_id'] ?? 0));
+        self::assertSame('Scoped Category', $payload['categories'][0]['name'] ?? null);
+        self::assertSame([[
+            'shop_language_id'   => 101,
+            'shop_language_code' => 'uk',
+            'name'               => 'Scoped Category',
+            'description'        => null,
+            'h1_title'           => 'Scoped Category',
+            'meta_title'         => 'Scoped Category',
+            'meta_description'   => null,
+            'meta_keywords'      => null,
+        ]], $payload['categories'][0]['descriptions'] ?? null);
         self::assertSame(80101, (int) ($payload['manufacturer_brand']['external_manufacturer_id'] ?? 0));
         self::assertSame(90101, (int) ($payload['manufacturer_brand']['external_brand_id'] ?? 0));
         self::assertSame('Manufacturer Scope', (string) ($payload['manufacturer_brand']['manufacturer'] ?? ''));

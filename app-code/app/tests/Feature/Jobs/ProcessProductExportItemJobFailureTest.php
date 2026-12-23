@@ -17,6 +17,7 @@ use App\Models\Products\ProductShop;
 use App\Models\Shops\Shop;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Client\Request;
+use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -367,6 +368,120 @@ class ProcessProductExportItemJobFailureTest extends TestCase
         self::assertStringContainsString('[REDACTED]', (string) $export_item->error_message);
         self::assertStringNotContainsString('secret-token-123', (string) $export_item->error_message);
         self::assertStringNotContainsString('another-secret', (string) $export_item->error_message);
+    }
+
+    public function test_it_marks_export_as_failed_when_the_response_is_not_a_json_object(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake([
+            'shop-export-test.local/custom/export' => Http::response('"accepted"', 200, ['Content-Type' => 'application/json']),
+        ]);
+
+        [$export_item] = $this->makeOpenCartExportItem([
+            'type'    => 'custom',
+            'options' => ['product_export_endpoint' => '/custom/export'],
+        ]);
+
+        (new ProcessProductExportItemJob((int) $export_item->id))->handle();
+
+        $export_item->refresh();
+
+        self::assertSame(ProductExportItemsStatusEnum::FAILED->value, $export_item->status);
+        self::assertSame('Export API response does not contain external product id', $export_item->error_message);
+    }
+
+    public function test_it_exports_to_a_default_shop_with_the_configured_token_and_header(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake([
+            'shop-export-test.local/custom/export' => Http::response(['data' => ['id' => '888']], 200),
+        ]);
+
+        [$export_item, $shop] = $this->makeOpenCartExportItem([
+            'type'    => 'custom',
+            'options' => [
+                'product_export_endpoint' => ' /custom/export ',
+                'api_timeout'             => '20',
+                'api_token'               => ' option-token ',
+                'api_header_name'         => 'X-Shop-Key',
+                'api_header_value'        => 12345,
+            ],
+        ]);
+
+        (new ProcessProductExportItemJob((int) $export_item->id))->handle();
+
+        $export_item->refresh();
+
+        self::assertSame(ProductExportItemsStatusEnum::EXPORTED->value, $export_item->status);
+        self::assertSame(888, (int) ProductShop::query()
+            ->where('product_id', $export_item->product_id)
+            ->where('shop_id', $shop->id)
+            ->value('external_product_id'));
+        Http::assertSentCount(1);
+        Http::assertSent(static fn (Request $request): bool => $request->hasHeader('Authorization', 'Bearer option-token')
+            && $request->hasHeader('X-Shop-Key', '12345')
+            && $request->isForm());
+    }
+
+    public function test_it_logs_the_exported_entity_ids(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake([
+            'shop-export-test.local/api/login'   => Http::response(['api_token' => 'auth-token-log'], 200),
+            'shop-export-test.local/api/export*' => Http::response(['id' => 777], 200),
+        ]);
+
+        [$export_item, $shop] = $this->makeOpenCartExportItem();
+
+        $connection  = Schema::getConnection();
+        $language_id = $connection->table('shop_languages')->insertGetId([
+            'shop_id'    => $shop->id,
+            'code'       => 'uk',
+            'name'       => 'Ukrainian',
+            'is_default' => true,
+            'is_active'  => true,
+        ]);
+        $category_id = $connection->table('categories')->insertGetId([
+            'family_ulid' => (string) Str::ulid(),
+            'shop_id'     => $shop->id,
+        ]);
+        $connection->table('category_product')->insert([
+            'product_id'  => $export_item->product_id,
+            'category_id' => $category_id,
+        ]);
+        $attribute_id = $connection->table('attributes')->insertGetId([
+            'family_ulid' => (string) Str::ulid(),
+            'shop_id'     => $shop->id,
+        ]);
+        $connection->table('product_to_attributes')->insert([
+            'product_id'       => $export_item->product_id,
+            'attribute_id'     => $attribute_id,
+            'shop_language_id' => $language_id,
+            'text'             => 'Blue',
+        ]);
+
+        $contexts = [];
+        Log::listen(static function (MessageLogged $message) use (&$contexts): void {
+            $contexts[$message->message] = $message->context;
+        });
+
+        (new ProcessProductExportItemJob((int) $export_item->id))->handle();
+
+        self::assertSame([
+            'product_id'        => $export_item->product_id,
+            'shop_id'           => $shop->id,
+            'category_ids'      => [$category_id],
+            'attribute_ids'     => [$attribute_id],
+            'manufacturer_id'   => 0,
+            'brand_id'          => 0,
+            'shop_language_ids' => [$language_id],
+        ], $contexts['Prepared export payload with shop-scoped catalog entities'] ?? null);
+
+        $summary = $contexts['Export payload entity resolution summary'] ?? [];
+        self::assertSame(1, $summary['categories_total'] ?? null);
+        self::assertSame(1, $summary['attributes_total'] ?? null);
+        self::assertSame(0, $summary['specials_total'] ?? null);
+        self::assertSame(0, $summary['discounts_total'] ?? null);
     }
 
     /**

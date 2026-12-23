@@ -55,7 +55,7 @@ class ProductExportQueueService
                     ProductImportItemsStatusEnum::NORMALIZED->value,
                 ])
                 ->pluck('product_id')
-                ->map(static fn ($product_id): int => (int) $product_id)
+                ->map(integer_value(...))
                 ->filter(static fn (int $product_id): bool => $product_id > 0)
                 ->unique()
                 ->values()
@@ -533,11 +533,6 @@ class ProductExportQueueService
      */
     private function normalizeShopIds(array $shop_ids): array
     {
-        return collect($shop_ids)
-            ->map(static fn ($shop_id): int => (int) $shop_id)
-            ->filter(static fn (int $shop_id): bool => $shop_id > 0)
-            ->unique()
-            ->values()
-            ->all();
+        return normalize_positive_int_list($shop_ids);
     }
 }

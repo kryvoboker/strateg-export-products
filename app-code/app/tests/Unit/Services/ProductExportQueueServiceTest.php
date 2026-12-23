@@ -11,6 +11,7 @@ use App\Jobs\ProcessProductExportItemJob;
 use App\Models\Products\Exports\ProductExportItem;
 use App\Models\Products\Imports\ProductImportBatch;
 use App\Models\Products\Imports\ProductImportItem;
+use App\Models\Products\ProductShop;
 use App\Services\Products\ProductExportQueueService;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Queue;
@@ -160,5 +161,41 @@ class ProductExportQueueServiceTest extends TestCase
         self::assertSame(91, (int) data_get($export_item->getAttribute('payload'), 'requested_by_user_id', 0));
 
         Queue::assertNotPushed(ProcessProductExportItemJob::class);
+    }
+
+    public function test_it_queues_every_batch_product_once_for_each_distinct_valid_shop(): void
+    {
+        Queue::fake();
+
+        $batch = ProductImportBatch::query()->create([
+            'status' => ProductImportBatchesStatusEnum::NEW->value,
+        ]);
+
+        foreach ([501, 501, 502, null] as $row_number => $product_id) {
+            ProductImportItem::query()->create([
+                'product_import_batch_id' => $batch->id,
+                'product_id'              => $product_id,
+                'payload'                 => ['source_meta' => ['row_number' => $row_number]],
+                'status'                  => ProductImportItemsStatusEnum::SUCCESSED->value,
+            ]);
+        }
+
+        foreach ([501, 502] as $product_id) {
+            foreach ([3, 4] as $shop_id) {
+                ProductShop::query()->create([
+                    'product_import_batch_id' => $batch->id,
+                    'product_id'              => $product_id,
+                    'shop_id'                 => $shop_id,
+                ]);
+            }
+        }
+
+        $summary = app(ProductExportQueueService::class)->queueForImportBatches(collect([$batch]), [0, 3, 3, -1, 4]);
+
+        self::assertSame(2, $summary['products_total']);
+        self::assertSame(4, $summary['exports_queued']);
+        self::assertSame(0, $summary['errors']);
+        self::assertSame([501, 501, 502, 502], ProductExportItem::query()->orderBy('id')->pluck('product_id')->all());
+        Queue::assertPushedTimes(ProcessProductExportItemJob::class, 4);
     }
 }
