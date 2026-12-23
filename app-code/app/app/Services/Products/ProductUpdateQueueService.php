@@ -13,19 +13,27 @@ use App\Models\Products\Product;
 use App\Models\Products\ProductShop;
 use App\Models\Products\Updates\ProductUpdateBatch;
 use App\Models\Products\Updates\ProductUpdateItem;
+use App\Services\Products\Payload\ProductUpdateScopeService;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 
 class ProductUpdateQueueService
 {
+    public function __construct(private readonly ProductUpdateInstructionsBuilder $instructions_builder) {}
+
     /**
      * @param  iterable<mixed>  $records
      * @param  list<int>  $shop_ids
+     * @param  array<mixed>  $update_modes  State of `ApiUpdateModeSchema`; the values come from each product.
      * @return array<string, int>
      */
-    public function queueForCatalogProducts(iterable $records, array $shop_ids, ?int $requested_by_user_id = null): array
-    {
+    public function queueForCatalogProducts(
+        iterable $records,
+        array $shop_ids,
+        ?int $requested_by_user_id = null,
+        array $update_modes = [],
+    ): array {
         $normalized_shop_ids = $this->normalizeShopIds($shop_ids);
 
         $summary = [
@@ -57,7 +65,8 @@ class ProductUpdateQueueService
             }
 
             $summary['products_total']++;
-            $product_id = (int) ($record->id ?? 0);
+            $product_id          = (int) ($record->id ?? 0);
+            $update_instructions = $this->instructions_builder->build($record, $update_modes);
 
             foreach ($normalized_shop_ids as $shop_id) {
                 $queued_result = $this->queueUpdateForBatchProductShop(
@@ -66,8 +75,8 @@ class ProductUpdateQueueService
                     $shop_id,
                     $requested_by_user_id,
                     'catalog_products',
-                    [],
-                    true,
+                    $update_instructions,
+                    false,
                 );
 
                 $summary['updates_queued'] += (int) Arr::get($queued_result, 'updates_queued', 0);
@@ -519,6 +528,13 @@ class ProductUpdateQueueService
                 return $summary;
             }
 
+            $update_scope = ['mode' => ProductUpdateScopeService::MODE_REPLACE];
+
+            if ($resolve_prepared_update_instructions) {
+                [$update_instructions, $touched_rows] = $this->resolvePreparedUpdate($batch_id, $product_id);
+                $update_scope                         = ['mode' => ProductUpdateScopeService::MODE_ROWS, 'touched_rows' => $touched_rows];
+            }
+
             $update_item = ProductUpdateItem::query()->create([
                 'product_update_batch_id' => $batch_id,
                 'product_id'              => $product_id,
@@ -530,9 +546,8 @@ class ProductUpdateQueueService
                     'external_product_id'  => $external_product_id,
                     'requested_by_user_id' => $requested_by_user_id,
                     'triggered_from'       => $triggered_from,
-                    'update_instructions'  => $resolve_prepared_update_instructions
-                        ? $this->resolvePreparedUpdateInstructions($batch_id, $product_id)
-                        : $update_instructions,
+                    'update_instructions'  => $update_instructions,
+                    'update_scope'         => $update_scope,
                 ],
                 'status'        => ProductUpdateItemsStatusEnum::PROCESSING->value,
                 'error_message' => null,
@@ -599,12 +614,12 @@ class ProductUpdateQueueService
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array{array<string, mixed>, array<string, mixed>|null}  Instructions, and the list rows the file row touched
      */
-    private function resolvePreparedUpdateInstructions(int $batch_id, int $product_id): array
+    private function resolvePreparedUpdate(int $batch_id, int $product_id): array
     {
         if ($batch_id <= 0 || $product_id <= 0) {
-            return [];
+            return [[], null];
         }
 
         $prepared_item = ProductUpdateItem::query()
@@ -614,18 +629,14 @@ class ProductUpdateQueueService
             ->orderByDesc('id')
             ->first();
 
-        if (! $prepared_item instanceof ProductUpdateItem) {
-            return [];
-        }
+        $prepared_payload = normalize_array_payload($prepared_item?->payload);
 
-        $prepared_payload    = is_array($prepared_item->payload) ? $prepared_item->payload : [];
-        $update_instructions = Arr::get($prepared_payload, 'update_instructions', []);
-
-        if (! is_array($update_instructions)) {
-            return [];
-        }
-
-        return ListProductUpdateBatches::sanitizeImmutableProductFieldsFromUpdateInstructions($update_instructions);
+        return [
+            ListProductUpdateBatches::sanitizeImmutableProductFieldsFromUpdateInstructions(
+                normalize_array_payload(Arr::get($prepared_payload, 'update_instructions')),
+            ),
+            array_key_exists('touched_rows', $prepared_payload) ? normalize_array_payload($prepared_payload['touched_rows']) : null,
+        ];
     }
 
     private function markBatchAsUpdating(int $batch_id): void

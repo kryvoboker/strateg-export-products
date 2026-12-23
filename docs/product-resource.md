@@ -22,7 +22,9 @@ Product description and SEO URL fields in the catalog editor and product import-
 
 ## API Update Settings
 
-The API Update Settings tab provides Skip, Delete, and Update modes for each field. These modes become update_instructions for API updates.
+The API Update Settings tab provides Skip, Delete, and Update modes for each field. These modes become update_instructions for API updates. The catalog has the same choice: the row action and the bulk action "update in stores" open a form with all fields. Only the chosen fields change in the store; when none is chosen, nothing is queued ([ADR 0020](adr/2026/12/0020-point-product-updates.md)).
+
+Update and Delete on a list (images, categories, attributes, specials, discounts) apply to the whole list: the list in the store becomes the list of the local product.
 
 ## List Columns and Indicators
 

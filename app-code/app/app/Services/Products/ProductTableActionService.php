@@ -25,15 +25,18 @@ class ProductTableActionService
     /**
      * @param  iterable<mixed>  $records
      * @param  list<int>  $shop_ids
+     * @param  array<mixed>  $update_modes
      * @return array<string, int>
      */
-    public function queueUpdateForSelectedProducts(iterable $records, array $shop_ids): array
+    public function queueUpdateForSelectedProducts(iterable $records, array $shop_ids, array $update_modes): array
     {
         $requested_by_user_id = is_numeric(auth()->id()) ? (int) auth()->id() : null;
+
         return app(ProductUpdateQueueService::class)->queueForCatalogProducts(
             $records,
             $shop_ids,
             $requested_by_user_id,
+            $update_modes,
         );
     }
 

@@ -91,7 +91,9 @@ paths:
     post:
       tags: [Products]
       summary: Update a product in the remote shop
-      description: Logical path mapped from product_update_endpoint or part_api_url_update_prods.
+      description: >-
+        Logical path mapped from product_update_endpoint or part_api_url_update_prods. Only the fields named in
+        update_directives change. A request without a set or delete directive is rejected.
       operationId: updateProduct
       security:
         - bearerAuth: []
@@ -100,10 +102,10 @@ paths:
         content:
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/ProductOperationRequest'
+              $ref: '#/components/schemas/ProductUpdateRequest'
           application/json:
             schema:
-              $ref: '#/components/schemas/ProductOperationRequest'
+              $ref: '#/components/schemas/ProductUpdateRequest'
       responses:
         '200':
           description: Product updated
@@ -273,6 +275,43 @@ components:
           minimum: 1
           description: Local shop identifier used by the integration layer
 
+    ProductUpdateRequest:
+      allOf:
+        - $ref: '#/components/schemas/ProductOperationRequest'
+        - type: object
+          required: [update_directives]
+          properties:
+            update_directives:
+              type: object
+              description: Sheet name to field name to directive. Values come from the product data, not from here.
+              additionalProperties:
+                type: object
+                additionalProperties:
+                  type: object
+                  required: [action]
+                  properties:
+                    action:
+                      type: string
+                      enum: [set, delete, no_change]
+            update_scopes:
+              type: object
+              description: >-
+                Required for each changed list: Image, Product Category, Product Attribute, Special, Discount.
+              additionalProperties:
+                type: object
+                required: [mode]
+                properties:
+                  mode:
+                    type: string
+                    enum: [replace, rows]
+                    description: >-
+                      replace makes the shop list equal to the payload list. rows writes only the payload rows, takes
+                      away the removed rows and keeps every other row.
+                  removed:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
     ProductOperationRequest:
       allOf:
         - $ref: '#/components/schemas/ProductIdentifierRequest'

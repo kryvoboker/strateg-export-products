@@ -21,6 +21,7 @@ use App\Models\Products\Updates\ProductUpdateBatch;
 use App\Models\Products\Updates\ProductUpdateItem;
 use App\Models\Shops\Shop;
 use App\Models\Users\User;
+use Closure;
 use Illuminate\Http\Client\Request;
 use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\Http;
@@ -403,6 +404,184 @@ class ProcessProductUpdateItemJobTest extends TestCase
             'some failed'      => [[$failed, $failed], ProductUpdateBatchesStatusEnum::PARTIAL_FAILED->value, 3, 2, 'finished'],
             'some in progress' => [[$processing, $failed], ProductUpdateBatchesStatusEnum::PROCESSING->value, 2, 1, 'processing'],
         ];
+    }
+
+    /**
+     * @param array<string, mixed> $instructions
+     */
+    #[DataProvider('unusableInstructionsProvider')]
+    public function test_it_sends_nothing_when_no_field_is_selected(array $instructions): void
+    {
+        Http::fake();
+        $update_item = $this->makeUpdateItem(['options' => self::apiOptions()]);
+        $this->setUpdate($update_item, $instructions, ['mode' => 'replace']);
+
+        (new ProcessProductUpdateItemJob($update_item->id))->handle();
+
+        $update_item->refresh();
+        self::assertSame(ProductUpdateItemsStatusEnum::FAILED->value, $update_item->status);
+        self::assertSame('No fields are selected for the update', $update_item->error_message);
+        Http::assertNothingSent();
+    }
+
+    /**
+     * @return array<string, array{array<string, mixed>}>
+     */
+    public static function unusableInstructionsProvider(): array
+    {
+        return [
+            'no instructions' => [[]],
+            'only skip'       => [['Product' => ['fields' => ['price' => ['action' => 'skip', 'value' => null]]]]],
+            'only no change'  => [['Description' => ['fields' => ['name' => ['action' => 'no_change', 'value' => null]]]]],
+        ];
+    }
+
+    public function test_a_price_update_sends_no_list_scope(): void
+    {
+        $sent = $this->runUpdate(['Product' => ['fields' => ['price' => ['action' => 'set', 'value' => 10]]]], ['mode' => 'replace']);
+
+        self::assertSame(['Product'], array_keys(array_value($sent['update_directives'])));
+        self::assertArrayNotHasKey('update_scopes', $sent);
+    }
+
+    public function test_the_edit_page_and_the_catalog_replace_only_the_selected_lists(): void
+    {
+        $sent = $this->runUpdate(
+            ['Product Category' => ['fields' => ['category_name' => ['action' => 'set', 'value' => null]]]],
+            ['mode' => 'replace'],
+        );
+
+        self::assertSame(['Product Category' => ['mode' => 'replace']], $sent['update_scopes']);
+        self::assertCount(1, array_value($sent['categories']));
+    }
+
+    public function test_a_file_sends_only_the_rows_it_touched_and_names_the_removed_ones(): void
+    {
+        $sent = $this->runUpdate(
+            [
+                'Product Category'  => ['fields' => ['category_name' => ['action' => 'set', 'value' => 'New']]],
+                'Product Attribute' => ['fields' => ['attribute_name' => ['action' => 'delete', 'value' => null]]],
+                'Special'           => ['fields' => ['user_group_id' => ['action' => 'delete', 'value' => null]]],
+            ],
+            static function (int $product_id, int $shop_id, int $attribute_id, int $language_id): array {
+                $connection = Schema::getConnection();
+                $new_id     = $connection->table('categories')->insertGetId(['family_ulid' => (string) Str::ulid(), 'shop_id' => $shop_id]);
+                $connection->table('category_product')->insert(['product_id' => $product_id, 'category_id' => $new_id]);
+                $connection->table('attribute_shop')->insert([
+                    'attribute_id'          => $attribute_id,
+                    'shop_id'               => $shop_id,
+                    'external_attribute_id' => 71,
+                ]);
+                $connection->table('attribute_descriptions')->insert([
+                    'attribute_id'     => $attribute_id,
+                    'shop_language_id' => $language_id,
+                    'name'             => 'Color',
+                ]);
+                $connection->table('product_to_attributes')->where('product_id', $product_id)->delete();
+
+                return ['mode' => 'rows', 'touched_rows' => [
+                    'Product Category'  => [$new_id],
+                    'Product Attribute' => [$attribute_id],
+                    'Special'           => [2],
+                ]];
+            },
+        );
+
+        self::assertCount(1, array_value($sent['categories']));
+        self::assertEquals([
+            'Product Category'  => ['mode' => 'rows', 'removed' => []],
+            'Product Attribute' => ['mode' => 'rows', 'removed' => [['external_attribute_id' => 71, 'attribute_name' => 'Color']]],
+            'Special'           => ['mode' => 'rows', 'removed' => [['user_group_id' => 2]]],
+        ], $sent['update_scopes']);
+    }
+
+    /**
+     * @param array<string, mixed> $scope
+     */
+    #[DataProvider('unusableScopeProvider')]
+    public function test_it_does_not_update_a_list_without_knowing_its_rows(array $scope, string $expected_error): void
+    {
+        $this->fakeShop();
+        $update_item = $this->makeUpdateItem(['options' => self::apiOptions()]);
+        $this->setUpdate($update_item, ['Product Category' => ['fields' => ['category_name' => ['action' => 'set', 'value' => 'A']]]], $scope);
+
+        (new ProcessProductUpdateItemJob($update_item->id))->handle();
+
+        $update_item->refresh();
+        self::assertSame(ProductUpdateItemsStatusEnum::FAILED->value, $update_item->status);
+        self::assertStringContainsString($expected_error, (string) $update_item->error_message);
+        Http::assertNotSent(static fn (Request $request): bool => str_contains($request->url(), '/api/update'));
+    }
+
+    /**
+     * @return array<string, array{array<string, mixed>, string}>
+     */
+    public static function unusableScopeProvider(): array
+    {
+        return [
+            'an item created before scopes existed' => [[], 'Create the update again'],
+            'a file row that touched nothing'       => [['mode' => 'rows', 'touched_rows' => []], 'names nothing to update'],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $instructions
+     * @param array<string, mixed>|Closure(int, int, int, int): array<string, mixed> $scope
+     *
+     * @return array<mixed> The update request the shop received
+     */
+    private function runUpdate(array $instructions, array|Closure $scope): array
+    {
+        $this->fakeShop();
+        $update_item = $this->makeUpdateItem(['options' => self::apiOptions()]);
+        $shop_id     = Shop::query()->sole()->id;
+        $entity_ids  = $this->attachCatalogEntities($update_item, $shop_id);
+        $this->setUpdate($update_item, $instructions, is_array($scope) ? $scope : $scope(
+            (int) $update_item->product_id,
+            $shop_id,
+            $entity_ids['attribute_ids'][0],
+            $entity_ids['shop_language_ids'][0],
+        ));
+
+        (new ProcessProductUpdateItemJob($update_item->id))->handle();
+
+        self::assertNull($update_item->refresh()->error_message);
+
+        return array_value($update_item->getPayloadValue('request_payload'));
+    }
+
+    private function fakeShop(): void
+    {
+        Http::fake([
+            'shop-update-test.local/api/login'   => Http::response(['api_token' => 'auth-token'], 200),
+            'shop-update-test.local/api/backup*' => Http::response(['data' => ['product_id' => '333']], 200),
+            'shop-update-test.local/api/update*' => Http::response(['status' => 'ok'], 200),
+        ]);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private static function apiOptions(): array
+    {
+        return [
+            'part_api_url_backup_prods' => '/api/backup',
+            'part_api_url_update_prods' => '/api/update',
+            'api_username'              => 'api-user',
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $instructions
+     * @param array<string, mixed> $scope
+     */
+    private function setUpdate(ProductUpdateItem $update_item, array $instructions, array $scope): void
+    {
+        $update_item->update(['payload' => [
+            ...normalize_array_payload($update_item->payload),
+            'update_instructions' => $instructions,
+            'update_scope'        => $scope,
+        ]]);
     }
 
     /**

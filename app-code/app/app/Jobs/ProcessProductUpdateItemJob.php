@@ -16,6 +16,7 @@ use App\Models\Products\Updates\ProductUpdateBatch;
 use App\Models\Products\Updates\ProductUpdateItem;
 use App\Models\Shops\Shop;
 use App\Services\Products\Payload\ProductPayloadBuilderService;
+use App\Services\Products\Payload\ProductUpdateScopeService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -99,6 +100,13 @@ class ProcessProductUpdateItemJob implements ShouldQueue
                 throw new RuntimeException('External product id is missing for update');
             }
 
+            $update_directives = $this->buildApiUpdateDirectives(normalize_array_payload(Arr::get($payload, 'update_instructions')));
+            $scope_service     = app(ProductUpdateScopeService::class);
+
+            if (! array_any($update_directives, static fn (array $fields): bool => $scope_service->hasChange($fields))) {
+                throw new RuntimeException('No fields are selected for the update');
+            }
+
             $backup_response = $this->sendBackupRequest($shop, $product, $external_product_id);
             if (! $backup_response->successful()) {
                 throw new RuntimeException($this->buildFailedApiResponseMessage('Backup API', $backup_response));
@@ -130,6 +138,7 @@ class ProcessProductUpdateItemJob implements ShouldQueue
                 $product,
                 $shop_id,
                 normalize_array_payload(Arr::get($payload, 'update_instructions')),
+                normalize_array_payload(Arr::get($payload, 'update_scope')),
             );
             Log::channel('daily')->info('Prepared update payload with shop-scoped catalog entities', [
                 'product_id'        => $product_id,
@@ -252,14 +261,16 @@ class ProcessProductUpdateItemJob implements ShouldQueue
 
     /**
      * @param  array<string, mixed>  $update_instructions
+     * @param  array<string, mixed>  $update_scope
      * @return array<string, mixed>
      */
-    private function buildRequestPayload(Product $product, int $shop_id, array $update_instructions = []): array
+    private function buildRequestPayload(Product $product, int $shop_id, array $update_instructions = [], array $update_scope = []): array
     {
         $payload = app(ProductPayloadBuilderService::class)->build($product, $shop_id, [
             'include_product_binding_fields' => true,
             'update_directives'              => $this->buildApiUpdateDirectives($update_instructions),
         ]);
+        $payload = app(ProductUpdateScopeService::class)->apply($payload, $shop_id, $update_scope);
 
         Log::channel('daily')->debug('Update payload entity resolution summary', [
             'product_id'               => (int) $product->id,

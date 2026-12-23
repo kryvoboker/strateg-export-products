@@ -400,7 +400,10 @@ class ProcessProductUpdateBatchJob implements ShouldQueue
 
     private function normalizeHeaderKey(string $header): string
     {
-        return Str::snake(Str::squish(Str::replace(['-', '_'], ' ', Str::trim($header))));
+        $header = Str::squish(Str::replace(['-', '_'], ' ', Str::trim($header)));
+
+        // `Str::snake('SKU')` is "s_k_u", which no field has.
+        return Str::snake(Str::upper($header) === $header ? Str::lower($header) : $header);
     }
 
     /**
@@ -465,13 +468,16 @@ class ProcessProductUpdateBatchJob implements ShouldQueue
 
                 $this->applyLocalProductUpdates($resolved_product_id, Arr::get($row_instructions, 'Product.fields', []));
                 $this->applyLocalProductDescriptionUpdates($resolved_product_id, Arr::get($row_instructions, 'Description.fields', []));
-                $this->applyLocalImageUpdates($resolved_product_id, Arr::get($row_instructions, 'Image.fields', []));
-                $this->applyLocalCategoryUpdates(
+
+                $touched_rows          = [];
+                $touched_rows['Image'] = $this->applyLocalImageUpdates($resolved_product_id, Arr::get($row_instructions, 'Image.fields', []));
+
+                $touched_rows['Product Category'] = $this->applyLocalCategoryUpdates(
                     $resolved_product_id,
                     $resolved_shop_id,
                     Arr::get($row_instructions, 'Product Category.fields', [])
                 );
-                $this->applyLocalAttributeUpdates(
+                $touched_rows['Product Attribute'] = $this->applyLocalAttributeUpdates(
                     $resolved_product_id,
                     $resolved_shop_id,
                     Arr::get($row_instructions, 'Product Attribute.fields', [])
@@ -486,8 +492,8 @@ class ProcessProductUpdateBatchJob implements ShouldQueue
                     $resolved_shop_id,
                     Arr::get($row_instructions, 'Seo Url.fields', [])
                 );
-                $this->applyLocalSpecialUpdates($resolved_product_id, Arr::get($row_instructions, 'Special.fields', []));
-                $this->applyLocalDiscountUpdates($resolved_product_id, Arr::get($row_instructions, 'Discount.fields', []));
+                $touched_rows['Special']  = $this->applyLocalSpecialUpdates($resolved_product_id, Arr::get($row_instructions, 'Special.fields', []));
+                $touched_rows['Discount'] = $this->applyLocalDiscountUpdates($resolved_product_id, Arr::get($row_instructions, 'Discount.fields', []));
 
                 ProductUpdateItem::query()->create([
                     'product_update_batch_id' => $product_update_batch_id,
@@ -500,6 +506,7 @@ class ProcessProductUpdateBatchJob implements ShouldQueue
                         'resolved_shop_id'    => $resolved_shop_id > 0 ? $resolved_shop_id : null,
                         'unique_values'       => $unique_values,
                         'update_instructions' => $row_instructions,
+                        'touched_rows'        => array_filter($touched_rows),
                     ],
                     'status'        => ProductUpdateItemsStatusEnum::SUCCESSED->value,
                     'error_message' => null,
@@ -890,11 +897,12 @@ class ProcessProductUpdateBatchJob implements ShouldQueue
 
     /**
      * @param  array<string,array{action:string,value:mixed}>  $image_fields
+     * @return list<string>  Paths of the image before and after the change
      */
-    private function applyLocalImageUpdates(int $product_id, array $image_fields): void
+    private function applyLocalImageUpdates(int $product_id, array $image_fields): array
     {
         if ($product_id <= 0 || $image_fields === []) {
-            return;
+            return [];
         }
 
         $image_instruction = $image_fields[$this->normalizeHeaderKey('Image')] ?? ['action' => 'skip', 'value' => null];
@@ -904,7 +912,7 @@ class ProcessProductUpdateBatchJob implements ShouldQueue
         $sort_action  = (string) ($sort_instruction['action'] ?? 'skip');
 
         if (in_array($image_action, ['skip', 'no_change'], true) && in_array($sort_action, ['skip', 'no_change'], true)) {
-            return;
+            return [];
         }
 
         $existing_image = ProductImage::query()
@@ -912,12 +920,14 @@ class ProcessProductUpdateBatchJob implements ShouldQueue
             ->orderBy('id')
             ->first();
 
+        $old_paths = $existing_image instanceof ProductImage ? [(string) $existing_image->image] : [];
+
         if ($image_action === 'delete') {
             if ($existing_image instanceof ProductImage) {
                 $existing_image->delete();
             }
 
-            return;
+            return $old_paths;
         }
 
         $updates = [];
@@ -935,13 +945,13 @@ class ProcessProductUpdateBatchJob implements ShouldQueue
         }
 
         if ($updates === []) {
-            return;
+            return [];
         }
 
         if ($existing_image instanceof ProductImage) {
             $existing_image->update($updates);
 
-            return;
+            return array_values(array_unique([...$old_paths, (string) $existing_image->image]));
         }
 
         ProductImage::query()->create([
@@ -949,37 +959,41 @@ class ProcessProductUpdateBatchJob implements ShouldQueue
             'image'      => (string) ($updates['image'] ?? ''),
             'sort_order' => (int) ($updates['sort_order'] ?? 0),
         ]);
+
+        return [(string) ($updates['image'] ?? '')];
     }
 
     /**
      * @param  array<string,array{action:string,value:mixed}>  $category_fields
+     * @return list<int>  IDs of the categories the row adds or removes
      */
-    private function applyLocalCategoryUpdates(int $product_id, int $resolved_shop_id, array $category_fields): void
+    private function applyLocalCategoryUpdates(int $product_id, int $resolved_shop_id, array $category_fields): array
     {
         if ($product_id <= 0 || $category_fields === []) {
-            return;
+            return [];
         }
 
         $category_name_instruction = $category_fields[$this->normalizeHeaderKey('Category Name')] ?? ['action' => 'skip', 'value' => null];
         $category_name_action      = (string) ($category_name_instruction['action'] ?? 'skip');
 
         if (in_array($category_name_action, ['skip', 'no_change'], true)) {
-            return;
+            return [];
         }
 
         if ($category_name_action === 'delete') {
+            $removed_category_ids = CategoryProduct::query()->where('product_id', $product_id)->pluck('category_id');
             CategoryProduct::query()->where('product_id', $product_id)->delete();
 
-            return;
+            return array_values($removed_category_ids->map(integer_value(...))->all());
         }
 
         if ($category_name_action !== 'set') {
-            return;
+            return [];
         }
 
         $raw_category_path = Str::trim((string) ($category_name_instruction['value'] ?? ''));
         if ($raw_category_path === '') {
-            return;
+            return [];
         }
 
         $category_segments = array_values(array_filter(
@@ -988,29 +1002,32 @@ class ProcessProductUpdateBatchJob implements ShouldQueue
         ));
 
         if ($category_segments === []) {
-            return;
+            return [];
         }
 
         $default_shop_language_id = $this->resolveDefaultShopLanguageId($resolved_shop_id);
         $category_id              = $this->resolveOrCreateCategoryIdByPath($category_segments, $default_shop_language_id, $resolved_shop_id);
 
         if ($category_id <= 0) {
-            return;
+            return [];
         }
 
         CategoryProduct::query()->firstOrCreate([
             'product_id'  => $product_id,
             'category_id' => $category_id,
         ]);
+
+        return [$category_id];
     }
 
     /**
      * @param  array<string,array{action:string,value:mixed}>  $attribute_fields
+     * @return list<int>  IDs of the attributes the row changes or removes
      */
-    private function applyLocalAttributeUpdates(int $product_id, int $resolved_shop_id, array $attribute_fields): void
+    private function applyLocalAttributeUpdates(int $product_id, int $resolved_shop_id, array $attribute_fields): array
     {
         if ($product_id <= 0 || $attribute_fields === []) {
-            return;
+            return [];
         }
 
         $attribute_name_instruction = $attribute_fields[$this->normalizeHeaderKey('Attribute Name')] ?? ['action' => 'skip', 'value' => null];
@@ -1020,32 +1037,21 @@ class ProcessProductUpdateBatchJob implements ShouldQueue
         $attribute_text_action = (string) ($attribute_text_instruction['action'] ?? 'skip');
 
         if (in_array($attribute_name_action, ['skip', 'no_change'], true) && in_array($attribute_text_action, ['skip', 'no_change'], true)) {
-            return;
+            return [];
         }
 
         $default_shop_language_id = $this->resolveDefaultShopLanguageId($resolved_shop_id);
 
         if ($attribute_name_action === 'delete') {
-            ProductToAttribute::query()
-                ->where('product_id', $product_id)
-                ->where(function ($query) use ($default_shop_language_id): void {
-                    if ($default_shop_language_id > 0) {
-                        $query
-                            ->where('shop_language_id', $default_shop_language_id)
-                            ->orWhereNull('shop_language_id');
+            // The names are in the default language, but an attribute leaves the product in all languages.
+            $removed_attribute_ids = ProductToAttribute::query()->where('product_id', $product_id)->pluck('attribute_id');
+            ProductToAttribute::query()->where('product_id', $product_id)->delete();
 
-                        return;
-                    }
-
-                    $query->whereNull('shop_language_id');
-                })
-                ->delete();
-
-            return;
+            return array_values($removed_attribute_ids->map(integer_value(...))->unique()->all());
         }
 
         if ($attribute_name_action !== 'set') {
-            return;
+            return [];
         }
 
         $attribute_name_parts = array_values(array_filter(
@@ -1054,13 +1060,15 @@ class ProcessProductUpdateBatchJob implements ShouldQueue
         ));
 
         if ($attribute_name_parts === []) {
-            return;
+            return [];
         }
 
         $attribute_text_parts = array_values(array_filter(
             preg_split('/\s*\|\s*/u', Str::trim((string) ($attribute_text_instruction['value'] ?? ''))) ?: [],
             static fn ($part): bool => Str::trim((string) $part) !== ''
         ));
+
+        $touched_attribute_ids = [];
 
         foreach ($attribute_name_parts as $part_index => $attribute_name_part) {
             $attribute_name_part = Str::trim((string) $attribute_name_part);
@@ -1073,11 +1081,12 @@ class ProcessProductUpdateBatchJob implements ShouldQueue
                 continue;
             }
 
+            $touched_attribute_ids[] = $attribute_id;
+
             if ($attribute_text_action === 'delete') {
                 ProductToAttribute::query()
                     ->where('product_id', $product_id)
                     ->where('attribute_id', $attribute_id)
-                    ->where('shop_language_id', $default_shop_language_id > 0 ? $default_shop_language_id : null)
                     ->delete();
 
                 continue;
@@ -1099,6 +1108,8 @@ class ProcessProductUpdateBatchJob implements ShouldQueue
                 ]
             );
         }
+
+        return array_values(array_unique($touched_attribute_ids));
     }
 
     /**
@@ -1292,22 +1303,24 @@ class ProcessProductUpdateBatchJob implements ShouldQueue
 
     /**
      * @param  array<string,array{action:string,value:mixed}>  $special_fields
+     * @return list<int>  IDs of the customer groups the row changes or removes
      */
-    private function applyLocalSpecialUpdates(int $product_id, array $special_fields): void
+    private function applyLocalSpecialUpdates(int $product_id, array $special_fields): array
     {
         if ($product_id <= 0 || $special_fields === []) {
-            return;
+            return [];
         }
 
         $special_updates = $this->buildPriceRuleUpdates($special_fields, false);
         if ($special_updates === null) {
-            return;
+            return [];
         }
 
         if (($special_updates['__delete_all'] ?? false) === true) {
+            $removed_group_ids = ProductSpecial::query()->where('product_id', $product_id)->pluck('user_group_id');
             ProductSpecial::query()->where('product_id', $product_id)->delete();
 
-            return;
+            return array_values($removed_group_ids->map(integer_value(...))->unique()->all());
         }
 
         $user_group_id = (int) ($special_updates['user_group_id'] ?? 1);
@@ -1320,26 +1333,30 @@ class ProcessProductUpdateBatchJob implements ShouldQueue
             ],
             $special_updates
         );
+
+        return [$user_group_id];
     }
 
     /**
      * @param  array<string,array{action:string,value:mixed}>  $discount_fields
+     * @return list<int>  IDs of the customer groups the row changes or removes
      */
-    private function applyLocalDiscountUpdates(int $product_id, array $discount_fields): void
+    private function applyLocalDiscountUpdates(int $product_id, array $discount_fields): array
     {
         if ($product_id <= 0 || $discount_fields === []) {
-            return;
+            return [];
         }
 
         $discount_updates = $this->buildPriceRuleUpdates($discount_fields, true);
         if ($discount_updates === null) {
-            return;
+            return [];
         }
 
         if (($discount_updates['__delete_all'] ?? false) === true) {
+            $removed_group_ids = ProductDiscount::query()->where('product_id', $product_id)->pluck('user_group_id');
             ProductDiscount::query()->where('product_id', $product_id)->delete();
 
-            return;
+            return array_values($removed_group_ids->map(integer_value(...))->unique()->all());
         }
 
         $user_group_id = (int) ($discount_updates['user_group_id'] ?? 1);
@@ -1352,6 +1369,8 @@ class ProcessProductUpdateBatchJob implements ShouldQueue
             ],
             $discount_updates
         );
+
+        return [$user_group_id];
     }
 
     /**

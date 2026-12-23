@@ -24,7 +24,7 @@ class ListProductUpdateBatches extends ListRecords
             return [];
         }
 
-        $immutable_fields = ['product_id', 'model', 'ean'];
+        $immutable_fields = ['product_id', 'shop_id', 'external_product_id', 'model', 'ean'];
         $normalized       = [];
 
         foreach ($update_instructions as $sheet_name => $sheet_payload) {

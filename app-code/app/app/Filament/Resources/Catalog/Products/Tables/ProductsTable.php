@@ -7,6 +7,7 @@ namespace App\Filament\Resources\Catalog\Products\Tables;
 use App\Enums\Product\Export\ProductExportItemsStatusEnum;
 use App\Enums\Product\Import\ProductImportBatchesStatusEnum;
 use App\Enums\Product\Import\ProductImportItemsStatusEnum;
+use App\Filament\Resources\Catalog\Products\Schemas\ApiUpdateModeSchema;
 use App\Jobs\ProcessCatalogProductRestoreBatchJob;
 use App\Jobs\ProcessProductExportItemJob;
 use App\Jobs\ProcessProductShopBindingJob;
@@ -26,6 +27,7 @@ use App\Models\Products\ProductShop;
 use App\Models\Shops\Shop;
 use App\Services\Products\ProductResourceOptionsService;
 use App\Services\Products\ProductTableActionService;
+use App\Services\Products\ProductUpdateInstructionsBuilder;
 use App\Services\Products\ProductUpdateQueueService;
 use App\Supports\Services\Products\ProductBackupRestoreService;
 use App\Supports\Services\Products\ProductDeleteQueueService;
@@ -295,8 +297,10 @@ class ProductsTable
                     ->label(__('admin/products/products.actions.update_product_to_shops'))
                     ->icon(Heroicon::ArrowPathRoundedSquare)
                     ->color('success')
-                    ->action(function (Product $record): void {
-                        $shop_ids = ProductShop::query()
+                    ->schema(ApiUpdateModeSchema::make())
+                    ->action(function (Product $record, array $data, Action $action): void {
+                        $update_modes = self::resolveUpdateModesOrHalt($data, $action);
+                        $shop_ids     = ProductShop::query()
                             ->where('product_id', (int) ($record->id ?? 0))
                             ->pluck('shop_id')
                             ->map(static fn ($shop_id): int => (int) $shop_id)
@@ -316,7 +320,8 @@ class ProductsTable
 
                         $summary = self::queueUpdateForSelectedProducts(
                             new Collection([$record]),
-                            $shop_ids
+                            $shop_ids,
+                            $update_modes,
                         );
 
                         Notification::make()
@@ -407,9 +412,11 @@ class ProductsTable
                                 ->required()
                                 ->searchable()
                                 ->preload(),
+                            ...ApiUpdateModeSchema::make(),
                         ])
-                        ->action(function (Collection $records, array $data): void {
-                            $shop_ids = self::resolveShopIdsFromActionData($data);
+                        ->action(function (Collection $records, array $data, BulkAction $action): void {
+                            $update_modes = self::resolveUpdateModesOrHalt($data, $action);
+                            $shop_ids     = self::resolveShopIdsFromActionData($data);
 
                             if ($shop_ids === []) {
                                 Notification::make()
@@ -420,7 +427,7 @@ class ProductsTable
                                 return;
                             }
 
-                            $summary = self::queueUpdateForSelectedProducts($records, $shop_ids);
+                            $summary = self::queueUpdateForSelectedProducts($records, $shop_ids, $update_modes);
 
                             Notification::make()
                                 ->title(__('admin/products/products.messages.bulk_update_queued'))
@@ -868,6 +875,28 @@ class ProductsTable
         );
     }
 
+    /**
+     * Keeps the form open when no field is chosen: such an update would change nothing.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private static function resolveUpdateModesOrHalt(array $data, Action $action): array
+    {
+        $update_modes = normalize_array_payload($data['api_update_modes'] ?? null);
+
+        if (! app(ProductUpdateInstructionsBuilder::class)->hasSelectedFields($update_modes)) {
+            Notification::make()
+                ->title(__('admin/products/products.messages.select_update_fields_required'))
+                ->danger()
+                ->send();
+
+            $action->halt();
+        }
+
+        return $update_modes;
+    }
+
     private static function hasAnyExternalBinding(Product $product): bool
     {
         return ProductShop::hasAnyExternalBinding((int) $product->id);
@@ -884,11 +913,12 @@ class ProductsTable
     /**
      * @param  iterable<mixed>  $records
      * @param  list<int>  $shop_ids
+     * @param  array<mixed>  $update_modes
      * @return array<string, int>
      */
-    private static function queueUpdateForSelectedProducts(iterable $records, array $shop_ids): array
+    private static function queueUpdateForSelectedProducts(iterable $records, array $shop_ids, array $update_modes): array
     {
-        return app(ProductTableActionService::class)->queueUpdateForSelectedProducts($records, $shop_ids);
+        return app(ProductTableActionService::class)->queueUpdateForSelectedProducts($records, $shop_ids, $update_modes);
     }
 
     /**

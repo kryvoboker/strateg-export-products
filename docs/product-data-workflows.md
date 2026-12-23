@@ -67,12 +67,14 @@ The update preparation job:
 1. Reads each worksheet and normalizes headers and cell values.
 2. Resolves the local product and shop binding.
 3. Saves a local backup before applying local field, description, image, category, attribute, manufacturer, brand, SEO, special, and discount changes.
-4. Stores update instructions in `ProductUpdateItem`.
+4. Stores update instructions and the list rows it touched (`touched_rows`) in `ProductUpdateItem`.
 5. Lets an operator queue updates for selected shops.
 
-The API update job creates an external backup before the remote update, builds a shop-scoped payload, and calls the configured update endpoint. Products without a shop binding or external ID are skipped and reported in the action summary.
+A file changes only the list rows it names: other categories, attributes, images and prices in the shop stay. `x` in `Attribute Name` removes the attributes from the product in all languages.
 
-The catalog edit page uses the same update queue service for field-level API modes. Each field can be skipped, deleted, or updated, and the resulting instructions are stored with the update item.
+An item without a field to set or delete fails before any request. The API update job creates an external backup before the remote update, builds a shop-scoped payload, and calls the configured update endpoint. Products without a shop binding or external ID are skipped and reported in the action summary.
+
+The catalog edit page and both catalog update actions use the same update queue service for field-level API modes. Each field can be skipped, deleted, or updated, and the resulting instructions are stored with the update item.
 
 ## Delete products from a shop
 
