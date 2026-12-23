@@ -660,9 +660,9 @@
     "semantic_hash": ""
   },
   "app-code/app/app/Jobs/ProcessProductImportBatchJob.php": {
-    "mtime": 1798038604.2759705,
-    "seen": 1798041064.937015,
-    "ast_hash": "7a64143a19f0065aa31ab314d51a9b37",
+    "mtime": 1798044926.2407324,
+    "seen": 1798044929.4030743,
+    "ast_hash": "164379520f18a9c9d3436e4eba1012a2",
     "semantic_hash": ""
   },
   "app-code/app/app/Jobs/ProcessProductRestoreBatchJob.php": {
@@ -744,8 +744,8 @@
     "semantic_hash": ""
   },
   "app-code/app/app/Models/Categories/Category.php": {
-    "mtime": 1798044736.4609272,
-    "seen": 1798044773.8432581,
+    "mtime": 1798044846.7685027,
+    "seen": 1798044929.403083,
     "ast_hash": "fcce10dbead9e9f843ba27b2704ea9d2",
     "semantic_hash": ""
   },
@@ -810,9 +810,9 @@
     "semantic_hash": ""
   },
   "app-code/app/app/Models/Products/Imports/ProductImportItem.php": {
-    "mtime": 1798044323.6293921,
-    "seen": 1798044773.843267,
-    "ast_hash": "f7f7de34d1efbad2e2cf76b3d02cf543",
+    "mtime": 1798044926.2405527,
+    "seen": 1798044929.403089,
+    "ast_hash": "4883d0700a0785d5aff634101a250323",
     "semantic_hash": ""
   },
   "app-code/app/app/Models/Products/Product.php": {
@@ -1068,9 +1068,9 @@
     "semantic_hash": ""
   },
   "app-code/app/app/Supports/Services/Products/ProductShopBindingService.php": {
-    "mtime": 1797259288.8101475,
-    "seen": 1797274310.6775544,
-    "ast_hash": "df9c86596cb8e6971ad8a928325f9aa5",
+    "mtime": 1798044926.2403665,
+    "seen": 1798044929.4031196,
+    "ast_hash": "f06c9dfcbc738105ee36cc0c67808466",
     "semantic_hash": ""
   },
   "app-code/app/app/Supports/Services/Products/Traits/NormalizesProductServiceInput.php": {
@@ -2142,9 +2142,9 @@
     "semantic_hash": ""
   },
   "app-code/app/tests/Unit/Services/ProductShopBindingServiceAttributeTranslationTest.php": {
-    "mtime": 1797259288.8283403,
-    "seen": 1797274310.6776576,
-    "ast_hash": "b3735227c8e90a039c24dda320435ff7",
+    "mtime": 1798044908.3210928,
+    "seen": 1798044929.4032364,
+    "ast_hash": "036998e314a70f52ed4b133ecb49ee83",
     "semantic_hash": ""
   },
   "app-code/app/tests/Unit/Services/ProductShopBindingServiceExternalMappingsTest.php": {
@@ -2250,8 +2250,8 @@
     "semantic_hash": ""
   },
   "app-code/app/tests/Unit/Models/ModelReadMethodsTest.php": {
-    "mtime": 1798044722.7178023,
-    "seen": 1798044773.843394,
+    "mtime": 1798044846.7685027,
+    "seen": 1798044929.4032269,
     "ast_hash": "5161c15a6149ef1203b133fca2f06f53",
     "semantic_hash": ""
   }

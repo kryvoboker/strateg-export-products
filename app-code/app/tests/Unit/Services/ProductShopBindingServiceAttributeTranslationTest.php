@@ -16,6 +16,7 @@ use App\Models\Categories\CategoryShop;
 use App\Models\Manufacturers\Manufacturer;
 use App\Models\Manufacturers\ManufacturerDescription;
 use App\Models\Manufacturers\ManufacturerShop;
+use App\Models\Products\Imports\ProductImportItem;
 use App\Models\Products\Product;
 use App\Models\Products\ProductDescription;
 use App\Models\Products\ProductShop;
@@ -33,6 +34,7 @@ use Illuminate\Config\Repository;
 use Illuminate\Database\Capsule\Manager as Capsule;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Facade;
+use Illuminate\Support\Str;
 use PHPUnit\Framework\TestCase;
 use ReflectionMethod;
 
@@ -106,7 +108,6 @@ class ProductShopBindingServiceAttributeTranslationTest extends TestCase
 
         $schema->create('product_import_items', static function ($table): void {
             $table->increments('id');
-            $table->string('ulid')->nullable();
             $table->unsignedInteger('product_import_batch_id')->nullable();
             $table->unsignedInteger('product_id')->nullable();
             $table->text('payload')->nullable();
@@ -1483,6 +1484,30 @@ class ProductShopBindingServiceAttributeTranslationTest extends TestCase
     /**
      * @param  array<int, mixed>  $arguments
      */
+    public function test_it_generates_and_keeps_a_family_ulid_for_an_imported_product_without_one(): void
+    {
+        $import_item = ProductImportItem::query()->create(['product_import_batch_id' => 1]);
+        $product     = Product::query()->create([
+            'product_import_item_id' => (int) $import_item->id,
+            'family_ulid'            => '',
+        ]);
+
+        $connection = self::$capsule->getConnection();
+        $connection->flushQueryLog();
+        $connection->enableQueryLog();
+
+        $service     = new ProductShopBindingService();
+        $family_ulid = $this->invokePrivateMethod($service, 'ensureProductFamilyUlid', [$product]);
+        $queries     = array_column($connection->getQueryLog(), 'query');
+        $connection->disableQueryLog();
+
+        // SQLite reads an unknown quoted column as a string literal; PostgreSQL rejects it.
+        self::assertStringNotContainsString('"ulid"', implode("\n", $queries));
+        self::assertTrue(Str::isUlid($family_ulid));
+        self::assertSame($family_ulid, Product::query()->whereKey($product->id)->value('family_ulid'));
+        self::assertSame($family_ulid, $this->invokePrivateMethod($service, 'ensureProductFamilyUlid', [$product]));
+    }
+
     private function invokePrivateMethod(object $target, string $method_name, array $arguments = []): mixed
     {
         $method = new ReflectionMethod($target, $method_name);

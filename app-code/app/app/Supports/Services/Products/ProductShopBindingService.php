@@ -490,14 +490,7 @@ class ProductShopBindingService
             return $family_ulid;
         }
 
-        $source_ulid            = '';
-        $product_import_item_id = (int) ($product->product_import_item_id ?? 0);
-
-        if ($product_import_item_id > 0) {
-            $source_ulid = ProductImportItem::resolveUlidById($product_import_item_id);
-        }
-
-        $family_ulid = $source_ulid !== '' ? $source_ulid : (string) Str::ulid();
+        $family_ulid = (string) Str::ulid();
         $product->update([
             'family_ulid' => $family_ulid,
         ]);

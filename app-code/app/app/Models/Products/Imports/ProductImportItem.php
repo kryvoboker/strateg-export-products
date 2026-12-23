@@ -205,15 +205,4 @@ class ProductImportItem extends Model
             ->orderByDesc('id')
             ->value('product_import_batch_id'));
     }
-
-    public static function resolveUlidById(int $product_import_item_id): string
-    {
-        if ($product_import_item_id <= 0) {
-            return '';
-        }
-
-        return Str::trim(string_value(static::query()
-            ->whereKey($product_import_item_id)
-            ->value('ulid')));
-    }
 }

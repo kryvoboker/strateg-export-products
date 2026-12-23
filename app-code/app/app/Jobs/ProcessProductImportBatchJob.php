@@ -1119,15 +1119,8 @@ class ProcessProductImportBatchJob implements ShouldQueue
      */
     private function createProductForImportPayload(ProductImportItem $product_import_item, array $payload): int
     {
-        $product_attributes = $this->buildProductAttributesForInsert($payload);
-        $source_ulid        = Str::trim((string) ($product_import_item->getAttribute('ulid') ?? ''));
-
-        if ($source_ulid !== '') {
-            $product_attributes['family_ulid'] = $source_ulid;
-        }
-
         return Product::createFromImportPayload(
-            $product_attributes,
+            $this->buildProductAttributesForInsert($payload),
             (int) $product_import_item->id
         );
     }
