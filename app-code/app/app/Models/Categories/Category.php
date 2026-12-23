@@ -158,7 +158,7 @@ class Category extends Model
         $query = self::query()
             ->select('categories.id')
             ->join('category_descriptions', 'category_descriptions.category_id', '=', 'categories.id')
-            ->whereRaw('LOWER(category_descriptions.name) = ?', [$normalized_category_name])
+            ->whereRaw('LOWER(name) = ?', [$normalized_category_name])
             ->when(
                 $parent_category_id === null,
                 static fn (Builder $builder): Builder => $builder->whereNull('categories.parent_id'),
@@ -168,7 +168,7 @@ class Category extends Model
                 $shop_language_id > 0,
                 static fn (Builder $builder): Builder => $builder
                     ->orderByRaw(
-                        'CASE WHEN category_descriptions.shop_language_id = ? THEN 0 ELSE 1 END',
+                        'CASE WHEN shop_language_id = ? THEN 0 ELSE 1 END',
                         [$shop_language_id]
                     )
             )

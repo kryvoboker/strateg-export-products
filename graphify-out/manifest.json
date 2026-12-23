@@ -708,122 +708,122 @@
     "semantic_hash": ""
   },
   "app-code/app/app/Models/Attributes/Attribute.php": {
-    "mtime": 1798043936.496249,
-    "seen": 1798044216.176067,
+    "mtime": 1798044323.6290529,
+    "seen": 1798044773.8432539,
     "ast_hash": "2d0f6149e6ded62ca95f9bedca4ca334",
     "semantic_hash": ""
   },
   "app-code/app/app/Models/Attributes/AttributeDescription.php": {
-    "mtime": 1798043936.4976215,
-    "seen": 1798044216.176068,
+    "mtime": 1798044323.6293921,
+    "seen": 1798044773.843255,
     "ast_hash": "1a85349a5c8b5ff93bb81ecfb43c58a9",
     "semantic_hash": ""
   },
   "app-code/app/app/Models/Attributes/AttributeShop.php": {
-    "mtime": 1798043936.4988074,
-    "seen": 1798044216.176069,
+    "mtime": 1798044323.6293921,
+    "seen": 1798044773.8432555,
     "ast_hash": "f3a44e607dfd460e1f8a93b8b8f38f8e",
     "semantic_hash": ""
   },
   "app-code/app/app/Models/Brands/Brand.php": {
-    "mtime": 1798043936.496352,
-    "seen": 1798044216.17607,
+    "mtime": 1798044323.6293921,
+    "seen": 1798044773.8432562,
     "ast_hash": "cdd54edfbc743443f07845203db2e2d7",
     "semantic_hash": ""
   },
   "app-code/app/app/Models/Brands/BrandDescription.php": {
-    "mtime": 1798043936.497804,
-    "seen": 1798044216.1760705,
+    "mtime": 1798044323.6293921,
+    "seen": 1798044773.843257,
     "ast_hash": "49c4c4d8c7f9b9a66403b192b195784f",
     "semantic_hash": ""
   },
   "app-code/app/app/Models/Brands/BrandShop.php": {
-    "mtime": 1798043936.4978929,
-    "seen": 1798044216.1760712,
+    "mtime": 1798044323.6293921,
+    "seen": 1798044773.8432574,
     "ast_hash": "14061b7843cde4380d018465fca3f692",
     "semantic_hash": ""
   },
   "app-code/app/app/Models/Categories/Category.php": {
-    "mtime": 1798043963.7405906,
-    "seen": 1798044216.176072,
-    "ast_hash": "f6be1834ff4a4438f9e03f449f142c86",
+    "mtime": 1798044736.4609272,
+    "seen": 1798044773.8432581,
+    "ast_hash": "fcce10dbead9e9f843ba27b2704ea9d2",
     "semantic_hash": ""
   },
   "app-code/app/app/Models/Categories/CategoryDescription.php": {
-    "mtime": 1798044014.2257338,
-    "seen": 1798044216.1760724,
+    "mtime": 1798044323.6293921,
+    "seen": 1798044773.843259,
     "ast_hash": "2e4b165254035cdfbc200480eb456a81",
     "semantic_hash": ""
   },
   "app-code/app/app/Models/Categories/CategoryProduct.php": {
-    "mtime": 1798043936.498904,
-    "seen": 1798044216.1760733,
+    "mtime": 1798044323.6293921,
+    "seen": 1798044773.8432596,
     "ast_hash": "749a5579017c29c7d8db656f7b18e80a",
     "semantic_hash": ""
   },
   "app-code/app/app/Models/Categories/CategoryShop.php": {
-    "mtime": 1798043936.4988563,
-    "seen": 1798044216.1760738,
+    "mtime": 1798044323.6293921,
+    "seen": 1798044773.84326,
     "ast_hash": "120066f556b4023e0c1d7a532859f32f",
     "semantic_hash": ""
   },
   "app-code/app/app/Models/Manufacturers/Manufacturer.php": {
-    "mtime": 1798043936.4966357,
-    "seen": 1798044216.1760743,
+    "mtime": 1798044323.6293921,
+    "seen": 1798044773.843261,
     "ast_hash": "27abd7fa019f0fe2f2998dc0f117a809",
     "semantic_hash": ""
   },
   "app-code/app/app/Models/Manufacturers/ManufacturerDescription.php": {
-    "mtime": 1798043936.4980187,
-    "seen": 1798044216.176075,
+    "mtime": 1798044323.6293921,
+    "seen": 1798044773.8432634,
     "ast_hash": "4d49b1fad13a02c257abc56ff415472c",
     "semantic_hash": ""
   },
   "app-code/app/app/Models/Manufacturers/ManufacturerShop.php": {
-    "mtime": 1798043936.4980786,
-    "seen": 1798044216.1760755,
+    "mtime": 1798044323.6293921,
+    "seen": 1798044773.843264,
     "ast_hash": "bb1cf57d3d5ed56048611326b5497e0a",
     "semantic_hash": ""
   },
   "app-code/app/app/Models/Products/Deletes/ProductDeleteBatch.php": {
-    "mtime": 1798043963.7407715,
-    "seen": 1798044216.176076,
+    "mtime": 1798044323.6293921,
+    "seen": 1798044773.8432646,
     "ast_hash": "4e85681d13bc52fab91b533b4e3f8a25",
     "semantic_hash": ""
   },
   "app-code/app/app/Models/Products/Deletes/ProductDeleteItem.php": {
-    "mtime": 1798043963.741128,
-    "seen": 1798044216.1760767,
+    "mtime": 1798044323.6293921,
+    "seen": 1798044773.843265,
     "ast_hash": "a9359e57f976b1f06d064cd8b2e55d87",
     "semantic_hash": ""
   },
   "app-code/app/app/Models/Products/Exports/ProductExportItem.php": {
-    "mtime": 1798043963.7411995,
-    "seen": 1798044216.1760774,
+    "mtime": 1798044323.6293921,
+    "seen": 1798044773.8432658,
     "ast_hash": "34fc6594e23cdd9466b7b8241bbcae03",
     "semantic_hash": ""
   },
   "app-code/app/app/Models/Products/Imports/ProductImportBatch.php": {
-    "mtime": 1798043963.7414181,
-    "seen": 1798044216.1760778,
+    "mtime": 1798044323.6293921,
+    "seen": 1798044773.8432665,
     "ast_hash": "5355a252bef79288206190b4f313d951",
     "semantic_hash": ""
   },
   "app-code/app/app/Models/Products/Imports/ProductImportItem.php": {
-    "mtime": 1798043963.7414718,
-    "seen": 1798044216.1760783,
+    "mtime": 1798044323.6293921,
+    "seen": 1798044773.843267,
     "ast_hash": "f7f7de34d1efbad2e2cf76b3d02cf543",
     "semantic_hash": ""
   },
   "app-code/app/app/Models/Products/Product.php": {
-    "mtime": 1798043963.7415302,
-    "seen": 1798044216.176079,
+    "mtime": 1798044323.630392,
+    "seen": 1798044773.8432677,
     "ast_hash": "c843af3ce5459638d5f416f4567e2cbd",
     "semantic_hash": ""
   },
   "app-code/app/app/Models/Products/ProductBackups.php": {
-    "mtime": 1798043963.7416012,
-    "seen": 1798044216.1760795,
+    "mtime": 1798044323.630392,
+    "seen": 1798044773.8432684,
     "ast_hash": "2a7e2c7714faa0f6cefd82e1bd3eca7f",
     "semantic_hash": ""
   },
@@ -846,8 +846,8 @@
     "semantic_hash": ""
   },
   "app-code/app/app/Models/Products/ProductShop.php": {
-    "mtime": 1798043978.5252519,
-    "seen": 1798044216.1760826,
+    "mtime": 1798044323.630392,
+    "seen": 1798044773.843271,
     "ast_hash": "877d9215489ca08df742ec8586d3a22b",
     "semantic_hash": ""
   },
@@ -858,8 +858,8 @@
     "semantic_hash": ""
   },
   "app-code/app/app/Models/Products/ProductToAttribute.php": {
-    "mtime": 1798043936.4989548,
-    "seen": 1798044216.176084,
+    "mtime": 1798044323.630392,
+    "seen": 1798044773.843272,
     "ast_hash": "7625fb73a6da8418c52c5741de138a74",
     "semantic_hash": ""
   },
@@ -870,14 +870,14 @@
     "semantic_hash": ""
   },
   "app-code/app/app/Models/Products/Updates/ProductUpdateBatch.php": {
-    "mtime": 1798043963.7408893,
-    "seen": 1798044216.176085,
+    "mtime": 1798044323.630392,
+    "seen": 1798044773.843273,
     "ast_hash": "f39e6ef82344539e310af41dcf7260d4",
     "semantic_hash": ""
   },
   "app-code/app/app/Models/Products/Updates/ProductUpdateItem.php": {
-    "mtime": 1798044014.22584,
-    "seen": 1798044216.1760855,
+    "mtime": 1798044323.630392,
+    "seen": 1798044773.8432734,
     "ast_hash": "cb2cfa11b4c71e65e1c8f19f106a1407",
     "semantic_hash": ""
   },
@@ -888,14 +888,14 @@
     "semantic_hash": ""
   },
   "app-code/app/app/Models/Shops/Shop.php": {
-    "mtime": 1798043978.5253644,
-    "seen": 1798044216.1760871,
+    "mtime": 1798044323.630392,
+    "seen": 1798044773.843275,
     "ast_hash": "ad72a351f832e59772cba80c2251700a",
     "semantic_hash": ""
   },
   "app-code/app/app/Models/Shops/ShopLanguage.php": {
-    "mtime": 1798043978.525468,
-    "seen": 1798044216.1760876,
+    "mtime": 1798044323.630392,
+    "seen": 1798044773.8432758,
     "ast_hash": "64de1e991af098ed87c9c38e5fa69782",
     "semantic_hash": ""
   },
@@ -912,8 +912,8 @@
     "semantic_hash": ""
   },
   "app-code/app/app/Models/Trait/DescriptionsTrait.php": {
-    "mtime": 1798044014.2258985,
-    "seen": 1798044216.1760895,
+    "mtime": 1798044323.630392,
+    "seen": 1798044773.8432772,
     "ast_hash": "e0c07a02775439cd0db510f7d896582e",
     "semantic_hash": ""
   },
@@ -924,8 +924,8 @@
     "semantic_hash": ""
   },
   "app-code/app/app/Models/Users/User.php": {
-    "mtime": 1798043978.525596,
-    "seen": 1798044216.176091,
+    "mtime": 1798044323.630392,
+    "seen": 1798044773.8432784,
     "ast_hash": "957e584a6b22a32c8716073f6fb9d7de",
     "semantic_hash": ""
   },
@@ -2250,9 +2250,9 @@
     "semantic_hash": ""
   },
   "app-code/app/tests/Unit/Models/ModelReadMethodsTest.php": {
-    "mtime": 1798044192.8555984,
-    "seen": 1798044216.1762311,
-    "ast_hash": "7cfc7df144b302ae4f2f291280c723ec",
+    "mtime": 1798044722.7178023,
+    "seen": 1798044773.843394,
+    "ast_hash": "5161c15a6149ef1203b133fca2f06f53",
     "semantic_hash": ""
   }
 }

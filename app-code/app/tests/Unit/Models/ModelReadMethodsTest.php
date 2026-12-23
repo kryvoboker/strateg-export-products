@@ -67,6 +67,11 @@ class ModelReadMethodsTest extends TestCase
     {
         parent::setUp();
 
+        $this->createTables();
+    }
+
+    private function createTables(): void
+    {
         foreach (self::TABLES as $table_name => $columns) {
             Schema::dropIfExists($table_name);
             Schema::create($table_name, static function (Blueprint $table) use ($columns): void {
@@ -147,6 +152,29 @@ class ModelReadMethodsTest extends TestCase
         self::assertSame(2, CategoryDescription::findCategoryIdByParentAndName(null, ' TOYS '));
         self::assertSame(3, CategoryDescription::findCategoryIdByParentAndName(1, 'Toys'));
         self::assertNull(CategoryDescription::findCategoryIdByParentAndName(2, 'Toys'));
+    }
+
+    public function test_category_lookup_for_language_works_with_a_table_prefix(): void
+    {
+        DB::connection()->setTablePrefix('spme_');
+        $this->createTables();
+
+        DB::table('categories')->insert([
+            ['id' => 1, 'parent_id' => null],
+            ['id' => 2, 'parent_id' => null],
+            ['id' => 3, 'parent_id' => 1],
+        ]);
+        DB::table('category_descriptions')->insert([
+            ['category_id' => 1, 'shop_language_id' => 5, 'name' => 'Toys'],
+            ['category_id' => 2, 'shop_language_id' => 6, 'name' => 'toys'],
+            ['category_id' => 3, 'shop_language_id' => 5, 'name' => 'Toys'],
+        ]);
+
+        self::assertSame(1, Category::findCategoryIdByParentAndNameForLanguage(null, ' TOYS ', 5));
+        self::assertSame(2, Category::findCategoryIdByParentAndNameForLanguage(null, 'Toys', 6));
+        self::assertSame(1, Category::findCategoryIdByParentAndNameForLanguage(null, 'Toys', 0));
+        self::assertSame(3, Category::findCategoryIdByParentAndNameForLanguage(1, 'Toys', 6));
+        self::assertNull(Category::findCategoryIdByParentAndNameForLanguage(2, 'Toys', 5));
     }
 
     public function test_category_description_upsert_trims_the_name(): void
