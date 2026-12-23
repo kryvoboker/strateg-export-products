@@ -15,6 +15,7 @@ Durable decision history. Path pattern: `docs/adr/<YYYY>/<MM>/<NNNN>-<short-titl
 | [0007](2026/12/0007-redis-cache-and-lock-store.md)                  | 2026-12-14 | Accepted | Redis as the dev cache and lock store, without persistence |
 | [0008](2026/12/0008-worktree-scripts.md)                            | 2026-12-21 | Accepted | Worktree scripts; every worktree in `.worktrees/` |
 | [0009](2026/12/0009-mailpit-dev-mail.md)                            | 2026-12-21 | Accepted | Mailpit as the dev mail catcher, no relay, no persistence |
+| [0010](2026/12/0010-agent-network.md)                               | 2026-12-23 | Accepted | Internal agent network without internet or host access |
 
 ## See Also
 

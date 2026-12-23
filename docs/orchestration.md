@@ -2,7 +2,7 @@
 
 # Orchestration: Strateg Export Products Bindings
 
-Agents that split work into slices and hand them to subagents follow the shared rules in `~/.agents/docs/orchestration.md` (outside this repository): when to orchestrate, the implementer, tester and reviewer roles, task class, model and effort, the plan, branches, briefs, reports and merges. This page holds only what Strateg Export Products binds or adds (shared section 11). Decisions: [ADR 0005](adr/2026/12/0005-subagent-orchestration-bindings.md), [ADR 0008](adr/2026/12/0008-worktree-scripts.md) (worktree scripts).
+Agents that split work into slices and hand them to subagents follow the shared rules in `~/.agents/docs/orchestration.md` (outside this repository): when to orchestrate, the implementer, tester and reviewer roles, task class, model and effort, the plan, branches, briefs, reports and merges. This page holds only what Strateg Export Products binds or adds (shared section 11). Decisions: [ADR 0005](adr/2026/12/0005-subagent-orchestration-bindings.md), [ADR 0008](adr/2026/12/0008-worktree-scripts.md) (worktree scripts), [ADR 0010](adr/2026/12/0010-agent-network.md) (agent network).
 
 > **Prerequisites.** The agent environment below needs the Redis cache, mailpit, the internal agent network and the agent databases (Beads epic `strateg-export-products-6vt`). Until all of them are in place, the orchestrator does not start subagents for application code.
 
@@ -16,7 +16,7 @@ Placeholders used below:
 | `<wt>` | `<root>/.worktrees/<id>` (the slice worktree, git-ignored through `.gitignore`); no worktree of this project lives anywhere else |
 | `<work>` | `<root>/.worktrees/.work/<id>` (the slice folder: `test.env`, `run.env`, `storage/`; git-ignored with `.worktrees/`) |
 | `<app>` | `/var/webroot/sites/export-products.strateg.ua` (paths inside the container) |
-| `<net>` | `strateg-export-agents-net` (internal Docker network, no internet egress) |
+| `<net>` | `strateg-export-agents-net` (internal Docker network, no internet and no host access) |
 
 ## Agents
 
@@ -84,7 +84,7 @@ Each running slice gets one slot `<n>`. Nothing in a slot is shared with another
 | Mail | Sender and test recipients `agent-<n>@agents.test` | The project mailpit; agents read their own messages by address through its API |
 | Test shop | Only products the agent creates, with model and SKU prefix `AGENT<n>-` | The running `dev.strateg.ua` shop, reached through `<net>` |
 | Storage | `<work>/storage` | — |
-| Network | — | `<net>`: PostgreSQL, Redis, mailpit and `dev.strateg.ua` only, no internet: no production shops, AI providers or Google APIs |
+| Network | — | `<net>`: PostgreSQL, Redis, mailpit and `dev.strateg.ua` only, no internet and no host ports: no production shops, AI providers or Google APIs. The shop is `http://dev-strateg-nginx` there; the name `dev.strateg.ua` does not resolve |
 
 ### Rules for the shared test shop
 

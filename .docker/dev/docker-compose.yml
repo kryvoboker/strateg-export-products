@@ -148,6 +148,7 @@ services:
       - ALL # Removes Linux capabilities
     networks:
       - dev-strateg-export-products-net
+      - strateg-export-agents-net
 
   dev-strateg-export-products-redis:
     build:
@@ -188,6 +189,7 @@ services:
       - ALL # Removes Linux capabilities
     networks:
       - dev-strateg-export-products-net
+      - strateg-export-agents-net
 
   # Development-only mail catcher (ADR 0009): SMTP 1025 for php-fpm and cron, UI/API 8025 through Traefik
   dev-strateg-export-products-mailpit:
@@ -223,6 +225,7 @@ services:
       - ALL # Removes Linux capabilities
     networks:
       - dev-strateg-export-products-net
+      - strateg-export-agents-net
       - traefik-network
 
 networks:
@@ -232,5 +235,10 @@ networks:
     external: true
   dev-strateg-export-products-net:
     name: dev-strateg-export-products-net
+    driver: bridge
+    external: true
+  # Agent containers only: no internet and no host access (ADR 0010)
+  strateg-export-agents-net:
+    name: strateg-export-agents-net
     driver: bridge
     external: true

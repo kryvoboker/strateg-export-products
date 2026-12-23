@@ -26,6 +26,10 @@ Before the first start with Redis, the developer:
 2. Sets `CACHE_STORE=redis`, `REDIS_HOST=dev-strateg-export-products-redis`, `REDIS_PORT=6379`, `REDIS_USERNAME`, `REDIS_PASSWORD`, `REDIS_DB=0` and `REDIS_CACHE_DB=1` in `.docker/dev/env/.env` ([Configuration](../configuration.md#cache-and-locks)).
 3. Runs `make build-dev` and `make up-dev`. When the stack already runs on the `database` store, follow the switchover in [Deployment](../deployment.md#redis-cache-and-lock-store) instead.
 
+Before the first start with the agent network ([ADR 0010](../adr/2026/12/0010-agent-network.md)), the developer creates it once; Compose treats it as external and `up` fails while it is missing:
+
+    docker network create --driver bridge --internal --opt com.docker.network.bridge.gateway_mode_ipv4=isolated strateg-export-agents-net
+
 Before the first start with Mailpit, the developer adds `127.0.0.1 mailpit.dev.strateg-export-products.com` to `/etc/hosts`, sets `MAIL_MAILER=smtp`, `MAIL_HOST=dev-strateg-export-products-mailpit` and `MAIL_PORT=1025` in `.docker/dev/env/.env` (no quotes, [Configuration](../configuration.md#mail)), then runs `docker compose -f .docker/dev/docker-compose.yml up -d --build dev-strateg-export-products-mailpit` and recreates `php-fpm` and `cron` with `docker compose -f .docker/dev/docker-compose.yml up -d dev-strateg-export-products-php-fpm dev-strateg-export-products-cron` (`docker compose restart` does not re-read `env_file`).
 
 Run application commands inside the PHP container:
