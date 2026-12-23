@@ -18,6 +18,7 @@ Durable decision history. Path pattern: `docs/adr/<YYYY>/<MM>/<NNNN>-<short-titl
 | [0010](2026/12/0010-agent-network.md)                               | 2026-12-23 | Accepted | Internal agent network without internet or host access |
 | [0011](2026/12/0011-agent-container-script.md)                      | 2026-12-23 | Accepted | `worktree-run.sh`: one PHP command in the slot agent container |
 | [0012](2026/12/0012-agent-commit-script.md)                         | 2026-12-23 | Accepted | `worktree-commit.sh`: agents commit named files on the slice branch |
+| [0013](2026/12/0013-block-sdk-clients-in-tests.md)                  | 2026-12-23 | Accepted | `Tests\TestCase` blocks unfaked OpenAI, Google Sheets and Telegram calls |
 
 ## See Also
 

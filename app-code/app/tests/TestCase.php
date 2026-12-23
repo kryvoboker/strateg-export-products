@@ -4,8 +4,17 @@ declare(strict_types=1);
 
 namespace Tests;
 
+use GuzzleHttp\Client as GuzzleClient;
+use GuzzleHttp\HandlerStack;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Illuminate\Http\Client\StrayRequestException;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Http;
+use Longman\TelegramBot\Request as TelegramRequest;
+use OpenAI;
+use OpenAI\Client as OpenAiClient;
+use Psr\Http\Message\RequestInterface;
+use Revolution\Google\Client\GoogleApiClient;
 
 abstract class TestCase extends BaseTestCase
 {
@@ -29,7 +38,43 @@ abstract class TestCase extends BaseTestCase
 
         if (! $this->requiresLiveServices()) {
             Http::preventStrayRequests();
+            $this->preventStraySdkRequests();
         }
+    }
+
+    /**
+     * SDK clients bring their own Guzzle client, which Http::preventStrayRequests() does not see (ADR 0013).
+     * A test that needs one of them binds or sets its own fake after parent::setUp().
+     */
+    private function preventStraySdkRequests(): void
+    {
+        $this->app->singleton(
+            OpenAiClient::class,
+            fn (): OpenAiClient => OpenAI::factory()->withApiKey('test')->withHttpClient($this->blockedHttpClient())->make(),
+        );
+
+        // Without the service account: its credentials would look for the Google metadata server through another client.
+        $this->app->scoped(GoogleApiClient::class, function (): GoogleApiClient {
+            $google = new GoogleApiClient(Arr::except((array) config('google'), 'service'));
+            $google->getClient()->setHttpClient($this->blockedHttpClient());
+
+            return $google;
+        });
+
+        TelegramRequest::setClient($this->blockedHttpClient('https://api.telegram.org'));
+    }
+
+    private function blockedHttpClient(string $base_uri = ''): GuzzleClient
+    {
+        return new GuzzleClient([
+            'base_uri' => $base_uri,
+            'handler'  => HandlerStack::create(static function (RequestInterface $request): never {
+                // Google puts its API key in the query, Telegram its bot token in the path.
+                $url = (string) $request->getUri()->withQuery('');
+
+                throw new StrayRequestException((string) preg_replace('~/bot[^/]+~', '/bot***', $url));
+            }),
+        ]);
     }
 
     /**

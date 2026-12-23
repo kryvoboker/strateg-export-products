@@ -1926,15 +1926,15 @@
     "semantic_hash": ""
   },
   "app-code/app/tests/Feature/ProductImports/SingleProductExportToShopOneLiveTest.php": {
-    "mtime": 1797268872.3642042,
-    "seen": 1797274310.6776376,
+    "mtime": 1797274705.65405,
+    "seen": 1798034526.8023705,
     "ast_hash": "159e46995b11238aa23676c151250ca5",
     "semantic_hash": ""
   },
   "app-code/app/tests/Feature/ProductImports/ViewProductImportBatchItemsPageTest.php": {
-    "mtime": 1797259288.8255463,
-    "seen": 1797274310.677638,
-    "ast_hash": "60f6af8f224e0ad619771b2846c418bd",
+    "mtime": 1798021503.1031187,
+    "seen": 1798034526.8023715,
+    "ast_hash": "a816696f42c29338953f7605aa6ddb8f",
     "semantic_hash": ""
   },
   "app-code/app/tests/Feature/Products/ProductExportRecoveryServiceTest.php": {
@@ -1944,9 +1944,9 @@
     "semantic_hash": ""
   },
   "app-code/app/tests/TestCase.php": {
-    "mtime": 1797273899.1033578,
-    "seen": 1797274310.6776392,
-    "ast_hash": "e7def3c761df19187d7d940618d671c6",
+    "mtime": 1798034419.89918,
+    "seen": 1798034526.8023732,
+    "ast_hash": "05be9c5197bab983b9432a5ba326026e",
     "semantic_hash": ""
   },
   "app-code/app/tests/Unit/Catalog/EditProductApiSaveSanitizationTest.php": {
@@ -2226,9 +2226,15 @@
     "semantic_hash": ""
   },
   "app-code/app/tests/Unit/TestIsolationGuardTest.php": {
-    "mtime": 1797273839.6562936,
-    "seen": 1797274310.6776617,
+    "mtime": 1797274705.65405,
+    "seen": 1798034526.8024023,
     "ast_hash": "f4c746201a620223b9c709583fc2491b",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Unit/SdkClientGuardTest.php": {
+    "mtime": 1798034473.8831203,
+    "seen": 1798034526.8023922,
+    "ast_hash": "25b931fbeb2c852eacb2607243028a22",
     "semantic_hash": ""
   }
 }
