@@ -27,7 +27,7 @@ Excel / Google Sheets / Admin form
        Remote shop product
 ```
 
-Every long-running operation is represented by a batch and item model. Jobs update item status and the parent batch counters. Failures are kept in the item error message and in the batch error audit metadata, with a detailed snapshot stored on the public storage disk.
+Every long-running operation is represented by a batch and item model. Jobs update item status and the parent batch counters. Failures are kept in the item error message and in the batch error audit metadata, with a detailed snapshot stored on the private storage disk.
 
 ## Import and create products
 
@@ -104,7 +104,9 @@ The scheduled stale-export recovery checks aged queued or processing items again
 
 Items with no corresponding queue job are marked failed for operator review. An item recovered from `processing` is explicitly recorded as having an unknown remote outcome; a missing queued job is recorded separately. Recovery never re-dispatches an export. Inspect the item error and remote shop before using the existing retry action. The batch status and queued, processing, exported, failed, and total counters are recalculated from persisted item records. The `products:recover-stale-exports` command is also available for an operator to inspect its recovery count.
 
-Use the batch counters and item records as the operational source of truth. Check `options.last_error`, `options.error_log_path`, and the linked error-log snapshot when a batch is partially or fully failed.
+An import row with mismatched attribute pairs fails on its own: the batch ends `partial_failed`, or `failed` when every row failed. Any other row exception stops the whole import.
+
+Use the batch counters and item records as the operational source of truth. Check `options.last_error`, `options.error_log_path`, and the error log when a batch is partially or fully failed. A signed-in user downloads the error log in the admin panel, from the batch page or from the error log column of the batch list; it has no public address.
 
 ## See Also
 

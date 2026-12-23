@@ -76,8 +76,6 @@ class ProductUpdateBatchResource extends Resource
                                     ->placeholder(__('admin/product_imports/batches.columns.empty_value')),
                                 TextEntry::make('options.error_log_path')
                                     ->label(__('admin/product_imports/batches.columns.error_log'))
-                                    ->url(fn (ProductUpdateBatch $record): ?string => $record->getErrorLogUrl())
-                                    ->openUrlInNewTab()
                                     ->formatStateUsing(fn (mixed $state, ProductUpdateBatch $record): string => $record->getErrorLogFileName() ?? __('admin/product_imports/batches.columns.empty_value'))
                                     ->placeholder(__('admin/product_imports/batches.columns.empty_value')),
                                 TextEntry::make('created_at')

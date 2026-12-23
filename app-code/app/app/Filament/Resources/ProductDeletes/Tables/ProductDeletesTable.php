@@ -6,6 +6,7 @@ namespace App\Filament\Resources\ProductDeletes\Tables;
 
 use App\Enums\Product\Delete\ProductDeleteBatchesSourceTypeEnum;
 use App\Enums\Product\Delete\ProductDeleteBatchesStatusEnum;
+use App\Filament\Actions\DownloadBatchErrorLogAction;
 use App\Filament\Resources\ProductDeletes\ProductDeleteResource;
 use App\Models\Products\Deletes\ProductDeleteBatch;
 use App\Supports\Services\Products\ProductDeleteQueueService;
@@ -53,8 +54,8 @@ class ProductDeletesTable
                 TextColumn::make('options.error_log_path')
                     ->label(__('admin/product_imports/batches.columns.error_log'))
                     ->toggleable(isToggledHiddenByDefault: true)
-                    ->url(fn (ProductDeleteBatch $record): ?string => $record->getErrorLogUrl())
-                    ->openUrlInNewTab()
+                    ->action(DownloadBatchErrorLogAction::make())
+                    ->disabledClick(fn (ProductDeleteBatch $record): bool => ! $record->hasErrorLog())
                     ->formatStateUsing(fn (mixed $state, ProductDeleteBatch $record): string => $record->getErrorLogFileName() ?? __('admin/product_imports/batches.columns.empty_value')),
                 TextColumn::make('created_at')
                     ->label(__('admin/default.columns.created_at'))

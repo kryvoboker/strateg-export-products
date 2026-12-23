@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\ProductUpdates\Pages;
 
+use App\Filament\Actions\DownloadBatchErrorLogAction;
 use App\Filament\Resources\ProductUpdates\ProductUpdateBatchResource;
 use App\Models\Products\Updates\ProductUpdateBatch;
 use Filament\Actions\Action;
@@ -15,11 +16,8 @@ class ViewProductUpdateBatch extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('downloadErrorLog')
-                ->label(__('admin/product_updates/batches.actions.download_error_log'))
-                ->visible(fn (): bool => $this->getTypedRecord()->hasErrorLog())
-                ->url(fn (): ?string => $this->getTypedRecord()->getErrorLogUrl())
-                ->openUrlInNewTab(),
+            DownloadBatchErrorLogAction::make()
+                ->label(__('admin/product_updates/batches.actions.download_error_log')),
             Action::make('back')
                 ->label(__('actions.close'))
                 ->url(static::getResource()::getUrl('index')),

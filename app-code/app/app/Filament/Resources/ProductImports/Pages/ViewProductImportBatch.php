@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\ProductImports\Pages;
 
+use App\Filament\Actions\DownloadBatchErrorLogAction;
 use App\Filament\Resources\ProductImports\ProductImportBatchResource;
 use App\Models\Products\Imports\ProductImportBatch;
 use Filament\Actions\Action;
@@ -15,11 +16,7 @@ class ViewProductImportBatch extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('downloadErrorLog')
-                ->label(__('admin/product_imports/batches.actions.download_error_log'))
-                ->visible(fn (): bool => $this->getTypedRecord()->hasErrorLog())
-                ->url(fn (): ?string => $this->getTypedRecord()->getErrorLogUrl())
-                ->openUrlInNewTab(),
+            DownloadBatchErrorLogAction::make(),
             Action::make('back')
                 ->label(__('actions.close'))
                 ->url(static::getResource()::getUrl('index')),

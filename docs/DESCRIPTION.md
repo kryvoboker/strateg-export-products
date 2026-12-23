@@ -95,7 +95,7 @@ Code owners for each workflow are listed in the [Architecture module map](ARCHIT
   - concise metadata in batch `options`:
     - `last_error`
     - `error_log_path`
-  - full human-readable snapshot file on the public storage disk under `storage/app/public/logs/product-batches/...`
+  - full human-readable snapshot file on the private storage disk under `storage/app/private/logs/product-batches/...`, downloaded in the admin panel
 - `ProductBatchErrorAuditService` is the shared owner of these snapshots.
 
 ### Shop Binding And Remote IDs

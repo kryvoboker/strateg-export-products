@@ -6,6 +6,7 @@ namespace App\Filament\Resources\ProductUpdates\Tables;
 
 use App\Enums\Product\Update\ProductUpdateBatchesSourceTypeEnum;
 use App\Enums\Product\Update\ProductUpdateBatchesStatusEnum;
+use App\Filament\Actions\DownloadBatchErrorLogAction;
 use App\Filament\Resources\ProductUpdates\ProductUpdateBatchResource;
 use App\Models\Products\Updates\ProductUpdateBatch;
 use App\Models\Shops\Shop;
@@ -63,8 +64,8 @@ class ProductUpdateBatchesTable
                 TextColumn::make('options.error_log_path')
                     ->label(__('admin/product_imports/batches.columns.error_log'))
                     ->toggleable(isToggledHiddenByDefault: true)
-                    ->url(fn (ProductUpdateBatch $record): ?string => $record->getErrorLogUrl())
-                    ->openUrlInNewTab()
+                    ->action(DownloadBatchErrorLogAction::make())
+                    ->disabledClick(fn (ProductUpdateBatch $record): bool => ! $record->hasErrorLog())
                     ->formatStateUsing(fn (mixed $state, ProductUpdateBatch $record): string => $record->getErrorLogFileName() ?? __('admin/product_imports/batches.columns.empty_value')),
                 TextColumn::make('created_at')
                     ->label(__('admin/default.columns.created_at'))

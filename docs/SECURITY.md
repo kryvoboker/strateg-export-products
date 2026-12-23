@@ -15,7 +15,7 @@ An internal admin application. It stores credentials for external shops, calls r
 | Shop API usernames         | `spme_shops.options.api_username`                     |                                                          |
 | Environment secrets        | `.docker/dev/env/`, `app-code/app/.env`               | DB, OpenAI, Google Sheets, Telegram credentials          |
 | Product backups            | `spme_product_backups.payload`                        | Full product snapshots                                   |
-| Batch error logs           | `storage/app/public/logs/product-batches/`            | Public disk; must not contain secrets                    |
+| Batch error logs           | `storage/app/private/logs/product-batches/`           | Private disk, downloaded in the panel; no secrets        |
 
 ## Rules
 

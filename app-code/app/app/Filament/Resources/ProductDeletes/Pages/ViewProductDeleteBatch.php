@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\ProductDeletes\Pages;
 
+use App\Filament\Actions\DownloadBatchErrorLogAction;
 use App\Filament\Resources\ProductDeletes\ProductDeleteResource;
 use App\Models\Products\Deletes\ProductDeleteBatch;
 use Filament\Actions\Action;
@@ -15,11 +16,8 @@ class ViewProductDeleteBatch extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('downloadErrorLog')
-                ->label(__('admin/product_deletes/batches.actions.download_error_log'))
-                ->visible(fn (): bool => $this->getTypedRecord()->hasErrorLog())
-                ->url(fn (): ?string => $this->getTypedRecord()->getErrorLogUrl())
-                ->openUrlInNewTab(),
+            DownloadBatchErrorLogAction::make()
+                ->label(__('admin/product_deletes/batches.actions.download_error_log')),
             Action::make('back')
                 ->label(__('actions.close'))
                 ->url(static::getResource()::getUrl('index')),

@@ -223,19 +223,21 @@ class ProcessProductImportBatchJob implements ShouldQueue
 
             $total_items = count($items_payloads);
 
-            $this->storeBatchItems((int) $batch->id, $items_payloads);
+            $failed_items = $this->storeBatchItems((int) $batch->id, $items_payloads);
+            $failed_rows += count($failed_items);
+            $failed_details = [...$failed_details, ...$failed_items];
 
             $batch_status = match (true) {
-                $total_items === 0 => ProductImportBatchesStatusEnum::FAILED,
-                $failed_rows > 0   => ProductImportBatchesStatusEnum::PARTIAL_FAILED,
-                default            => ProductImportBatchesStatusEnum::COMPLETED,
+                count($failed_items) === $total_items => ProductImportBatchesStatusEnum::FAILED,
+                $failed_rows > 0                      => ProductImportBatchesStatusEnum::PARTIAL_FAILED,
+                default                               => ProductImportBatchesStatusEnum::COMPLETED,
             };
 
             $audit_metadata = app(ProductBatchErrorAuditService::class)->syncImportBatchAudit(
                 $batch,
                 $failed_details,
                 null,
-                $batch_status === ProductImportBatchesStatusEnum::FAILED ? 'No import items were prepared for the batch' : null,
+                $total_items === 0 ? 'No import items were prepared for the batch' : null,
             );
 
             $batch->update([
@@ -903,10 +905,11 @@ class ProcessProductImportBatchJob implements ShouldQueue
 
     /**
      * @param  list<array<string, mixed>>  $items_payloads
+     * @return list<array<string, mixed>> details of the failed items
      *
      * @throws Throwable
      */
-    private function storeBatchItems(int $batch_id, array $items_payloads): void
+    private function storeBatchItems(int $batch_id, array $items_payloads): array
     {
         DB::transaction(function () use ($batch_id, $items_payloads): void {
             ProductImportItem::query()
@@ -938,19 +941,26 @@ class ProcessProductImportBatchJob implements ShouldQueue
             }
         });
 
-        $this->processRawBatchItems($batch_id);
+        return $this->processRawBatchItems($batch_id);
     }
 
-    private function processRawBatchItems(int $batch_id): void
+    /**
+     * @return list<array<string, mixed>> details of the failed items
+     *
+     * @throws Throwable
+     */
+    private function processRawBatchItems(int $batch_id): array
     {
+        $failed_details = [];
+
         ProductImportItem::query()
             ->where('product_import_batch_id', $batch_id)
             ->orderBy('id')
-            ->chunkById(200, function ($items): void {
+            ->chunkById(200, function ($items) use (&$failed_details): void {
                 foreach ($items as $item) {
-                    try {
-                        $payload = is_array($item->payload) ? $item->payload : [];
+                    $payload = is_array($item->payload) ? $item->payload : [];
 
+                    try {
                         $resolved_product_id = $this->createProductForImportPayload($item, $payload);
                         $normalized_payload  = $this->applyProductIdToPayload($payload, $resolved_product_id);
                         $this->persistProductRelatedData($resolved_product_id, $normalized_payload);
@@ -981,6 +991,14 @@ class ProcessProductImportBatchJob implements ShouldQueue
                         ]);
 
                         if ($exception instanceof ProductImportAttributePairsException) {
+                            $failed_details[] = [
+                                'item_id'     => (int) $item->id,
+                                'shop_id'     => Arr::get($payload, 'product.shop_id'),
+                                'row'         => Arr::get($payload, 'source_meta.row_number'),
+                                'source_path' => Arr::get($payload, 'source_meta.path'),
+                                'message'     => $item->error_message,
+                            ];
+
                             continue;
                         }
 
@@ -988,6 +1006,8 @@ class ProcessProductImportBatchJob implements ShouldQueue
                     }
                 }
             });
+
+        return $failed_details;
     }
 
     /**

@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Filament\Resources\ProductImports\Tables;
 
 use App\Enums\Product\Import\ProductImportBatchesStatusEnum;
+use App\Filament\Actions\DownloadBatchErrorLogAction;
 use App\Filament\Resources\ProductImports\ProductImportBatchResource;
 use App\Models\Products\Imports\ProductImportBatch;
 use App\Models\Shops\Shop;
+use App\Services\Products\ProductBatchErrorAuditService;
 use App\Services\Products\ProductExportQueueService;
 use App\Services\Products\ProductShopBindingQueueService;
 use Filament\Actions\Action;
@@ -96,8 +98,8 @@ class ProductImportBatchesTable
                 TextColumn::make('options.error_log_path')
                     ->label(__('admin/product_imports/batches.columns.error_log'))
                     ->toggleable(isToggledHiddenByDefault: true)
-                    ->url(fn (ProductImportBatch $record): ?string => $record->getErrorLogUrl())
-                    ->openUrlInNewTab()
+                    ->action(DownloadBatchErrorLogAction::make())
+                    ->disabledClick(fn (ProductImportBatch $record): bool => ! $record->hasErrorLog())
                     ->formatStateUsing(fn (mixed $state, ProductImportBatch $record): string => $record->getErrorLogFileName() ?? __('admin/product_imports/batches.columns.empty_value')),
                 TextColumn::make('created_at')
                     ->label(__('admin/default.columns.created_at'))
@@ -138,12 +140,8 @@ class ProductImportBatchesTable
                     ->url(fn (ProductImportBatch $record): ?string => $record->isProcessing()
                         ? null
                         : ProductImportBatchResource::getUrl('view', ['record' => $record])),
-                Action::make('downloadErrorLog')
-                    ->label(__('admin/product_imports/batches.actions.download_error_log'))
-                    ->icon(Heroicon::DocumentArrowDown)
-                    ->visible(fn (ProductImportBatch $record): bool => $record->hasErrorLog())
-                    ->url(fn (ProductImportBatch $record): ?string => $record->getErrorLogUrl())
-                    ->openUrlInNewTab(),
+                DownloadBatchErrorLogAction::make()
+                    ->icon(Heroicon::DocumentArrowDown),
                 Action::make('deleteErrorLog')
                     ->label(__('admin/product_imports/batches.actions.delete_error_log'))
                     ->icon(Heroicon::Trash)
@@ -163,8 +161,9 @@ class ProductImportBatchesTable
                         }
 
                         $error_log_path = $record->getErrorLogPath();
-                        if ($error_log_path !== null && Storage::disk('public')->exists($error_log_path)) {
-                            Storage::disk('public')->delete($error_log_path);
+                        $error_log_disk = Storage::disk(ProductBatchErrorAuditService::ERROR_LOG_DISK);
+                        if ($error_log_path !== null && $error_log_disk->exists($error_log_path)) {
+                            $error_log_disk->delete($error_log_path);
                         }
 
                         $record->mergeOptions([

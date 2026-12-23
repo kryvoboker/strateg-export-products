@@ -239,7 +239,7 @@ The complete function and method inventory is maintained in [`docs/supports.md`]
 - `spme_*_batches` and `spme_*_items` tables are not audit noise. They are operational state and must stay accurate.
 - `spme_product_backups` is the source of truth for restore operations.
 - `options.last_error` + `options.error_log_path` on batch tables are the operator-facing error audit contract for import/update/delete preparation flows.
-- Detailed batch error text lives in a public storage snapshot (`storage/app/public/logs/product-batches/...`) written by `ProductBatchErrorAuditService`, not reconstructed ad hoc in Filament resources.
+- Detailed batch error text lives in a private storage snapshot (`storage/app/private/logs/product-batches/...`) written by `ProductBatchErrorAuditService` and downloaded through `DownloadBatchErrorLogAction` ([ADR 0014](adr/2026/12/0014-private-batch-error-files.md)), not reconstructed ad hoc in Filament resources.
 
 ## Investigation Guide
 

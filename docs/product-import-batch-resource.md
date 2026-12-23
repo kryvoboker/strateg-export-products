@@ -38,7 +38,8 @@ Export statuses: Not queued, Queued, Exporting, Exported, Export failed, and Par
 ## Main Actions
 
 - View result.
-- Download or delete the error log.
+- Download the error log, from the list or the view page. The action is shown only when the file exists.
+- Delete the error log (list only, and only the user who created the batch).
 - Bulk-link products to stores.
 - Bulk-export products to stores.
 - Retry failed exports.

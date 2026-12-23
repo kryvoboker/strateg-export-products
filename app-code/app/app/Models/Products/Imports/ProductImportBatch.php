@@ -7,6 +7,7 @@ namespace App\Models\Products\Imports;
 use App\Enums\Product\Import\ProductImportBatchesStatusEnum;
 use App\Models\Products\Exports\ProductExportItem;
 use App\Models\Users\User;
+use App\Services\Products\ProductBatchErrorAuditService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -108,7 +109,7 @@ class ProductImportBatch extends Model
     {
         $path = $this->getErrorLogPath();
 
-        return $path !== null && Storage::disk('public')->exists($path);
+        return $path !== null && Storage::disk(ProductBatchErrorAuditService::ERROR_LOG_DISK)->exists($path);
     }
 
     public function getErrorLogFileName(): ?string
@@ -116,12 +117,5 @@ class ProductImportBatch extends Model
         $path = $this->getErrorLogPath();
 
         return $path !== null ? basename($path) : null;
-    }
-
-    public function getErrorLogUrl(): ?string
-    {
-        $path = $this->getErrorLogPath();
-
-        return $path !== null ? Storage::disk('public')->url($path) : null;
     }
 }
