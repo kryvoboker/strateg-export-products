@@ -93,6 +93,8 @@ Restore has two scopes:
 
 Restore is available only when a valid, unused backup exists for the relevant product and shop context. The tuple `(product_id, shop_id, external_product_id)` identifies external snapshots.
 
+A remote restore returns the snapshot of the shop unchanged ([ADR 0021](adr/2026/12/0021-restore-sends-shop-snapshot.md)). The product in the shop gets everything the snapshot has, **including the old price and stock**. The local product does not change. When the shop reports a conflict, for example a model that another product uses now, the item fails with that message and the backup stays available.
+
 ## Status and audit behavior
 
 | Layer                      | Typical states                                                           | Stored in         |

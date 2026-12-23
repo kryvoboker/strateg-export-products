@@ -235,6 +235,112 @@ class ProcessCatalogProductRestoreItemJobTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_it_returns_the_shop_snapshot_unchanged(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake(['shop.example.test/api/restore' => Http::response(['product_id' => 555], 200)]);
+
+        $snapshot                       = '{"tables":{"ku_product":[{"product_id":555,"image":null,"name":"Лялька &amp; Ко"}],"ku_review":[]},"variant_product_ids":[]}';
+        [$update_item, $backup, $batch] = $this->createSnapshotRestore($snapshot);
+
+        (new ProcessCatalogProductRestoreItemJob((int) $update_item->id))->handle(app(ProductBackupRestoreService::class));
+
+        Http::assertSentCount(1);
+        Http::assertSent(static function (Request $request) use ($snapshot): bool {
+            parse_str($request->body(), $form);
+
+            return $form === [
+                'operation'           => 'restore',
+                'external_product_id' => '555',
+                'snapshot_version'    => '1',
+                'snapshot'            => $snapshot,
+                'snapshot_sha256'     => hash('sha256', $snapshot),
+            ];
+        });
+
+        $update_item->refresh();
+        self::assertSame(ProductUpdateItemsStatusEnum::SUCCESSED->value, (string) $update_item->status);
+        self::assertArrayNotHasKey('snapshot', $update_item->payload['request_payload']);
+        self::assertSame((int) $backup->id, $update_item->payload['backup_id']);
+        self::assertTrue((bool) $backup->refresh()->is_used);
+        self::assertSame(ProductUpdateBatchesStatusEnum::COMPLETED->value, (string) $batch->refresh()->status);
+    }
+
+    public function test_it_keeps_the_backup_when_the_shop_reports_a_conflict(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake(['shop.example.test/api/restore' => Http::response(['error' => 'The model "M-1" already belongs to product 777.'], 409)]);
+
+        [$update_item, $backup] = $this->createSnapshotRestore('{"tables":{}}');
+
+        (new ProcessCatalogProductRestoreItemJob((int) $update_item->id))->handle(app(ProductBackupRestoreService::class));
+
+        $update_item->refresh();
+        self::assertSame(ProductUpdateItemsStatusEnum::FAILED->value, (string) $update_item->status);
+        self::assertStringContainsString('already belongs to product 777', (string) $update_item->error_message);
+        self::assertFalse((bool) $backup->refresh()->is_used);
+    }
+
+    /**
+     * @return array{ProductUpdateItem, ProductBackups, ProductUpdateBatch}
+     */
+    private function createSnapshotRestore(string $snapshot): array
+    {
+        $batch = ProductUpdateBatch::query()->create([
+            'source_type' => 'Local Products',
+            'source_name' => 'catalog restore',
+            'status'      => ProductUpdateBatchesStatusEnum::NEW->value,
+            'total_items' => 1,
+            'options'     => [],
+        ]);
+        $shop = Shop::query()->create([
+            'name'      => 'Test Shop',
+            'type'      => 'custom',
+            'base_url'  => 'http://shop.example.test',
+            'is_active' => true,
+            'options'   => ['product_restore_endpoint' => '/api/restore'],
+        ]);
+        $product = Product::query()->create([
+            'product_import_item_id' => 30,
+            'model'                  => 'M-1',
+            'sku'                    => 'S-1',
+            'ean'                    => 'E-1',
+            'quantity'               => 1,
+            'minimum'                => 1,
+            'price'                  => 100,
+            'is_active'              => true,
+        ]);
+        ProductShop::query()->create([
+            'product_id'          => (int) $product->id,
+            'shop_id'             => (int) $shop->id,
+            'external_product_id' => 555,
+        ]);
+        $backup = ProductBackups::query()->create([
+            'backupable_type'     => Product::class,
+            'backupable_id'       => (int) $product->id,
+            'backup_source'       => 'external_api',
+            'backup_kind'         => 'external_product_snapshot',
+            'shop_id'             => (int) $shop->id,
+            'external_product_id' => '555',
+            'payload'             => [
+                'product_id'          => 555,
+                'external_product_id' => 555,
+                'snapshot_version'    => 1,
+                'snapshot'            => $snapshot,
+                'snapshot_sha256'     => hash('sha256', $snapshot),
+            ],
+            'is_used' => false,
+        ]);
+        $update_item = ProductUpdateItem::query()->create([
+            'product_update_batch_id' => (int) $batch->id,
+            'product_id'              => (int) $product->id,
+            'payload'                 => ['operation' => 'restore', 'shop_id' => (int) $shop->id, 'external_product_id' => 555],
+            'status'                  => ProductUpdateItemsStatusEnum::PROCESSING->value,
+        ]);
+
+        return [$update_item, $backup, $batch];
+    }
+
     private function recreateSchema(): void
     {
         Schema::dropIfExists('product_backups');

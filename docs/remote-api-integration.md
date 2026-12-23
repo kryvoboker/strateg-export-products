@@ -40,9 +40,11 @@ The update and delete jobs take the backup URL in this order ([ADR 0019](adr/202
 2. `part_api_url_backup_prods` in options;
 3. the shop field `part_api_url_backup_prods`.
 
-Without a backup URL an update or delete item fails before any request. The item also fails, and stores no backup, when the returned product ID differs from the `external_product_id` of the binding. The shop must implement the route: `dev.strateg.ua` has `api/product/import` and, on the branch `feat/shop-product-lifecycle-api`, `api/product/backup` and `api/product/update`; `delete` and `restore` do not exist there yet.
+Without a backup URL an update or delete item fails before any request. The item also fails, and stores no backup, when the returned product ID differs from the `external_product_id` of the binding. The shop must implement the route: `dev.strateg.ua` has `api/product/import` and, on the branch `feat/shop-product-lifecycle-api`, `api/product/backup`, `api/product/update` and `api/product/restore`; `delete` does not exist there yet.
 
 An update request names the fields to change in `update_directives[Sheet][field][action]` (`set` or `delete`); values come from the payload. Each changed list also needs `update_scopes[Sheet]`: `mode` is `replace` (the shop list becomes the payload list) or `rows` (the payload list has only the rows to write, `removed` has the rows to take away, all other rows stay). See [ADR 0020](adr/2026/12/0020-point-product-updates.md).
+
+A restore request returns `snapshot_version`, `snapshot` and `snapshot_sha256` exactly as the backup response had them. A backup without these fields is sent in the older form, as `backup_payload` with the full local product. See [ADR 0021](adr/2026/12/0021-restore-sends-shop-snapshot.md).
 
 For OpenCart-like shops, item jobs reuse the saved session token, obtain one when absent, and refresh and retry once when the response indicates an invalid token. A cache lock coordinates refreshes per shop. Responses containing a non-empty `error` or `warning` are treated as failures even when the HTTP status is successful. See [OpenCart API Token Lifecycle](opencart-api-token-lifecycle.md) for the authentication and retry details.
 

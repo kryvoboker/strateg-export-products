@@ -630,9 +630,9 @@
     "semantic_hash": ""
   },
   "app-code/app/app/Jobs/ProcessCatalogProductRestoreItemJob.php": {
-    "mtime": 1797259288.7992144,
-    "seen": 1797274310.6775155,
-    "ast_hash": "ab805ee515ea5822803b239b79c0f8d4",
+    "mtime": 1798056055.5255463,
+    "seen": 1798056058.6702368,
+    "ast_hash": "cb87a8ff3d67e8f3729a71db6b5088c1",
     "semantic_hash": ""
   },
   "app-code/app/app/Jobs/ProcessCategoryNameTranslationJob.php": {
@@ -1830,9 +1830,9 @@
     "semantic_hash": ""
   },
   "app-code/app/tests/Feature/Jobs/ProcessCatalogProductRestoreItemJobTest.php": {
-    "mtime": 1797259288.8240795,
-    "seen": 1797274310.67763,
-    "ast_hash": "69bb62cf56e7f69974b09c1185e48433",
+    "mtime": 1798056017.5236278,
+    "seen": 1798056058.670372,
+    "ast_hash": "6ed471b54f38c5c4507c73935e03fac7",
     "semantic_hash": ""
   },
   "app-code/app/tests/Feature/Jobs/ProcessProductDeleteItemJobTest.php": {

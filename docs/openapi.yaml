@@ -195,7 +195,9 @@ paths:
     post:
       tags: [Products]
       summary: Restore a product in the remote shop
-      description: Logical path mapped from product_restore_endpoint or part_api_url_restore_prods.
+      description: >-
+        Logical path mapped from product_restore_endpoint or part_api_url_restore_prods. The product returns to the
+        state of the backup, including its old price and stock.
       operationId: restoreProduct
       security:
         - bearerAuth: []
@@ -204,10 +206,10 @@ paths:
         content:
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/ProductOperationRequest'
+              $ref: '#/components/schemas/ProductRestoreRequest'
           application/json:
             schema:
-              $ref: '#/components/schemas/ProductOperationRequest'
+              $ref: '#/components/schemas/ProductRestoreRequest'
       responses:
         '200':
           description: Product restored
@@ -221,6 +223,12 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          description: The ID, model, EAN or SEO URL is used by another product, or a referenced row is gone
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '5XX':
           $ref: '#/components/responses/RemoteError'
 
@@ -312,6 +320,25 @@ components:
                     items:
                       type: object
                       additionalProperties: true
+    ProductRestoreRequest:
+      description: A shop that returned a snapshot gets it back. Other shops get the older form with backup_payload.
+      anyOf:
+        - type: object
+          required: [external_product_id, snapshot_version, snapshot, snapshot_sha256]
+          properties:
+            operation:
+              type: string
+              enum: [restore]
+            external_product_id:
+              type: integer
+            snapshot_version:
+              type: integer
+            snapshot:
+              type: string
+              description: The text of the backup response, unchanged
+            snapshot_sha256:
+              type: string
+        - $ref: '#/components/schemas/ProductOperationRequest'
     ProductOperationRequest:
       allOf:
         - $ref: '#/components/schemas/ProductIdentifierRequest'

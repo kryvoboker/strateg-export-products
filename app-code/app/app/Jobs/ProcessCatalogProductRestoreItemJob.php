@@ -40,7 +40,7 @@ class ProcessCatalogProductRestoreItemJob implements ShouldQueue
     use InteractsWithShopApi;
 
     /**
-     * Restore flow is intentionally full-payload only.
+     * For shops without their own snapshot format: the full local product goes with the backup.
      * For partial updates use ProcessProductUpdateItemJob.
      */
     private const string RESTORE_PAYLOAD_MODE = 'full';
@@ -118,24 +118,20 @@ class ProcessCatalogProductRestoreItemJob implements ShouldQueue
 
             $backup_payload = is_array($backup->payload) ? $backup->payload : [];
 
-            $product_payload = $this->buildRestoreProductPayload(
-                $product,
-                $shop_id,
-                $external_product_id,
-            );
-
-            $request_payload = [
-                ...$product_payload,
-                'payload_mode'        => self::RESTORE_PAYLOAD_MODE,
-                'operation'           => 'restore',
-                'shop_id'             => $shop_id,
-                'product_id'          => $product_id,
-                'external_product_id' => $external_product_id,
-                'backup_id'           => (int) $backup->id,
-                'backup_source'       => (string) ($backup->backup_source ?? ''),
-                'backup_kind'         => (string) ($backup->backup_kind ?? ''),
-                'backup_payload'      => $backup_payload,
-            ];
+            $request_payload = $this->isShopSnapshot($backup_payload)
+                ? $this->buildSnapshotRequestPayload($backup_payload, $external_product_id)
+                : [
+                    ...$this->buildRestoreProductPayload($product, $shop_id, $external_product_id),
+                    'payload_mode'        => self::RESTORE_PAYLOAD_MODE,
+                    'operation'           => 'restore',
+                    'shop_id'             => $shop_id,
+                    'product_id'          => $product_id,
+                    'external_product_id' => $external_product_id,
+                    'backup_id'           => (int) $backup->id,
+                    'backup_source'       => (string) ($backup->backup_source ?? ''),
+                    'backup_kind'         => (string) ($backup->backup_kind ?? ''),
+                    'backup_payload'      => $backup_payload,
+                ];
 
             $response = $this->sendRestoreRequest($shop, $request_payload);
             if (! $response->successful()) {
@@ -144,6 +140,9 @@ class ProcessCatalogProductRestoreItemJob implements ShouldQueue
 
             $backup->markAsUsed();
 
+            // The backup keeps the snapshot, so the two items do not store more copies of it.
+            $logged_request_payload = Arr::except($request_payload, ['snapshot']);
+
             $product_update_item->update([
                 'status'        => ProductUpdateItemsStatusEnum::SUCCESSED->value,
                 'error_message' => null,
@@ -151,7 +150,7 @@ class ProcessCatalogProductRestoreItemJob implements ShouldQueue
                 'payload'       => [
                     ...$payload,
                     'operation'       => 'restore',
-                    'request_payload' => $request_payload,
+                    'request_payload' => $logged_request_payload,
                     'response_status' => $response->status(),
                     'response_body'   => $this->truncateResponseBody($response->body()),
                     'backup_id'       => (int) $backup->id,
@@ -167,7 +166,7 @@ class ProcessCatalogProductRestoreItemJob implements ShouldQueue
                         ...(is_array($product_export_item->payload) ? $product_export_item->payload : []),
                         ...$payload,
                         'operation'       => 'restore',
-                        'request_payload' => $request_payload,
+                        'request_payload' => $logged_request_payload,
                         'response_status' => $response->status(),
                         'response_body'   => $this->truncateResponseBody($response->body()),
                         'backup_id'       => (int) $backup->id,
@@ -246,6 +245,37 @@ class ProcessCatalogProductRestoreItemJob implements ShouldQueue
         ]);
     }
 
+    /**
+     * A shop that returns its own snapshot gets it back instead of the local product data.
+     *
+     * @param  array<mixed>  $backup_payload
+     */
+    private function isShopSnapshot(array $backup_payload): bool
+    {
+        return is_string($backup_payload['snapshot'] ?? null) && is_string($backup_payload['snapshot_sha256'] ?? null);
+    }
+
+    /**
+     * The snapshot is sent as the text the shop returned: decoding it would lose nulls and empty lists in the form
+     * encoding and break the checksum.
+     *
+     * @param  array<mixed>  $backup_payload
+     * @return array<string, mixed>
+     */
+    private function buildSnapshotRequestPayload(array $backup_payload, int $external_product_id): array
+    {
+        return [
+            'operation'           => 'restore',
+            'external_product_id' => $external_product_id,
+            'snapshot_version'    => $backup_payload['snapshot_version'] ?? null,
+            'snapshot'            => $backup_payload['snapshot'],
+            'snapshot_sha256'     => $backup_payload['snapshot_sha256'],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
     private function buildRestoreProductPayload(
         Product $product,
         int $shop_id,

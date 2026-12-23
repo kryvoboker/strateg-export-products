@@ -26,6 +26,7 @@ Durable decision history. Path pattern: `docs/adr/<YYYY>/<MM>/<NNNN>-<short-titl
 | [0018](2026/12/0018-update-url-source-order.md)                     | 2026-12-23 | Accepted | Product update URL: options, then the shop's update field, then the export field |
 | [0019](2026/12/0019-backup-url-shop-column.md)                      | 2026-12-23 | Accepted | Product backup URL: options, then the new shop field `part_api_url_backup_prods` |
 | [0020](2026/12/0020-point-product-updates.md)                       | 2026-12-23 | Accepted | Updates change only chosen fields; list changes carry a `replace` or `rows` scope |
+| [0021](2026/12/0021-restore-sends-shop-snapshot.md)                 | 2026-12-23 | Accepted | A restore sends the shop's own snapshot text and checksum, not the local product |
 
 ## See Also
 
