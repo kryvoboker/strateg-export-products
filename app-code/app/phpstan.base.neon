@@ -1,5 +1,21 @@
+# Shared settings of every phpstan.local*.neon (ADR 0016).
 includes:
     - vendor/larastan/larastan/extension.neon
 
 parameters:
-    treatPhpDocTypesAsCertain: true
+    # Models declare casts in casts(). Without this, JSON columns are read as strings
+    # and valid is_array() checks are reported as impossible.
+    parseModelCastsMethod: true
+
+    # Guards that only a PHPDoc type makes "redundant" are allowed: they protect
+    # against database and shop API data.
+    treatPhpDocTypesAsCertain: false
+
+    # Larastan queue checks.
+    checkUniqueJobUniqueFor: true
+    checkUniqueJobUniqueId: true
+    noBatchedUniqueJob: true
+    checkJobSerializesModels: true
+    checkBatchedJobIsBatchable: true
+    checkBatchableJobChecksCancellation: true
+    checkDispatchInTransactionAfterCommit: true

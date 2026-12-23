@@ -2,6 +2,7 @@ includes:
     - phpstan.base.neon
 
 parameters:
+    resultCachePath: %tmpDir%/resultCache.tests.php
     paths:
         - tests
     level: 5

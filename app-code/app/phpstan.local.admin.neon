@@ -1,2 +1,9 @@
 includes:
-    - phpstan.production.admin.neon
+    - phpstan.base.neon
+
+parameters:
+    resultCachePath: %tmpDir%/resultCache.admin.php
+    paths:
+        - app/Filament
+        - app/Providers/Filament
+    level: 8

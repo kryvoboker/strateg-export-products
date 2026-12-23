@@ -1,8 +1,0 @@
-includes:
-    - phpstan.base.neon
-
-parameters:
-    paths:
-        - app/Filament
-        - app/Providers/Filament
-    level: 8

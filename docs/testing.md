@@ -33,6 +33,23 @@ Run inside the PHP container:
 
 Narrow the run with `--filter=<TestName>` or a file path. Run the smallest relevant test first.
 
+## Static Analysis
+
+PHPStan with Larastan, one config per area ([ADR 0016](adr/2026/12/0016-phpstan-configuration-policy.md)). Run in the PHP container:
+
+    docker compose -f .docker/dev/docker-compose.yml exec -T dev-strateg-export-products-php-fpm vendor/bin/phpstan analyse -c phpstan.local.neon --memory-limit=2G
+
+| Config                        | Paths                                      | Level |
+|-------------------------------|--------------------------------------------|-------|
+| `phpstan.local.neon`          | `app` (without Filament), `routes`, `config` | 10    |
+| `phpstan.local.admin.neon`    | `app/Filament`, `app/Providers/Filament`   | 8     |
+| `phpstan.local.tests.neon`    | `tests`                                    | 5     |
+| `phpstan.local.database.neon` | `database`                                 | 8     |
+
+- Shared settings are in `phpstan.base.neon`. There is no baseline; every `ignoreErrors` entry needs a written reason.
+- Run the configs one after another. Parallel runs can exhaust the container's 64 MB `/dev/shm`, and PHPStan then fails with `SIGBUS`.
+- Never run `phpstan dump-parameters`: it prints the container environment, passwords included.
+
 ## Verification Limits
 
 - `phpunit.xml` forces an isolated environment (ADR 0006): SQLite in memory as the default connection, `array` cache, session and mail, and the `sync` queue, through `<server>` and `<env force="true">`, so container and agent env files cannot override it. It also sets `memory_limit=512M`; the full suite needs about 150 MB.

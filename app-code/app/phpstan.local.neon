@@ -1,2 +1,14 @@
 includes:
-    - phpstan.production.neon
+    - phpstan.base.neon
+
+parameters:
+    resultCachePath: %tmpDir%/resultCache.app.php
+    paths:
+        - app
+        - routes
+        - config
+    excludePaths:
+        analyse:
+            - app/Filament/**
+            - app/Providers/Filament/**
+    level: 10

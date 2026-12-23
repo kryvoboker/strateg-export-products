@@ -21,6 +21,7 @@ Durable decision history. Path pattern: `docs/adr/<YYYY>/<MM>/<NNNN>-<short-titl
 | [0013](2026/12/0013-block-sdk-clients-in-tests.md)                  | 2026-12-23 | Accepted | `Tests\TestCase` blocks unfaked OpenAI, Google Sheets and Telegram calls |
 | [0014](2026/12/0014-private-batch-error-files.md)                   | 2026-12-23 | Accepted | Private batch error files, downloaded in the admin panel |
 | [0015](2026/12/0015-root-redirect-to-admin.md)                      | 2026-12-23 | Accepted | `/` redirects to the admin panel; the welcome page is removed |
+| [0016](2026/12/0016-phpstan-configuration-policy.md)                | 2026-12-23 | Accepted | PHPStan levels, cast parsing, PHPDoc certainty, no baseline, one config per area |
 
 ## See Also
 
