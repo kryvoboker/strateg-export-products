@@ -26,15 +26,14 @@ build-prod:
 restart-prod: down-prod up-prod
 rebuild-prod: down-prod build-prod up-prod
 
-set-node:
-	bash -c "source ~/.nvm/nvm.sh && nvm use 25.6.1"
+# nvm use reads the version from app-code/app/.nvmrc and must run in the same shell as npm.
+NVM_USE=source ~/.nvm/nvm.sh && cd app-code/app && nvm use
 
-vite: set-node
-	cd app-code/app && npm run dev
+vite:
+	bash -c '$(NVM_USE) && npm run dev'
 
-vite-build: set-node
-	cd app-code/app \
-	&& npm run build
+vite-build:
+	bash -c '$(NVM_USE) && npm run build'
 
 # Open a shell in the PHP-FPM container.
 stpt:
