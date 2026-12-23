@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models\Trait;
 
+use App\Models\Shops\ShopLanguage;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
@@ -35,5 +36,21 @@ trait DescriptionsTrait
         }
 
         return '#'.(int) $this->id;
+    }
+
+    /**
+     * Name in the default language of the shop, then the row without a language, then any filled name.
+     */
+    protected function getNameForShopDefaultLanguage(int $shop_id): string
+    {
+        return Str::trim(string_value($this->descriptions()
+            ->whereNotNull('name')
+            ->where('name', '!=', '')
+            ->orderByRaw(
+                'CASE WHEN shop_language_id = ? THEN 0 WHEN shop_language_id IS NULL THEN 1 ELSE 2 END',
+                [ShopLanguage::getDefaultLanguageIdByShopId($shop_id)],
+            )
+            ->orderBy('id')
+            ->value('name')));
     }
 }

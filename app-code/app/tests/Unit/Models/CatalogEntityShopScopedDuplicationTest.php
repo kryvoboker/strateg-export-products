@@ -17,10 +17,21 @@ use Illuminate\Config\Repository;
 use Illuminate\Database\Capsule\Manager as Capsule;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Facade;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class CatalogEntityShopScopedDuplicationTest extends TestCase
 {
+    private const int SOURCE_SHOP_ID = 501;
+
+    private const int TARGET_SHOP_ID = 502;
+
+    private const int SOURCE_DEFAULT_LANGUAGE = 901;
+
+    private const int SOURCE_OTHER_LANGUAGE = 902;
+
+    private const int TARGET_DEFAULT_LANGUAGE = 903;
+
     private static ?Capsule $capsule = null;
 
     public static function setUpBeforeClass(): void
@@ -289,5 +300,78 @@ class CatalogEntityShopScopedDuplicationTest extends TestCase
         self::assertSame((int) $shop_a->id, (int) $brand_shop_a->shop_id);
         self::assertSame((int) $shop_b->id, (int) $brand_shop_b->shop_id);
         self::assertSame((string) $brand->getAttribute('family_ulid'), (string) $brand_shop_a->getAttribute('family_ulid'));
+    }
+
+    /**
+     * @param  class-string<Attribute|Brand|Manufacturer>  $entity_class
+     */
+    #[DataProvider('namedEntities')]
+    public function test_duplicate_takes_the_name_from_the_default_language_of_the_source_shop(string $entity_class): void
+    {
+        $entity = $this->createSourceEntity($entity_class, [
+            self::SOURCE_SHOP_ID          => 'Language whose ID equals the shop ID',
+            self::SOURCE_DEFAULT_LANGUAGE => 'Default language',
+        ]);
+
+        self::assertSame('Default language', $this->duplicatedName($entity));
+    }
+
+    /**
+     * @param  class-string<Attribute|Brand|Manufacturer>  $entity_class
+     */
+    #[DataProvider('namedEntities')]
+    public function test_duplicate_falls_back_to_the_name_without_language_and_then_to_any_name(string $entity_class): void
+    {
+        $without_language = $this->createSourceEntity($entity_class, [
+            self::SOURCE_OTHER_LANGUAGE   => 'Other language',
+            self::SOURCE_DEFAULT_LANGUAGE => '',
+            0                             => 'Without language',
+        ]);
+        $other_language = $this->createSourceEntity($entity_class, [self::SOURCE_OTHER_LANGUAGE => 'Other language'], false);
+
+        self::assertSame('Without language', $this->duplicatedName($without_language));
+        self::assertSame('Other language', $this->duplicatedName($other_language));
+    }
+
+    /**
+     * @return array<string, array{class-string<Attribute|Brand|Manufacturer>}>
+     */
+    public static function namedEntities(): array
+    {
+        return [
+            'attribute'    => [Attribute::class],
+            'brand'        => [Brand::class],
+            'manufacturer' => [Manufacturer::class],
+        ];
+    }
+
+    /**
+     * @param  class-string<Attribute|Brand|Manufacturer>  $entity_class
+     * @param  array<int, string>  $names  Language ID => name; 0 is the row without a language.
+     */
+    private function createSourceEntity(string $entity_class, array $names, bool $create_languages = true): Attribute|Brand|Manufacturer
+    {
+        if ($create_languages) {
+            Capsule::table('shop_languages')->insert([
+                ['id' => self::SOURCE_DEFAULT_LANGUAGE, 'shop_id' => self::SOURCE_SHOP_ID, 'code' => 'uk', 'is_default' => true],
+                ['id' => self::SOURCE_OTHER_LANGUAGE, 'shop_id' => self::SOURCE_SHOP_ID, 'code' => 'en', 'is_default' => false],
+                ['id' => self::TARGET_DEFAULT_LANGUAGE, 'shop_id' => self::TARGET_SHOP_ID, 'code' => 'uk', 'is_default' => true],
+            ]);
+        }
+
+        $entity = $entity_class::query()->create(['shop_id' => self::SOURCE_SHOP_ID, 'sort_order' => 1, 'is_active' => true]);
+        foreach ($names as $shop_language_id => $name) {
+            $entity->descriptions()->create(['shop_language_id' => $shop_language_id ?: null, 'name' => $name]);
+        }
+
+        return $entity;
+    }
+
+    private function duplicatedName(Attribute|Brand|Manufacturer $entity): mixed
+    {
+        return $entity->duplicateForShop(self::TARGET_SHOP_ID)
+            ->descriptions()
+            ->where('shop_language_id', self::TARGET_DEFAULT_LANGUAGE)
+            ->value('name');
     }
 }

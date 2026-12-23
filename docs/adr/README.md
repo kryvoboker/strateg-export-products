@@ -22,6 +22,7 @@ Durable decision history. Path pattern: `docs/adr/<YYYY>/<MM>/<NNNN>-<short-titl
 | [0014](2026/12/0014-private-batch-error-files.md)                   | 2026-12-23 | Accepted | Private batch error files, downloaded in the admin panel |
 | [0015](2026/12/0015-root-redirect-to-admin.md)                      | 2026-12-23 | Accepted | `/` redirects to the admin panel; the welcome page is removed |
 | [0016](2026/12/0016-phpstan-configuration-policy.md)                | 2026-12-23 | Accepted | PHPStan levels, cast parsing, PHPDoc certainty, no baseline, one config per area |
+| [0017](2026/12/0017-source-name-of-copied-catalog-entities.md)      | 2026-12-23 | Accepted | Name order for attributes, brands and manufacturers copied to another shop |
 
 ## See Also
 

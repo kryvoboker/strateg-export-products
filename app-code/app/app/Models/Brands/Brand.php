@@ -154,9 +154,7 @@ class Brand extends Model
             return $this->fresh() ?? $this;
         }
 
-        $source_manufacturer_name = $this->descriptions()
-            ->where('shop_language_id', $source_shop_id)
-            ->value('name') ?? '';
+        $source_manufacturer_name = $this->getNameForShopDefaultLanguage($source_shop_id);
 
         /** @var self $duplicate */
         $duplicate = self::query()->create([
