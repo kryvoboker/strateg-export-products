@@ -260,8 +260,11 @@ class ProcessCatalogProductRestoreItemJobTest extends TestCase
 
         $update_item->refresh();
         self::assertSame(ProductUpdateItemsStatusEnum::SUCCESSED->value, (string) $update_item->status);
-        self::assertArrayNotHasKey('snapshot', $update_item->payload['request_payload']);
-        self::assertSame((int) $backup->id, $update_item->payload['backup_id']);
+        $payload = $update_item->payload;
+        self::assertIsArray($payload);
+        self::assertIsArray($payload['request_payload'] ?? null);
+        self::assertArrayNotHasKey('snapshot', $payload['request_payload']);
+        self::assertSame((int) $backup->id, $payload['backup_id'] ?? null);
         self::assertTrue((bool) $backup->refresh()->is_used);
         self::assertSame(ProductUpdateBatchesStatusEnum::COMPLETED->value, (string) $batch->refresh()->status);
     }

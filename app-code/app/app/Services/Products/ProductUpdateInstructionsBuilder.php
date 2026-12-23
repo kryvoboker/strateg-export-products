@@ -7,7 +7,6 @@ namespace App\Services\Products;
 use App\Models\Attributes\AttributeDescription;
 use App\Models\Categories\Category;
 use App\Models\Products\Product;
-use App\Models\Products\ProductDescription;
 use App\Models\Products\ProductToAttribute;
 use App\Models\Seo\SeoUrl;
 use Illuminate\Support\Arr;
@@ -131,7 +130,7 @@ class ProductUpdateInstructionsBuilder
         ]);
 
         $category_names = $product->categories
-            ->map(static fn (Category $category): string => (string) ($category->descriptions->sortBy('id')->first()?->name ?? ''))
+            ->map(static fn (Category $category): string => (string) ($category->descriptions->sortBy('id')->first()->name ?? ''))
             ->filter(static fn (string $name): bool => Str::trim($name) !== '')
             ->values()
             ->all();
@@ -145,7 +144,7 @@ class ProductUpdateInstructionsBuilder
             ->values()
             ->all();
 
-        $attribute_name_map = AttributeDescription::getNameMapByAttributeLanguagePairs($attribute_pairs);
+        $attribute_name_map = AttributeDescription::getNameMapByAttributeLanguagePairs(array_values($attribute_pairs));
 
         $attribute_names = [];
         $attribute_texts = [];
@@ -173,18 +172,6 @@ class ProductUpdateInstructionsBuilder
             ->orderBy('id')
             ->get();
 
-        $product_descriptions = $product->descriptions
-            ->mapWithKeys(static fn (ProductDescription $description): array => [
-                (int) $description->shop_language_id => [
-                    'name'             => $description->name,
-                    'description'      => $description->description,
-                    'meta_title'       => $description->meta_title,
-                    'meta_description' => $description->meta_description,
-                    'meta_keywords'    => $description->meta_keywords,
-                ],
-            ])
-            ->toArray();
-
         return [
             'product' => [
                 'model'          => $product->model,
@@ -194,18 +181,18 @@ class ProductUpdateInstructionsBuilder
                 'minimum'        => $product->minimum,
                 'image'          => $product->image,
                 'price'          => $product->price,
-                'manufacturer'   => (string) ($product->productToManufacturerBrand?->manufacturer?->descriptions->sortBy('id')->first()?->name ?? ''),
-                'brand'          => (string) ($product->productToManufacturerBrand?->brand?->descriptions->sortBy('id')->first()?->name ?? ''),
+                'manufacturer'   => (string) ($product->productToManufacturerBrand?->manufacturer?->descriptions->sortBy('id')->first()->name ?? ''),
+                'brand'          => (string) ($product->productToManufacturerBrand?->brand?->descriptions->sortBy('id')->first()->name ?? ''),
                 'is_active'      => (bool) $product->is_active,
                 'date_available' => $this->normalizeDateTimeValue($product->date_available),
                 'date_added'     => $this->normalizeDateTimeValue($product->date_added),
             ],
             'description' => [
-                'name'             => collect($product_descriptions)->map(static fn (array $row): mixed => Arr::get($row, 'name'))->toArray(),
-                'description'      => collect($product_descriptions)->map(static fn (array $row): mixed => Arr::get($row, 'description'))->toArray(),
-                'meta_title'       => collect($product_descriptions)->map(static fn (array $row): mixed => Arr::get($row, 'meta_title'))->toArray(),
-                'meta_description' => collect($product_descriptions)->map(static fn (array $row): mixed => Arr::get($row, 'meta_description'))->toArray(),
-                'meta_keywords'    => collect($product_descriptions)->map(static fn (array $row): mixed => Arr::get($row, 'meta_keywords'))->toArray(),
+                'name'             => $product->descriptions->pluck('name', 'shop_language_id')->all(),
+                'description'      => $product->descriptions->pluck('description', 'shop_language_id')->all(),
+                'meta_title'       => $product->descriptions->pluck('meta_title', 'shop_language_id')->all(),
+                'meta_description' => $product->descriptions->pluck('meta_description', 'shop_language_id')->all(),
+                'meta_keywords'    => $product->descriptions->pluck('meta_keywords', 'shop_language_id')->all(),
             ],
             'image' => [
                 'image'      => $product->images->pluck('image')->values()->all(),
@@ -216,7 +203,7 @@ class ProductUpdateInstructionsBuilder
             ],
             'product_attribute' => [
                 'attribute_name' => array_values(array_unique($attribute_names)),
-                'attribute_text' => array_values($attribute_texts),
+                'attribute_text' => $attribute_texts,
             ],
             'seo_url' => [
                 'query_key'   => $seo_urls->pluck('query_key')->values()->all(),
@@ -249,10 +236,10 @@ class ProductUpdateInstructionsBuilder
         }
 
         if (is_object($value) && method_exists($value, 'toDateTimeString')) {
-            return (string) $value->toDateTimeString();
+            return string_value($value->toDateTimeString());
         }
 
-        $clean_value = trim((string) $value);
+        $clean_value = trim(string_value($value));
 
         return $clean_value !== '' ? $clean_value : null;
     }

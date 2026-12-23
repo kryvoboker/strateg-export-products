@@ -1830,9 +1830,9 @@
     "semantic_hash": ""
   },
   "app-code/app/tests/Feature/Jobs/ProcessCatalogProductRestoreItemJobTest.php": {
-    "mtime": 1798056017.5236278,
-    "seen": 1798056058.670372,
-    "ast_hash": "6ed471b54f38c5c4507c73935e03fac7",
+    "mtime": 1798056420.8693128,
+    "seen": 1798056526.1788685,
+    "ast_hash": "378dd6000f474a8f73c26d21a7142fb7",
     "semantic_hash": ""
   },
   "app-code/app/tests/Feature/Jobs/ProcessProductDeleteItemJobTest.php": {
@@ -2304,9 +2304,9 @@
     "semantic_hash": ""
   },
   "app-code/app/app/Services/Products/ProductUpdateInstructionsBuilder.php": {
-    "mtime": 1798055391.6498594,
-    "seen": 1798055514.148202,
-    "ast_hash": "284e5981e24ca9cfbce1cc2b6155c746",
+    "mtime": 1798056481.9379027,
+    "seen": 1798056526.1787567,
+    "ast_hash": "746b2525ec207aef107210b4d375efa3",
     "semantic_hash": ""
   },
   "app-code/app/tests/Feature/Filament/CatalogUpdateFieldModesTest.php": {
