@@ -474,8 +474,8 @@
     "semantic_hash": ""
   },
   "app-code/app/app/Filament/Resources/Shops/Shops/Schemas/ShopForm.php": {
-    "mtime": 1798049986.2763124,
-    "seen": 1798050140.8303018,
+    "mtime": 1798050512.287933,
+    "seen": 1798053917.426538,
     "ast_hash": "e4d5c50162474326623b4c6af8630f80",
     "semantic_hash": ""
   },
@@ -648,9 +648,9 @@
     "semantic_hash": ""
   },
   "app-code/app/app/Jobs/ProcessProductDeleteItemJob.php": {
-    "mtime": 1798049986.2756534,
-    "seen": 1798050140.8304458,
-    "ast_hash": "e7e7ef46f973dfef5f007ddb91910043",
+    "mtime": 1798053772.7517655,
+    "seen": 1798053917.426555,
+    "ast_hash": "506c03b895745b8fa17b49c27cc38ffd",
     "semantic_hash": ""
   },
   "app-code/app/app/Jobs/ProcessProductExportItemJob.php": {
@@ -690,15 +690,15 @@
     "semantic_hash": ""
   },
   "app-code/app/app/Jobs/ProcessProductUpdateItemJob.php": {
-    "mtime": 1798049986.274861,
-    "seen": 1798050140.8304725,
-    "ast_hash": "bc43fb800dd8946ff9b41ea2157f41a9",
+    "mtime": 1798053772.7516425,
+    "seen": 1798053917.4265594,
+    "ast_hash": "1a71fd44b6843e79123e9c8761cd7414",
     "semantic_hash": ""
   },
   "app-code/app/app/Jobs/Traits/InteractsWithShopApi.php": {
-    "mtime": 1798045782.895393,
-    "seen": 1798046210.7674987,
-    "ast_hash": "629fd8453cf4c8f1343ee5742e0d9d3b",
+    "mtime": 1798053883.266204,
+    "seen": 1798053917.42656,
+    "ast_hash": "31f6ed85562ac8ed86ef6fe50627794f",
     "semantic_hash": ""
   },
   "app-code/app/app/Models/Ai/AiTranslationCache.php": {
@@ -888,8 +888,8 @@
     "semantic_hash": ""
   },
   "app-code/app/app/Models/Shops/Shop.php": {
-    "mtime": 1798049986.2760386,
-    "seen": 1798050140.830623,
+    "mtime": 1798050512.288933,
+    "seen": 1798053917.4265778,
     "ast_hash": "ac6e126b7dc6f4b275e3f2f1e9f0b952",
     "semantic_hash": ""
   },
@@ -1716,8 +1716,8 @@
     "semantic_hash": ""
   },
   "app-code/app/resources/lang/uk/admin/shops/shops.php": {
-    "mtime": 1798049986.2775478,
-    "seen": 1798050140.8313117,
+    "mtime": 1798050512.2899332,
+    "seen": 1798053917.4266577,
     "ast_hash": "def0c2b6ce6d71fdd495b9c056575e86",
     "semantic_hash": ""
   },
@@ -1836,9 +1836,9 @@
     "semantic_hash": ""
   },
   "app-code/app/tests/Feature/Jobs/ProcessProductDeleteItemJobTest.php": {
-    "mtime": 1798049915.146304,
-    "seen": 1798050140.8314044,
-    "ast_hash": "2f9ec97ee5768aa8b9389d00a4c6f89a",
+    "mtime": 1798053738.2909448,
+    "seen": 1798053917.4266715,
+    "ast_hash": "aa3be947267c3b4ce468bc30cb84cfd4",
     "semantic_hash": ""
   },
   "app-code/app/tests/Feature/Jobs/ProcessProductExportItemJobFailureTest.php": {
@@ -2256,9 +2256,9 @@
     "semantic_hash": ""
   },
   "app-code/app/tests/Unit/Jobs/InteractsWithShopApiTest.php": {
-    "mtime": 1798045782.8958404,
-    "seen": 1798046210.7676742,
-    "ast_hash": "027f2efc004210a451a04894e96ae555",
+    "mtime": 1798053867.0625584,
+    "seen": 1798053917.4266922,
+    "ast_hash": "571740782705a551a8e28818436d4f63",
     "semantic_hash": ""
   },
   "app-code/app/tests/Unit/Providers/AppServiceProviderTest.php": {
@@ -2274,20 +2274,20 @@
     "semantic_hash": ""
   },
   "app-code/app/tests/Feature/Jobs/ProcessProductUpdateItemJobTest.php": {
-    "mtime": 1798049915.1456,
-    "seen": 1798050140.8314538,
-    "ast_hash": "d22ca7e78f5add3dc359be3d759c9409",
+    "mtime": 1798053750.577424,
+    "seen": 1798053917.426678,
+    "ast_hash": "02ef3f367380ffadae0bf4c105db0ae3",
     "semantic_hash": ""
   },
   "app-code/app/database/migrations/2026_12_23_200000_add_part_api_url_backup_prods_to_shops_table.php": {
-    "mtime": 1798049915.1053035,
-    "seen": 1798050140.8312151,
-    "ast_hash": "8f902038372855e7a7d0123f68392472",
+    "mtime": 1798050512.288933,
+    "seen": 1798053917.4266446,
+    "ast_hash": "e0a7373362a4fd5fbe3c9020ce81755c",
     "semantic_hash": ""
   },
   "app-code/app/tests/Feature/Filament/ShopBackupUrlFieldTest.php": {
-    "mtime": 1798049915.1663039,
-    "seen": 1798050140.8313909,
+    "mtime": 1798050512.2899332,
+    "seen": 1798053917.4266698,
     "ast_hash": "a11035a3a38248e891bb604efa42a731",
     "semantic_hash": ""
   }

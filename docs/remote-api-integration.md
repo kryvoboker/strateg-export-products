@@ -40,7 +40,7 @@ The update and delete jobs take the backup URL in this order ([ADR 0019](adr/202
 2. `part_api_url_backup_prods` in options;
 3. the shop field `part_api_url_backup_prods`.
 
-Without a backup URL an update or delete item fails before any request. The shop must also implement the route: on 2026-12-23 the source of `dev.strateg.ua` had only `api/product/import`, without `backup`, `update`, `delete` and `restore`.
+Without a backup URL an update or delete item fails before any request. The item also fails, and stores no backup, when the returned product ID differs from the `external_product_id` of the binding. The shop must implement the route: `dev.strateg.ua` has `api/product/import` and, on the branch `feat/shop-product-lifecycle-api`, `api/product/backup`; `update`, `delete` and `restore` do not exist there yet.
 
 For OpenCart-like shops, item jobs reuse the saved session token, obtain one when absent, and refresh and retry once when the response indicates an invalid token. A cache lock coordinates refreshes per shop. Responses containing a non-empty `error` or `warning` are treated as failures even when the HTTP status is successful. See [OpenCart API Token Lifecycle](opencart-api-token-lifecycle.md) for the authentication and retry details.
 

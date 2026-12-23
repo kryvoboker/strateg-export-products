@@ -75,6 +75,16 @@ class InteractsWithShopApiTest extends TestCase
         Http::assertSentCount(3);
     }
 
+    public function test_product_text_in_a_snapshot_is_not_an_expired_session(): void
+    {
+        Http::fake(['*/export*' => Http::response(['product_id' => 7, 'snapshot' => '{"name":"Token set, invalid parts, permission denied"}'])]);
+
+        $response = $this->send($this->makeShop(['auth_api_token' => 'stored']));
+
+        self::assertSame(7, $response->json('product_id'));
+        Http::assertSentCount(1);
+    }
+
     #[DataProvider('loginResponsesWithoutToken')]
     public function test_login_without_a_usable_token_fails_with_a_clear_message(mixed $login_body): void
     {

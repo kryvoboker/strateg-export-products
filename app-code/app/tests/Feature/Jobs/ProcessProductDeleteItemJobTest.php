@@ -52,11 +52,31 @@ class ProcessProductDeleteItemJobTest extends TestCase
         Http::assertNotSent(static fn (Request $request): bool => str_contains($request->url(), '/api/delete'));
     }
 
+    public function test_it_stops_delete_when_the_backup_belongs_to_another_product(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake([
+            'shop.example.test/api/backup' => Http::response(['product_id' => 777], 200),
+        ]);
+
+        [$delete_item] = $this->seedDeleteItem();
+
+        (new ProcessProductDeleteItemJob((int) $delete_item->id))->handle(app(\App\Supports\Services\Products\ProductDeleteQueueService::class));
+
+        $delete_item->refresh();
+
+        self::assertSame(ProductDeleteItemsStatusEnum::FAILED->value, (string) $delete_item->status);
+        self::assertStringContainsString('Backup belongs to product 777 instead of 333', (string) $delete_item->error_message);
+        self::assertSame(0, ProductBackups::query()->count());
+
+        Http::assertSentCount(1);
+    }
+
     public function test_it_deletes_product_when_backup_payload_is_valid(): void
     {
         Http::preventStrayRequests();
         Http::fake([
-            'shop.example.test/api/backup' => Http::response(['product_id' => 777, 'name' => 'Test'], 200),
+            'shop.example.test/api/backup' => Http::response(['product_id' => 333, 'name' => 'Test'], 200),
             'shop.example.test/api/delete' => Http::response(['status' => 'ok'], 200),
         ]);
 

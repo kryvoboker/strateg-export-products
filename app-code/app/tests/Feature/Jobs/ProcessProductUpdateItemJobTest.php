@@ -327,6 +327,7 @@ class ProcessProductUpdateItemJobTest extends TestCase
             'not an object'          => ['"accepted"', 'Backup API response is not a JSON object'],
             'without a product id'   => ['{"data": {"id": "none"}}', 'Backup payload does not contain valid product id'],
             'with a zero product id' => ['{"product_id": 0}', 'Backup payload does not contain valid product id'],
+            'of another product'     => ['{"product_id": 777}', 'Backup belongs to product 777 instead of 333'],
         ];
     }
 

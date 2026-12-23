@@ -114,6 +114,10 @@ class ProcessProductUpdateItemJob implements ShouldQueue
                 throw new RuntimeException('Backup payload does not contain valid product id');
             }
 
+            if ($backup_product_id !== $external_product_id) {
+                throw new RuntimeException('Backup belongs to product ' . $backup_product_id . ' instead of ' . $external_product_id);
+            }
+
             $created_backup = ProductBackups::createUsingBackupForProduct($product_id, [
                 'shop_id'             => $shop_id,
                 'external_product_id' => $external_product_id,

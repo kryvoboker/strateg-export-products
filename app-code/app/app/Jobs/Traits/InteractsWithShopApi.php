@@ -336,6 +336,11 @@ trait InteractsWithShopApi
             return true;
         }
 
+        // A backup carries product and review text, which may contain the words searched for below.
+        if ($response->successful() && is_array($response_data) && is_string($response_data['snapshot'] ?? null)) {
+            return false;
+        }
+
         $response_body = Str::lower(Str::trim($response->body()));
         if ($response_body === '') {
             return false;

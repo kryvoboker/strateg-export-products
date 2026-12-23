@@ -124,7 +124,10 @@ paths:
     post:
       tags: [Products]
       summary: Create a remote product backup
-      description: Logical path mapped from product_backup_endpoint or part_api_url_backup_prods.
+      description: >-
+        Logical path mapped from product_backup_endpoint or part_api_url_backup_prods. The request must not change the
+        remote product. The returned product ID must equal the requested external_product_id; otherwise the update or
+        delete stops before it is sent.
       operationId: backupProduct
       security:
         - bearerAuth: []
@@ -385,6 +388,15 @@ components:
           type: integer
         external_product_id:
           type: integer
+        snapshot_version:
+          type: integer
+          description: Format version of the snapshot
+        snapshot:
+          type: string
+          description: JSON text with the raw product rows. It is stored and sent back unchanged
+        snapshot_sha256:
+          type: string
+          description: SHA-256 of the snapshot text
         data:
           type: object
           additionalProperties: true
