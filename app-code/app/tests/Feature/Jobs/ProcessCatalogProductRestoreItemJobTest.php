@@ -318,22 +318,20 @@ class ProcessCatalogProductRestoreItemJobTest extends TestCase
             'shop_id'             => (int) $shop->id,
             'external_product_id' => 555,
         ]);
-        $backup = ProductBackups::query()->create([
-            'backupable_type'     => Product::class,
-            'backupable_id'       => (int) $product->id,
-            'backup_source'       => 'external_api',
-            'backup_kind'         => 'external_product_snapshot',
+        // The same form as the update and delete jobs store.
+        $backup = ProductBackups::createUsingBackupForProduct((int) $product->id, [
             'shop_id'             => (int) $shop->id,
-            'external_product_id' => '555',
-            'payload'             => [
+            'external_product_id' => 555,
+            'backup_product_id'   => 555,
+            'backup_payload'      => [
                 'product_id'          => 555,
                 'external_product_id' => 555,
                 'snapshot_version'    => 1,
                 'snapshot'            => $snapshot,
                 'snapshot_sha256'     => hash('sha256', $snapshot),
             ],
-            'is_used' => false,
-        ]);
+            'received_at' => now()->toDateTimeString(),
+        ], (int) $shop->id, '555');
         $update_item = ProductUpdateItem::query()->create([
             'product_update_batch_id' => (int) $batch->id,
             'product_id'              => (int) $product->id,

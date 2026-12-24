@@ -91,7 +91,7 @@ Restore has two scopes:
 | Local catalog restore | Existing import items or catalog products         | `ProductRestoreQueueService`, restore jobs, `ProductBackupRestoreService` | Replaces local product and related rows from a local snapshot |
 | Remote shop restore   | Exported product binding with a valid external ID | Update/restore queue and remote restore job                               | Sends an external backup payload back to the selected shop    |
 
-Restore is available only when a valid, unused backup exists for the relevant product and shop context. The tuple `(product_id, shop_id, external_product_id)` identifies external snapshots.
+Restore is available only when a valid, unused backup exists for the relevant product and shop context. The tuple `(product_id, shop_id, external_product_id)` identifies external snapshots. Each update and delete stores a new backup; the newest 15 per product and shop stay (`PRODUCT_BACKUPS_MAX_PER_SCOPE`, [ADR 0022](adr/2026/12/0022-several-backups-per-product-and-shop.md)).
 
 A remote restore returns the snapshot of the shop unchanged ([ADR 0021](adr/2026/12/0021-restore-sends-shop-snapshot.md)). The product in the shop gets everything the snapshot has, **including the old price and stock**. The local product does not change. When the shop reports a conflict, for example a model that another product uses now, the item fails with that message and the backup stays available.
 

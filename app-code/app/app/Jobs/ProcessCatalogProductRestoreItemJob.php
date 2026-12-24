@@ -117,9 +117,11 @@ class ProcessCatalogProductRestoreItemJob implements ShouldQueue
             }
 
             $backup_payload = is_array($backup->payload) ? $backup->payload : [];
+            // The update and delete jobs keep the shop's answer under this key, next to their own data.
+            $shop_backup = array_value($backup_payload['backup_payload'] ?? null);
 
-            $request_payload = $this->isShopSnapshot($backup_payload)
-                ? $this->buildSnapshotRequestPayload($backup_payload, $external_product_id)
+            $request_payload = $this->isShopSnapshot($shop_backup)
+                ? $this->buildSnapshotRequestPayload($shop_backup, $external_product_id)
                 : [
                     ...$this->buildRestoreProductPayload($product, $shop_id, $external_product_id),
                     'payload_mode'        => self::RESTORE_PAYLOAD_MODE,
@@ -248,28 +250,28 @@ class ProcessCatalogProductRestoreItemJob implements ShouldQueue
     /**
      * A shop that returns its own snapshot gets it back instead of the local product data.
      *
-     * @param  array<mixed>  $backup_payload
+     * @param  array<mixed>  $shop_backup
      */
-    private function isShopSnapshot(array $backup_payload): bool
+    private function isShopSnapshot(array $shop_backup): bool
     {
-        return is_string($backup_payload['snapshot'] ?? null) && is_string($backup_payload['snapshot_sha256'] ?? null);
+        return is_string($shop_backup['snapshot'] ?? null) && is_string($shop_backup['snapshot_sha256'] ?? null);
     }
 
     /**
      * The snapshot is sent as the text the shop returned: decoding it would lose nulls and empty lists in the form
      * encoding and break the checksum.
      *
-     * @param  array<mixed>  $backup_payload
+     * @param  array<mixed>  $shop_backup
      * @return array<string, mixed>
      */
-    private function buildSnapshotRequestPayload(array $backup_payload, int $external_product_id): array
+    private function buildSnapshotRequestPayload(array $shop_backup, int $external_product_id): array
     {
         return [
             'operation'           => 'restore',
             'external_product_id' => $external_product_id,
-            'snapshot_version'    => $backup_payload['snapshot_version'] ?? null,
-            'snapshot'            => $backup_payload['snapshot'],
-            'snapshot_sha256'     => $backup_payload['snapshot_sha256'],
+            'snapshot_version'    => $shop_backup['snapshot_version'] ?? null,
+            'snapshot'            => $shop_backup['snapshot'],
+            'snapshot_sha256'     => $shop_backup['snapshot_sha256'],
         ];
     }
 
