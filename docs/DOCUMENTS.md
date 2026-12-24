@@ -2,46 +2,56 @@
 
 # Document Conventions
 
-## Rules
+The shared agent rules (`~/.agents/AGENTS.md` section 8) define the common document map, the language, the playground, and the path, numbering and content of ADRs. This page holds only what this project adds or changes.
 
-- All maintained documentation, plans, ADRs, and skill instructions are written in English.
-- Human-authored documentation lives under `docs/`. Skill packages stay in agent skill directories.
-- The root `README.md` is a landing page. Topic pages live under `docs/`. Do not create duplicate manuals at the root.
-- Agent instruction files (`CLAUDE.md`, `AGENTS.md`) are local-only (`.git/info/exclude`). Tracked documents must not link to them; `docs/setup/README.md` is the tracked entry point.
-- Task decomposition, status, and acceptance criteria live in Beads. `docs/tasks/` is retired and must not be used.
-- Every application change that alters behavior or appearance, adds functionality, or removes functionality requires an ADR (see below).
-- Create optional artifacts only when needed.
+## Single Owner
+
+Every fact has one owning document; others link to it ([ADR 0023](adr/2026/12/0023-single-owner-per-topic.md)).
+
+- Do not copy shared agent rules into this project. Name the section instead.
+- Before adding a fact, find its owner below and write it there. When a fact changes, change the owner.
+- Skills hold their own guidance and link to project documents by repository path. They never refer to files or sites outside the repository. Documents may refer to skills.
+
+## Topic Owners
+
+| Topic | Owner |
+|---|---|
+| Tasks, status, blockers | Beads (`bd`); `docs/tasks/` is retired |
+| Environment facts, container command, tool checks | [setup/README.md](setup/README.md) |
+| Starting and stopping the stack | [getting-started.md](getting-started.md) |
+| Containers, release, store switchover | [deployment.md](deployment.md) |
+| Environment variables, queue, scheduler, cache, mail | [configuration.md](configuration.md) |
+| Safety rules | [RULES.md](RULES.md) |
+| Code conventions | [rules/base.md](rules/base.md) |
+| Modules, layers, dependency rules, data invariants, investigation | [ARCHITECTURE.md](ARCHITECTURE.md) |
+| Purpose, binding rules, tables | [DESCRIPTION.md](DESCRIPTION.md) |
+| Import, export, update, delete and restore behavior, statuses | [product-data-workflows.md](product-data-workflows.md) |
+| Pages, fields and actions of one admin resource | `*-resource.md` |
+| Shop requests, endpoint order, failures | [remote-api-integration.md](remote-api-integration.md), [opencart-api-token-lifecycle.md](opencart-api-token-lifecycle.md) |
+| Helper functions; Support service methods | [helpers.md](helpers.md); [supports.md](supports.md) |
+| Tests and static analysis | [testing.md](testing.md) |
+| Subagent bindings and agent environment | [orchestration.md](orchestration.md) |
+| Decisions and rationale | [adr/README.md](adr/README.md) |
 
 ## Artifact Locations
 
-| Artifact                | Path                                                  | Notes                                               |
-|-------------------------|-------------------------------------------------------|-----------------------------------------------------|
-| Project description     | `docs/DESCRIPTION.md`                                 | Purpose and implemented capabilities                |
-| Architecture            | `docs/ARCHITECTURE.md`                                | Single architecture file; no lowercase duplicate    |
-| Rules                   | `docs/RULES.md`, `docs/rules/base.md`                 | Axioms and detailed conventions                     |
-| Roadmap                 | `docs/ROADMAP.md`                                     |                                                     |
-| Security                | `docs/SECURITY.md`                                    |                                                     |
-| Orchestration bindings  | `docs/orchestration.md`                               | Project bindings of the shared subagent rules       |
-| ADRs                    | `docs/adr/<YYYY>/<MM>/<NNNN>-<short-title>.md`        | Indexed in `docs/adr/README.md`                     |
-| Plans                   | `docs/plans/<Y-m-d>-<plan-name>.md`                   | Implementation plans; local-only, not in git        |
-| Patches                 | `docs/patches/<Y-m-d-H.i>.md`                         | Regression notes; local-only, not in git            |
-| Reviews                 | `docs/reviews/<YYYY>/<MM>/<NNNN>-<short-title>.md`    | Code review history; created on first review        |
-| Playground              | `playground/` (repository root, never under `docs/`)  | Disposable experiments; nothing may depend on it    |
-| OpenSpec                | `openspec/`                                           | Tool-managed; native workspace stays at repo root   |
-| Integration contract    | `docs/openapi.yaml`                                   | Outbound remote-shop contract, not an inbound API   |
-| Database migrations     | `app-code/app/database/migrations/`                   | Laravel migrations; no separate `docs/database/` SQL |
+Only paths that differ from the shared map or that it does not name:
 
-## ADR Naming
-
-Use the decision date for `<YYYY>/<MM>`. `<NNNN>` is a zero-padded four-digit serial that increases globally across all ADRs; never restart it by month or year. Follow it with a hyphen and a concise kebab-case title. Preserve accepted records; supersede them through linked successor ADRs. Each ADR states context, date, status, alternatives, decision, and consequences, and is added to [docs/adr/README.md](adr/README.md). ADRs keep rationale; they do not replace Beads.
+| Artifact | Path | Notes |
+|---|---|---|
+| Plans | `docs/plans/<Y-m-d>-<plan-name>.md` | Local-only, not in git |
+| Regression notes | `docs/patches/<Y-m-d-H.i>.md` | Local-only, not in git |
+| Integration contract | `docs/openapi.yaml` | Outbound remote-shop contract, not an inbound API |
+| Database migrations | `app-code/app/database/migrations/` | Laravel migrations; no separate `docs/database/` SQL |
+| Agent files and skills | `CLAUDE.md`, `.claude/`, `.agents/skills/` | Local-only (`.git/info/exclude`); tracked documents may name them but not link to them |
 
 ## Link Conventions
 
 - Relative links only.
-- Documentation pages follow the navigation order of the root README table: header line with previous and next links, "See Also" at the end.
+- A page starts with a header line of previous and next links and ends with "See Also".
 
 ## See Also
 
 - [Documentation index](README.md) — all documents.
 - [Decisions](adr/README.md) — ADR index.
-- [Project rules](RULES.md) — universal rules.
+- [Project rules](RULES.md) — safety rules.

@@ -2,7 +2,7 @@
 
 # Architecture Decision Records
 
-Durable decision history. Path pattern: `docs/adr/<YYYY>/<MM>/<NNNN>-<short-title>.md`. The serial `NNNN` increases globally. See [Document conventions](../DOCUMENTS.md#adr-naming).
+Durable decision history. Path pattern: `docs/adr/<YYYY>/<MM>/<NNNN>-<short-title>.md`. The serial `NNNN` increases globally. See [Document conventions](../DOCUMENTS.md).
 
 | ADR                                                                  | Date       | Status   | Decision                                                  |
 |----------------------------------------------------------------------|------------|----------|-----------------------------------------------------------|
@@ -28,8 +28,9 @@ Durable decision history. Path pattern: `docs/adr/<YYYY>/<MM>/<NNNN>-<short-titl
 | [0020](2026/12/0020-point-product-updates.md)                       | 2026-12-23 | Accepted | Updates change only chosen fields; list changes carry a `replace` or `rows` scope |
 | [0021](2026/12/0021-restore-sends-shop-snapshot.md)                 | 2026-12-23 | Accepted | A restore sends the shop's own snapshot text and checksum, not the local product |
 | [0022](2026/12/0022-several-backups-per-product-and-shop.md)        | 2026-12-24 | Accepted | A product keeps several backups per shop; the model limit replaces the unique index |
+| [0023](2026/12/0023-single-owner-per-topic.md)                      | 2026-12-24 | Accepted | One owning document per topic; self-contained skills |
 
 ## See Also
 
 - [Architecture](../ARCHITECTURE.md) — current module boundaries.
-- [Setup and operations](../setup/README.md) — required work sequence.
+- [Setup and operations](../setup/README.md) — environment and tool checks.

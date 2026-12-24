@@ -54,10 +54,4 @@ Navigation and ownership for all project documentation. The root [README](../REA
 | `../playground/`           | Disposable experiments at the repository root             |
 | `../openspec/`             | Tool-managed changes and specifications                   |
 
-## Ownership
-
-| Area                         | Source of truth                                              |
-|------------------------------|--------------------------------------------------------------|
-| Tasks, status, blockers      | Beads (`bd`). Not documents under `docs/tasks/`              |
-| Decisions and rationale      | `docs/adr/`                                                  |
-| Agent rules                  | Local `CLAUDE.md` (not in git); tracked entry point is `setup/README.md` |
+Which page owns which topic: [Document conventions](DOCUMENTS.md#topic-owners).

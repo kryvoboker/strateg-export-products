@@ -46,7 +46,7 @@ An update request names the fields to change in `update_directives[Sheet][field]
 
 A restore request returns `snapshot_version`, `snapshot` and `snapshot_sha256` exactly as the backup response had them. A backup without these fields is sent in the older form, as `backup_payload` with the full local product. See [ADR 0021](adr/2026/12/0021-restore-sends-shop-snapshot.md).
 
-For OpenCart-like shops, item jobs reuse the saved session token, obtain one when absent, and refresh and retry once when the response indicates an invalid token. A cache lock coordinates refreshes per shop. Responses containing a non-empty `error` or `warning` are treated as failures even when the HTTP status is successful. See [OpenCart API Token Lifecycle](opencart-api-token-lifecycle.md) for the authentication and retry details.
+For OpenCart-like shops, authentication, token reuse and the single retry are in [OpenCart API Token Lifecycle](opencart-api-token-lifecycle.md).
 
 ## Payload identity and scope
 
@@ -54,7 +54,7 @@ Remote product operations are scoped by both `product_id` and `shop_id`. The pay
 
 ## Failure handling
 
-Non-successful responses, missing endpoint configuration, invalid URLs, missing credentials, missing product bindings, and missing response identifiers are converted into failed item records. Jobs retain a truncated response body or error message for operator diagnostics and synchronize the parent batch status.
+Responses with a non-empty `error` or `warning` (even with HTTP 200), non-successful responses, missing endpoint configuration, invalid URLs, missing credentials, missing product bindings, and missing response identifiers are converted into failed item records. Jobs retain a truncated response body or error message for operator diagnostics and synchronize the parent batch status.
 
 ## OpenAPI limitations
 

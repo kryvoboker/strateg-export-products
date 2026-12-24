@@ -23,7 +23,7 @@ An internal admin application. It stores credentials for external shops, calls r
 - Admin panel access goes through Filament authentication. `User::canAccessPanel()` admits every active user; there are no roles, policies, or per-resource permissions.
 - Validate all uploaded files and Google Sheets input before parsing. Treat spreadsheet cell values as untrusted data.
 - Outbound shop requests use the shop's configured `base_url`/`api_url` only. Do not build request targets from imported data.
-- Do not log full request payloads or credentials. Use the `stack` channel for errors and the `daily` channel for other logs.
+- Do not log full request payloads or credentials.
 - Use Eloquent or bound query parameters. Do not interpolate user input into raw SQL.
 - Destructive operations (delete, restore) must stay shop-scoped and require a non-empty `external_product_id`.
 
@@ -31,7 +31,6 @@ An internal admin application. It stores credentials for external shops, calls r
 
 - `Shop::$fillable` includes `api_token`, and the model casts do not encrypt it. Consider the `encrypted` cast and hiding it from serialization.
 - Any active user can use every resource and action. Filament Shield is referenced by composer scripts but not installed; add authorization before granting panel access to less trusted users.
-- Batch error snapshots are written to the public storage disk. Confirm they are not web-exposed with sensitive data.
 - Batch/item payload snapshots persist imported data indefinitely. Define a retention policy.
 
 ## Pre-Release Checklist

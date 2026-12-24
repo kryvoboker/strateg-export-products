@@ -8,8 +8,6 @@
 - GNU Make.
 - Access to the local domain configured in `.docker/dev/docker-compose.yml`.
 
-The application runs in Docker containers with PHP 8.5, Laravel 13, Filament 5, Livewire 4, and PostgreSQL 18.
-
 ## Start the Development Environment
 
 Run from the repository root:
@@ -27,11 +25,9 @@ PHP-FPM, Nginx, and cron should be Up; PostgreSQL should pass its health check (
 
 ## Application Commands
 
-Run Artisan commands inside the PHP-FPM container:
+[Setup and Operations](setup/README.md#environment) gives the command prefix for the PHP container; [Testing](testing.md) covers tests.
 
-    docker compose -f .docker/dev/docker-compose.yml exec -T dev-strateg-export-products-php-fpm php artisan route:list
-
-Tests and their limits are described in [Testing](testing.md).
+The developer builds frontend assets on the host: `make vite` starts the Vite dev server, `make vite-build` makes a production build.
 
 ## Stop the Environment
 

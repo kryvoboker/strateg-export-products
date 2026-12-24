@@ -33,12 +33,11 @@ Agent files are local-only, like all agent instruction files ([ADR 0004](adr/202
 |---|---|
 | Models | Shared table, plus the risk areas below. |
 | Parallel limit | 6: slots `1`–`6` are for agents, slot `7` is reserved for the orchestrator's post-merge checks (Redis has databases `0`–`15`; `0` and `1` belong to the dev stack). |
-| Effort | Shared rules (`low` or `medium`), no further restriction. |
 | Application code | `app-code/app/app/`, `app-code/app/config/`, `app-code/app/database/`, `app-code/app/routes/`, `app-code/app/resources/` (views, `lang/`, CSS, JS), `app-code/app/bootstrap/`. Everything under `docs/` and `openspec/` is documentation. |
 | Test paths | `app-code/app/tests/Unit/` and `app-code/app/tests/Feature/` only. `tests/Feature/ProductImports/SingleProductExportToShopOneLiveTest.php` and `phpunit.live.xml` are never run by an agent. |
 | Test commands | The agent container (below) with the test environment: a single test with `--filter=<TestName>` or a file path, then the whole suite. |
 | Scenario checks | The agent container with the run environment: artisan commands, the queue worker, the scheduler and exchanges with `dev.strateg.ua`, as the brief allows. |
-| Checks (every role, on changed files) | Pint `--test` and PHPStan in the agent container. Report new problems only, compared with the run before the change. |
+| Checks (every role, on changed files) | Pint `--test` and PHPStan in the agent container, never on the whole project: `main` already has PHPStan errors and Pint issues. |
 | Post-merge checks | The shared ones (write-scope diff, whole suite), plus Pint `--test` and PHPStan on every PHP file the branch changed (compared with the same files on `main` before the merge), and the browser check the plan names for admin UI slices. |
 
 ### Risk areas and models
@@ -182,8 +181,7 @@ Notes:
 - The script sets `-d memory_limit=1G`: the suite exceeds the 128 MB limit of `php.ini`.
 - The container's `<app>/storage` is `<work>/storage` on the host, not `app-code/storage` of the worktree or the main checkout: logs, JUnit reports and other files a command writes there are read from `<work>/storage`.
 - `--no-output` prints nothing, so the result is only the exit code and the JUnit file: `0` passed, `1` failures, `2` at least one test error. Exit code `2` without text is normal while `main` has known failing tests: compare the failed test names in the JUnit file with the baseline run, and report only new ones. Exit code `2` with a message comes from `worktree-run.sh` refusing the call; no test ran. Check that the file's time belongs to this run.
-- `main` already has PHPStan errors and Pint issues. Run both on the changed files before and after the change and report only the difference; never analyse the whole project for a slice.
-- Every test runs on SQLite in memory with array cache, session and mail and the `sync` queue, forced by `phpunit.xml` and checked by the guard in `tests/TestCase.php` (ADR 0006); unfaked Laravel HTTP requests and OpenAI, Google Sheets and Telegram SDK calls fail (ADR 0013). PostgreSQL behavior, Redis locks, the queue, mail and shop exchanges are checked in scenario runs with `run.env`. Tests still fake AI clients.
+- The isolated test environment is described in [Testing](testing.md#verification-limits). PostgreSQL behavior, Redis locks, the queue, mail and shop exchanges are checked in scenario runs with `run.env`. Tests still fake AI clients.
 - A worker or scheduler run ends with the command; the agent leaves no container running.
 - Built assets come from the main checkout. A slice that changes CSS, JS or Vite input needs `make vite-build` by the developer and a browser check after the merge.
 

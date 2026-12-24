@@ -41,7 +41,7 @@ The Product Imports form accepts three input modes:
 
 Excel imports are checked before the batch is created. The required worksheets are `Product`, `Description`, `Image`, `Product Category`, `Product Attribute`, `Seo Url`, `Special`, and `Discount`. The import job performs the same sheet and header checks for Google Sheets and records row-level failures.
 
-Import preparation creates or updates local products and related catalog rows. A product can then be bound to one or more shops. Binding may reuse the existing family member or duplicate a product for shop isolation; `family_ulid` keeps those copies connected.
+Import preparation creates or updates local products and related catalog rows. A product can then be bound to one or more shops. An import can also bind its products to shops automatically. The binding rules are in [Description](DESCRIPTION.md#product-to-shop-binding).
 
 ## Export products to a shop
 
@@ -78,7 +78,7 @@ The catalog edit page and both catalog update actions use the same update queue 
 
 ## Delete products from a shop
 
-Product Deletes accepts Excel or Google Sheets documents. The `Product` sheet resolves a target by `Product Id`, or by a combination of `Shop Id` and one or more of `External Product Id`, `Model`, or `EAN`. A row with no identifier becomes a failed delete item instead of being silently ignored.
+Product Deletes accepts Excel or Google Sheets documents. The `Product` sheet resolves a target by `Product Id`, or by a combination of `Shop Id` and one or more of `External Product Id`, `Model`, or `EAN`. Several lookup values are intersected and must resolve to one product. An ambiguous, unresolved or empty row becomes a failed delete item that keeps its source row and error message.
 
 Delete preparation creates `ProductDeleteItem` records. The operator then queues individual or bulk deletion. The item job first requests a remote backup, then calls the remote delete endpoint. A delete is shop-specific and does not remove the local product row. Failed items can be retried from the relation manager.
 
@@ -91,7 +91,7 @@ Restore has two scopes:
 | Local catalog restore | Existing import items or catalog products         | `ProductRestoreQueueService`, restore jobs, `ProductBackupRestoreService` | Replaces local product and related rows from a local snapshot |
 | Remote shop restore   | Exported product binding with a valid external ID | Update/restore queue and remote restore job                               | Sends an external backup payload back to the selected shop    |
 
-Restore is available only when a valid, unused backup exists for the relevant product and shop context. The tuple `(product_id, shop_id, external_product_id)` identifies external snapshots. Each update and delete stores a new backup; the newest 15 per product and shop stay (`PRODUCT_BACKUPS_MAX_PER_SCOPE`, [ADR 0022](adr/2026/12/0022-several-backups-per-product-and-shop.md)).
+Restore is available only when a valid, unused backup exists for the relevant product and shop context. The tuple `(product_id, shop_id, external_product_id)` identifies external snapshots. Remote restores are tracked in update batch items. Each update and delete stores a new backup; the newest 15 per product and shop stay (`PRODUCT_BACKUPS_MAX_PER_SCOPE`, [ADR 0022](adr/2026/12/0022-several-backups-per-product-and-shop.md)).
 
 A remote restore returns the snapshot of the shop unchanged ([ADR 0021](adr/2026/12/0021-restore-sends-shop-snapshot.md)). The product in the shop gets everything the snapshot has, **including the old price and stock**. The local product does not change. When the shop reports a conflict, for example a model that another product uses now, the item fails with that message and the backup stays available.
 

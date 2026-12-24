@@ -29,12 +29,7 @@ The application is not a simple CRUD panel. The important business logic is conc
 
 ## Business Rules By Workflow
 
-Code owners for each workflow are listed in the [Architecture module map](ARCHITECTURE.md#module-map).
-
-### Product Import
-- Sources: Excel file, Google Sheets, or manual admin input.
-- Spreadsheet imports expect the sheets `Product`, `Description`, `Image`, `Product Category`, `Product Attribute`, `Seo Url`, `Special`, and `Discount`.
-- Import normalizes row payloads, creates or updates local catalog entities, records row-level failures, and can auto-bind imported products to shops.
+Import, export, update, delete and restore rules are in [Product Data Workflows](product-data-workflows.md). Code owners for each workflow are listed in the [Architecture module map](ARCHITECTURE.md#module-map).
 
 ### Product-To-Shop Binding
 - An unbound product is bound directly to the target shop.
@@ -43,22 +38,6 @@ Code owners for each workflow are listed in the [Architecture module map](ARCHIT
 - After binding, shop-scoped categories, attributes, manufacturer, brand, descriptions, attribute texts, and SEO URLs are synchronized for all active shop languages.
 - Before a product is bound, edit forms resolve readable labels in the order: requested `shop_language_id` → `NULL` language row from import → any other readable row → raw `#id` only when no readable row exists. Attribute rows with `shop_language_id = NULL` are shown through a virtual pre-bind tab instead of the empty-state message.
 - The catalog product edit page and the import-item edit modal hydrate their state from the same service.
-
-### Product Export
-- Requires a valid local `product_id`, a valid target `shop_id`, and an existing binding in `spme_product_shop`.
-- A successful export stores `spme_product_shop.external_product_id`, which later update, delete, and restore operations depend on.
-
-### Product Update
-- Update documents identify target records by keys such as `product_id`, `external_product_id`, `model`, and `ean`.
-- The same queue rules apply to update resources, catalog bulk updates, and the edit-page API update action.
-- Restores of already exported products are tracked in update batch items and use external backups tied to a concrete `(product_id, shop_id, external_product_id)` tuple.
-
-### Product Delete
-- Deletion is shop-specific and requires a bound product with a non-empty `external_product_id`.
-
-### Product Restore And Backups
-- Local snapshots restore local catalog state.
-- External snapshots restore already exported remote product state.
 
 ### Translation And SEO
 - AI-backed translation fills multilingual rows and caches prompts and answers in `spme_ai_translation_caches`.
@@ -91,12 +70,7 @@ Code owners for each workflow are listed in the [Architecture module map](ARCHIT
 - `spme_product_delete_batches` -> one delete session
 - `spme_product_delete_items` -> one delete operation row
 - These tables persist `payload`, `status`, `error_message`, `processed_at`, counters, and options JSON for traceability.
-- Batch-level operator-facing error audit is persisted in two layers:
-  - concise metadata in batch `options`:
-    - `last_error`
-    - `error_log_path`
-  - full human-readable snapshot file on the private storage disk under `storage/app/private/logs/product-batches/...`, downloaded in the admin panel
-- `ProductBatchErrorAuditService` is the shared owner of these snapshots.
+- Error audit fields and files: [Architecture](ARCHITECTURE.md#data-and-table-rules).
 
 ### Shop Binding And Remote IDs
 - `spme_product_shop`

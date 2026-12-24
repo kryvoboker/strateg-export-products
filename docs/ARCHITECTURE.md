@@ -18,17 +18,11 @@ Queued batch and item jobs
 Local PostgreSQL + external store API
 ```
 
-1. An import batch loads data from a file, Google Sheets, or a form.
-2. Jobs normalize rows and save local products.
-3. Binding creates the store relationship and synchronizes language-specific entities.
-4. The payload builder prepares data for the external API.
-5. Export, update, deletion, and restoration jobs persist statuses and external product identifiers.
+What each operation does is in [Product Data Workflows](product-data-workflows.md).
 
 Paths in this document are relative to `app-code/app/app/` unless they start with `app-code/` or `docs/`.
 
 ## Decision Rationale
-- **Project type:** Internal admin platform that owns a normalized product catalog and synchronizes it with external shops.
-- **Tech stack:** PHP 8.5, Laravel 13, Filament 5, Livewire 4, PostgreSQL 18.
 - **Key factor:** The same logical product can exist as multiple local rows per shop, while still sharing family identity, localized content rules, and export/update/delete/restore workflows.
 
 ## Folder Structure
@@ -90,7 +84,7 @@ app-code/app/app/
   - private and protected methods remain implementation details of their owning service
   - helpers must stay dependency-light and must not contain workflow orchestration
 
-The complete function and method inventory is maintained in [`docs/supports.md`](../docs/supports.md).
+The complete function and method inventory is maintained in [Supports Reference](supports.md); helper functions are in [Helper Functions](helpers.md).
 
 #### Support Service Groups
 
@@ -235,10 +229,13 @@ The complete function and method inventory is maintained in [`docs/supports.md`]
 - `family_ulid` is the authoritative identity for one logical product family across duplicated local product rows.
 - `shop_id` on category/attribute/manufacturer/brand tables defines shop-scoped catalog entities.
 - `*_shop` mapping tables hold external IDs for remote catalogs and must be kept in sync during export/update flows.
-- `spme_shop_languages` defines the active language set that drives translation and SEO fan-out.
+- Tables use the `spme_` prefix.
+- `spme_product_shop.external_product_id` holds the remote product ID; update, delete, and restore require it.
+- `spme_shop_languages` defines the active language set that drives translation and SEO fan-out: normalize the default language, then write descriptions, attribute texts and SEO URLs for every active language.
+- After a binding changes shop-scoped categories, attributes, manufacturers or brands, invalidate the `ProductResourceOptionsService` caches for that shop after the transaction commits.
 - `spme_*_batches` and `spme_*_items` tables are not audit noise. They are operational state and must stay accurate.
 - `spme_product_backups` is the source of truth for restore operations.
-- `options.last_error` + `options.error_log_path` on batch tables are the operator-facing error audit contract for import/update/delete preparation flows.
+- `options.last_error` + `options.error_log_path` on batch tables are the operator-facing error audit contract for import/update/delete preparation flows. A batch marked `FAILED` must also have `failed_items` set.
 - Detailed batch error text lives in a private storage snapshot (`storage/app/private/logs/product-batches/...`) written by `ProductBatchErrorAuditService` and downloaded through `DownloadBatchErrorLogAction` ([ADR 0014](adr/2026/12/0014-private-batch-error-files.md)), not reconstructed ad hoc in Filament resources.
 
 ## Investigation Guide
@@ -310,8 +307,6 @@ Every surface that enqueues the same workflow must delegate to the same queue se
 | Delete / retry | `ProductDeleteQueueService` | `ProductDeletesTable`, `ProductDeleteItemsRelationManager` | `ProcessProductDeleteItemJob` |
 | Restore | `ProductRestoreQueueService` | `ProductsTable`, `ProductImportItemsRelationManager` | `ProcessCatalogProductRestoreBatchJob`, `ProcessProductRestoreBatchJob` |
 
-Repeated shop/binding read lookups in these surfaces belong in `ProductShop` and `Shop` helpers.
-
 ### If the edit form shows stale options or raw `#id` labels
 Start with `ProductResourceOptionsService`, `ProductEditStateBuilderService`, `ProductForm`, `ProductImportItemsRelationManager`, and `EditProduct`. Stale options right after binding usually mean the shop cache was not invalidated after commit; raw `#id` before binding usually means the label fallback skipped an existing `NULL`-language or cross-language description row.
 
@@ -331,75 +326,15 @@ Questions:
 - Are stale copied non-default texts preventing re-translation?
 
 ## Key Principles
-1. Treat one logical product family and one local product row as different concepts. `family_ulid` links the family; `spme_products.id` identifies one concrete per-shop local record.
-2. Keep shop scope explicit. Never infer target shop by product text, model similarity, or indirect relations when `shop_id` or `spme_product_shop` already defines it.
-3. Keep multilingual synchronization explicit. Default-language normalization and full active-language fan-out are both required.
-4. Keep remote operations traceable. Every export/update/delete/restore flow must leave observable state in batch/item tables and logs.
-5. Prefer authoritative services over duplicated logic. Binding, payload assembly, and restore logic should each have one main owner.
-6. Preserve recoverability. Backup creation, restore validation, and skip-with-status behavior are more important than optimistic mutation.
-7. Keep queue preparation centralized. If batch and item Filament actions enqueue the same workflow, they must delegate to the same application service instead of duplicating queue and placeholder rules.
-8. Keep repeated read-model lookup rules centralized. If multiple Filament resources need the same `shop_id` / `shop_name` / `external_product_id` / bound-shop option logic, move that query behavior into narrow model helpers such as `ProductShop` or `Shop` instead of duplicating joins and plucks in resources.
+1. Keep shop scope explicit. Never infer the target shop from product text, model similarity, or indirect relations when `shop_id` or `spme_product_shop` already defines it.
+2. Keep remote operations traceable. Every export/update/delete/restore flow must leave observable state in batch/item tables and logs.
+3. Preserve recoverability. Backup creation, restore validation, and skip-with-status behavior are more important than optimistic mutation.
+4. Keep repeated read lookups in one place. When several Filament resources need the same `shop_id` / `shop_name` / `external_product_id` / bound-shop / active-shop logic, put the query into `ProductShop` or `Shop` helpers instead of repeating joins and plucks.
 
-## Code Examples
-
-### Filament Action Should Delegate To Workflow Code
-```php
-<?php
-
-declare(strict_types=1);
-
-use App\Jobs\ProcessProductShopBindingJob;
-use App\Models\Products\Imports\ProductImportItem;
-use Filament\Actions\Action;
-
-Action::make('bindToShops')
-    ->action(function (ProductImportItem $record, array $data): void {
-        ProcessProductShopBindingJob::dispatch(
-            product_id: (int) $record->product_id,
-            shop_ids: $data['shop_ids'],
-            product_import_batch_id: (int) $record->product_import_batch_id,
-            source_payload: $record->payload ?? [],
-        );
-    });
-```
-
-### Binding Rules Must Stay Inside The Binding Service
-```php
-<?php
-
-declare(strict_types=1);
-
-namespace App\Supports\Services\Products;
-
-use App\Models\Products\Product;
-
-final class ProductShopBindingService
-{
-    public function bindProductToShopAndReturnTargetProduct(int $product_id, int $target_shop_id): array
-    {
-        // This service decides whether to:
-        // 1. bind the original product,
-        // 2. reuse an existing family member,
-        // 3. duplicate the product for a new shop.
-        // UI and jobs should not reimplement these rules.
-
-        return [];
-    }
-}
-```
-
-## Anti-Patterns
-- ❌ Writing shop-binding logic directly in Filament actions or pages.
+## Known Traps
 - ❌ Copying non-default translated text into duplicated product rows and assuming translation pipeline will still fix it later.
-- ❌ Creating SEO URLs only for default language when the shop has multiple active languages.
 - ❌ Hydrating cached `ShopLanguage` rows in a way that drops primary keys and breaks translation loops.
-- ❌ Mutating shop-scoped categories / attributes / manufacturer / brand during binding without invalidating `ProductResourceOptionsService` caches after commit.
-- ❌ Rendering pre-bind manufacturer / brand / category / attribute labels directly from a single requested language row and showing raw `#id` even though a readable `NULL` or cross-language description already exists.
-- ❌ Reimplementing export queue preparation or failed placeholder creation separately in batch and item Filament actions.
-- ❌ Repeating `Shop::query()->where('is_active'...)` or `ProductShop` join/pluck logic across multiple resources when the rule is already shared and business-relevant.
-- ❌ Marking a batch as `FAILED` while leaving `failed_items = 0`, `options.last_error = null`, and `options.error_log_path = null` when the operator clearly needs an audit trail.
-- ❌ Building remote product payloads with raw ad hoc queries scattered across jobs.
-- ❌ Treating `spme_*_batches` and `spme_*_items` as disposable temporary data.
+- ❌ Rendering pre-bind manufacturer / brand / category / attribute labels directly from a single requested language row; the label order is in [Description](DESCRIPTION.md#product-to-shop-binding).
 
 ## Patch Awareness
 Always review `docs/patches/` (local-only, not in git) before changing binding, translation, SEO, or shop-language behavior. Those notes document high-severity regressions that already happened in this codebase and show where hidden invariants live.
@@ -408,5 +343,5 @@ Always review `docs/patches/` (local-only, not in git) before changing binding, 
 - [Getting Started](getting-started.md) — start the local environment.
 - [Configuration](configuration.md) — queue and store settings.
 - [Helper Functions](helpers.md) — shared application functions.
-- [Supports Reference](supports.md) — every helper and public Support service method.
+- [Supports Reference](supports.md) — every public Support service method.
 - [Remote API Integration](remote-api-integration.md) — implemented outbound shop operations and API availability status.

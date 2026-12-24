@@ -10,24 +10,9 @@ Deletion can be started from a Product Deletes batch, an import or update item, 
 
 ## Input modes
 
-The create form accepts an Excel file or a Google Sheets URL. The source document must contain a `Product` worksheet. Each row must identify a product with one of these strategies:
+The create form accepts an Excel file or a Google Sheets URL with a `Product` worksheet. Row identification, the backup before deletion, and the item flow are in [Product Data Workflows](product-data-workflows.md#delete-products-from-a-shop).
 
-| Strategy            | Required values                                         |
-|---------------------|---------------------------------------------------------|
-| Direct local lookup | `Product Id`                                            |
-| Remote lookup       | `Shop Id` plus `External Product Id`, `Model`, or `EAN` |
-
-When several lookup values are supplied, they are intersected and must resolve to one product. An ambiguous or unresolved row becomes a failed delete item with its source row and error message retained.
-
-## Queue and execution
-
-1. `CreateProductDelete` stores the source metadata and dispatches `ProcessProductDeleteBatchJob`.
-2. The preparation job normalizes Excel or Google Sheets rows and creates `ProductDeleteItem` records.
-3. The relation manager queues a single item or a bulk selection through `ProductDeleteQueueService`.
-4. `ProcessProductDeleteItemJob` resolves the shop binding, requests a remote backup, and calls the configured delete endpoint.
-5. The item and parent batch counters are synchronized. Failed items can be retried.
-
-Deletion requires a `spme_product_shop` binding and a non-empty `external_product_id`. The remote backup is stored in `spme_product_backups` before deletion when the shop API supports the configured backup endpoint.
+The relation manager queues one item or a bulk selection and retries failed items.
 
 ## Statuses
 
