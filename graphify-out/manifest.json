@@ -630,9 +630,9 @@
     "semantic_hash": ""
   },
   "app-code/app/app/Jobs/ProcessCatalogProductRestoreItemJob.php": {
-    "mtime": 1798056055.5255463,
-    "seen": 1798056058.6702368,
-    "ast_hash": "cb87a8ff3d67e8f3729a71db6b5088c1",
+    "mtime": 1798100938.310123,
+    "seen": 1798101335.7310092,
+    "ast_hash": "77915d27b70b690d635ec16e285c2d24",
     "semantic_hash": ""
   },
   "app-code/app/app/Jobs/ProcessCategoryNameTranslationJob.php": {
@@ -1830,9 +1830,9 @@
     "semantic_hash": ""
   },
   "app-code/app/tests/Feature/Jobs/ProcessCatalogProductRestoreItemJobTest.php": {
-    "mtime": 1798056420.8693128,
-    "seen": 1798056526.1788685,
-    "ast_hash": "378dd6000f474a8f73c26d21a7142fb7",
+    "mtime": 1798100929.6386285,
+    "seen": 1798101335.7311473,
+    "ast_hash": "ccf5585fc043544dd1a82cd4cadba96b",
     "semantic_hash": ""
   },
   "app-code/app/tests/Feature/Jobs/ProcessProductDeleteItemJobTest.php": {
@@ -2319,6 +2319,18 @@
     "mtime": 1798055353.1554255,
     "seen": 1798055514.1483138,
     "ast_hash": "be969c6a0d6f27848a159cc85dfa6b5c",
+    "semantic_hash": ""
+  },
+  "app-code/app/database/migrations/2026_12_24_110000_drop_unique_scope_from_product_backups_table.php": {
+    "mtime": 1798101298.0911937,
+    "seen": 1798101335.7311149,
+    "ast_hash": "8b44c14a045f7c531c45eabd611f6b1b",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Feature/Models/ProductBackupsMigrationTest.php": {
+    "mtime": 1798101289.0101547,
+    "seen": 1798101335.7311578,
+    "ast_hash": "f9b6eb3e85487a695f26ad7b9e2b9c38",
     "semantic_hash": ""
   }
 }
