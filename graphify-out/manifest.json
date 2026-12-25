@@ -642,8 +642,8 @@
     "semantic_hash": ""
   },
   "app-code/app/app/Jobs/ProcessProductDeleteBatchJob.php": {
-    "mtime": 1798206892.314358,
-    "seen": 1798207040.1878526,
+    "mtime": 1798207143.5084279,
+    "seen": 1798215997.378363,
     "ast_hash": "df5ead1e38ee559acb324ae9b8647e0b",
     "semantic_hash": ""
   },
@@ -684,8 +684,8 @@
     "semantic_hash": ""
   },
   "app-code/app/app/Jobs/ProcessProductUpdateBatchJob.php": {
-    "mtime": 1798206929.8139703,
-    "seen": 1798207040.187857,
+    "mtime": 1798207143.5085373,
+    "seen": 1798215997.3783689,
     "ast_hash": "1ab99079d7f7c9a0cd4acda43fb59228",
     "semantic_hash": ""
   },
@@ -2334,8 +2334,8 @@
     "semantic_hash": ""
   },
   "app-code/app/tests/Feature/Jobs/ProcessProductUpdateBatchJobDocumentTest.php": {
-    "mtime": 1798207011.9971375,
-    "seen": 1798207040.187997,
+    "mtime": 1798207143.5088806,
+    "seen": 1798215997.3785517,
     "ast_hash": "ca3922cd7dcbb05058053d22a4e3015a",
     "semantic_hash": ""
   },
@@ -2346,8 +2346,8 @@
     "semantic_hash": ""
   },
   "app-code/app/app/Services/Products/Update/ProductUpdateCatalogEntityResolver.php": {
-    "mtime": 1798206892.3145442,
-    "seen": 1798207040.1878934,
+    "mtime": 1798207143.508623,
+    "seen": 1798215997.3784177,
     "ast_hash": "154fb9d4f3495cdafa9982c9e2514d8a",
     "semantic_hash": ""
   },
@@ -2364,8 +2364,8 @@
     "semantic_hash": ""
   },
   "app-code/app/app/Services/Products/Update/ProductUpdateProductResolver.php": {
-    "mtime": 1798206892.314472,
-    "seen": 1798207040.1878955,
+    "mtime": 1798207143.5086906,
+    "seen": 1798215997.37842,
     "ast_hash": "7233b72f6aa17011fed272ef7210e532",
     "semantic_hash": ""
   },
@@ -2418,8 +2418,8 @@
     "semantic_hash": ""
   },
   "app-code/app/tests/Feature/Jobs/ProcessProductDeleteBatchJobDocumentTest.php": {
-    "mtime": 1798206839.0017674,
-    "seen": 1798207040.1879904,
+    "mtime": 1798207143.508782,
+    "seen": 1798215997.378541,
     "ast_hash": "06e9d482ca2ab23791c86a67d0836e6d",
     "semantic_hash": ""
   }
