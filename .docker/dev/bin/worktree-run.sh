@@ -44,7 +44,8 @@ if [ "$MODE" = serve ]; then
   # passes connections to the site, so PHP itself still has no way out.
   docker run "${SAFE[@]}" -d --name "$PROXY" \
     --network dev-strateg-export-products-net --network "$NET" -p 127.0.0.1::8080 \
-    --entrypoint nginx dev-strateg-export-products-nginx:1.0-alpine-slim -c /dev/null -g \
+    --entrypoint sh dev-strateg-export-products-nginx:1.0-alpine-slim \
+    -c 'printf %s "$1" > /tmp/nginx.conf && exec nginx -e stderr -c /tmp/nginx.conf' sh \
     "daemon off; pid /tmp/nginx.pid; error_log stderr; events {} stream { resolver 127.0.0.11; server { listen 8080; set \$site $WEB:8000; proxy_pass \$site; } }" \
     >/dev/null
   APP_URL="http://$(docker port "$PROXY" 8080/tcp | head -n 1)"
@@ -58,7 +59,9 @@ SETTINGS=(
   APP_LOCALE=uk "APP_ALLOWED_LOCALES=en,uk" APP_TIMEZONE=Europe/Kyiv
   "ALLOWED_OPENCART_PROJECTS_TYPES=opencart 3,opencart 4"
   FILESYSTEM_DISK=public LOG_STACK=daily SHEETS_PATH=sheets
+  FILAMENT_ASSETS_PATH=vendor/filament AVATARS_PATH=images/avatars
   DEFAULT_PRODUCT_NO_IMAGE_PATH=images/no-image.png
+  DEFAULT_USER_NO_AVATAR_PATH=images/no-avatar.png
   NEW_STORAGE_PATH="$APP/storage" NEW_PUBLIC_PATH="$APP/httpdocs"
   DB_CONNECTION=pgsql DB_HOST="$DB_HOST" DB_PORT=5432 DB_PREFIX=spme_
   DB_DATABASE=worktree DB_USERNAME=worktree DB_PASSWORD="$DB_HOST"
