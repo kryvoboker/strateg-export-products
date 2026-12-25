@@ -31,6 +31,7 @@ Durable decision history. Path pattern: `docs/adr/<YYYY>/<MM>/<NNNN>-<short-titl
 | [0023](2026/12/0023-single-owner-per-topic.md)                      | 2026-12-24 | Accepted | One owning document per topic; self-contained skills |
 | [0024](2026/12/0024-worktrees-in-claude-directory.md)              | 2026-12-25 | Accepted; slice folder superseded by 0025 | Every agent worktree in `.claude/worktrees/` |
 | [0025](2026/12/0025-silent-slice-worktrees.md)                     | 2026-12-25 | Accepted | Slice folders in `playground/worktrees/`; agents manage slices without questions |
+| [0026](2026/12/0026-false-cell-in-is-active.md)                    | 2026-12-25 | Accepted | A boolean `FALSE` in `Is Active` deactivates the product |
 
 ## See Also
 

@@ -263,8 +263,17 @@ class ProcessProductUpdateBatchJob implements ShouldQueue
                 $has_any_value = false;
 
                 foreach ($headers as $normalized_header => $col_index) {
-                    $raw_value                    = $this->cellText($worksheet->getCell([$col_index, $row_index])->getCalculatedValue());
-                    $clean_value                  = Str::trim($raw_value);
+                    $cell_value = $worksheet->getCell([$col_index, $row_index])->getCalculatedValue();
+
+                    // Only here: in other columns FALSE is usually a formula without a result, which means "no change".
+                    // The row does not count as filled: the column is often filled down below the last product.
+                    if ($cell_value === false && $sheet_name === 'Product' && $normalized_header === 'is_active') {
+                        $row_data[$normalized_header] = '0';
+
+                        continue;
+                    }
+
+                    $clean_value                  = Str::trim($this->cellText($cell_value));
                     $row_data[$normalized_header] = $clean_value;
                     if ($clean_value !== '') {
                         $has_any_value = true;

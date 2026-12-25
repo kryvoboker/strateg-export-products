@@ -72,6 +72,8 @@ The update preparation job:
 
 A file changes only the list rows it names: other categories, attributes, images and prices in the shop stay. `x` in `Attribute Name` removes the attributes from the product in all languages.
 
+An empty cell changes nothing. `FALSE` in `Is Active` deactivates the product, also as a boolean Excel cell or a formula result. In any other column of an Excel file a boolean `FALSE` counts as an empty cell ([ADR 0026](adr/2026/12/0026-false-cell-in-is-active.md)).
+
 An item without a field to set or delete fails before any request. The API update job creates an external backup before the remote update, builds a shop-scoped payload, and calls the configured update endpoint. Products without a shop binding or external ID are skipped and reported in the action summary.
 
 The catalog edit page and both catalog update actions use the same update queue service for field-level API modes. Each field can be skipped, deleted, or updated, and the resulting instructions are stored with the update item.

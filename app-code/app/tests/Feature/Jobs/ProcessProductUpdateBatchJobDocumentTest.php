@@ -164,6 +164,49 @@ class ProcessProductUpdateBatchJobDocumentTest extends TestCase
         self::assertSame(5, (int) $this->product->quantity);
     }
 
+    #[DataProvider('isActiveCellProvider')]
+    public function test_a_false_cell_deactivates_the_product_and_an_empty_one_keeps_it(bool|string|null $cell, bool $is_active): void
+    {
+        $this->product->update(['is_active' => true]);
+
+        $this->runDocument(ProductUpdateBatchesSourceTypeEnum::EXCEL_FILE->value, [
+            'Product' => [['Product Id', 'SKU', 'Is Active'], [$this->product->id, 'NEW-SKU', $cell]],
+        ]);
+
+        self::assertDatabaseHas('products', ['id' => $this->product->id, 'sku' => 'NEW-SKU', 'is_active' => $is_active]);
+    }
+
+    /**
+     * @return iterable<string, array{bool|string|null, bool}>
+     */
+    public static function isActiveCellProvider(): iterable
+    {
+        yield 'boolean FALSE' => [false, false];
+        yield 'formula with the result FALSE' => ['=1>2', false];
+        yield 'text FALSE' => ['FALSE', false];
+        yield 'boolean TRUE' => [true, true];
+        yield 'empty' => [null, true];
+    }
+
+    public function test_a_false_cell_in_another_column_changes_nothing(): void
+    {
+        $this->runDocument(ProductUpdateBatchesSourceTypeEnum::EXCEL_FILE->value, [
+            'Product' => [['Product Id', 'SKU', 'Quantity', 'Price'], [$this->product->id, false, false, '=IF(1>2,5)']],
+        ]);
+
+        self::assertDatabaseHas('products', ['id' => $this->product->id, 'sku' => 'OLD-SKU', 'quantity' => 1, 'price' => 10]);
+    }
+
+    public function test_a_row_with_only_a_false_cell_is_skipped(): void
+    {
+        $batch = $this->runDocument(ProductUpdateBatchesSourceTypeEnum::EXCEL_FILE->value, [
+            'Product' => [['Product Id', 'SKU', 'Is Active'], [$this->product->id, 'NEW-SKU', true], [null, null, false]],
+        ]);
+
+        self::assertSame('completed', $batch->status);
+        self::assertSame($this->product->id, ProductUpdateItem::query()->sole()->product_id);
+    }
+
     /**
      * @param array<string, string> $unique_values header => value; the shop is added to every row
      */
@@ -197,7 +240,7 @@ class ProcessProductUpdateBatchJobDocumentTest extends TestCase
     }
 
     /**
-     * @param array<string, list<list<bool|float|int|RichText|string>>> $sheets sheet => rows, the first one with the headers
+     * @param array<string, list<list<bool|float|int|RichText|string|null>>> $sheets sheet => rows, the first one with the headers
      */
     private function runDocument(string $source_type, array $sheets): ProductUpdateBatch
     {
@@ -227,7 +270,7 @@ class ProcessProductUpdateBatchJobDocumentTest extends TestCase
     }
 
     /**
-     * @param array<string, list<list<bool|float|int|RichText|string>>> $sheets
+     * @param array<string, list<list<bool|float|int|RichText|string|null>>> $sheets
      */
     private function saveSourceFile(array $sheets): void
     {
