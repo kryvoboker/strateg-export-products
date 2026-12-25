@@ -9,6 +9,9 @@ use Filament\Tables\Columns\IconColumn;
 
 trait BooleanTableTrait
 {
+    /**
+     * @param array<string, mixed> $params
+     */
     protected static function getIsActiveTableField(array $params = []): Column
     {
         return IconColumn::make('is_active')
@@ -17,6 +20,9 @@ trait BooleanTableTrait
             ->sortable($params['sortable'] ?? true);
     }
 
+    /**
+     * @param array<string, mixed> $params
+     */
     protected static function getIsDefaultTableField(array $params = []): Column
     {
         return IconColumn::make('is_default')

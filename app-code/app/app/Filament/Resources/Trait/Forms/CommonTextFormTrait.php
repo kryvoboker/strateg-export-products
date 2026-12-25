@@ -9,6 +9,9 @@ use Filament\Forms\Components\TextInput;
 
 trait CommonTextFormTrait
 {
+    /**
+     * @param array<string, mixed> $params
+     */
     protected static function getTextFormField(array $params = []): Field
     {
         $max_length = self::processGetMaxLength($params);
@@ -33,6 +36,9 @@ trait CommonTextFormTrait
         return $text_input;
     }
 
+    /**
+     * @param array<string, mixed> $params
+     */
     protected static function getEmailFormField(array $params = []): Field
     {
         $max_length = self::processGetMaxLength($params);
@@ -59,6 +65,9 @@ trait CommonTextFormTrait
         return $text_input;
     }
 
+    /**
+     * @param array<string, mixed> $params
+     */
     protected static function getTelFormField(array $params = []): Field
     {
         $max_length = self::processGetMaxLength($params);
@@ -85,6 +94,9 @@ trait CommonTextFormTrait
         return $text_input;
     }
 
+    /**
+     * @param array<string, mixed> $params
+     */
     protected static function getUrlFormField(array $params = []): Field
     {
         $max_length = self::processGetMaxLength($params);
@@ -109,6 +121,9 @@ trait CommonTextFormTrait
         return $text_input;
     }
 
+    /**
+     * @param array<string, mixed> $params
+     */
     private static function processGetMaxLength(array $params): ?int
     {
         if (isset($params['max_length']) && is_numeric($params['max_length']) && $params['max_length'] > 0) {

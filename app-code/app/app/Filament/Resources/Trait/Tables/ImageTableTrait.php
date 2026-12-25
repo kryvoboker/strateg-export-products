@@ -10,6 +10,9 @@ use Illuminate\Support\Facades\Storage;
 
 trait ImageTableTrait
 {
+    /**
+     * @param array<string, mixed> $params
+     */
     protected static function getImageTableField(array $params = []): Column
     {
         return ImageColumn::make($params['field_name'] ?? 'image')

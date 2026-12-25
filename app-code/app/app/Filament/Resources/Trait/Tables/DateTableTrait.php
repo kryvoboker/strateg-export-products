@@ -12,6 +12,9 @@ trait DateTableTrait
 {
     use FieldOptionResolverTrait;
 
+    /**
+     * @param array<string, mixed> $params
+     */
     protected static function getCreatedAtTableField(array $params = []): Column
     {
         return TextColumn::make('created_at')
@@ -21,6 +24,9 @@ trait DateTableTrait
             ->toggleable(isToggledHiddenByDefault: self::resolveToggleHiddenByDefault($params, true));
     }
 
+    /**
+     * @param array<string, mixed> $params
+     */
     protected static function getDateAvailableTableField(array $params = []): Column
     {
         return TextColumn::make('date_available')
@@ -30,6 +36,9 @@ trait DateTableTrait
             ->toggleable(isToggledHiddenByDefault: self::resolveToggleHiddenByDefault($params, true));
     }
 
+    /**
+     * @param array<string, mixed> $params
+     */
     protected static function getDateAddedTableField(array $params = []): Column
     {
         return TextColumn::make('date_added')
@@ -39,6 +48,9 @@ trait DateTableTrait
             ->toggleable(isToggledHiddenByDefault: self::resolveToggleHiddenByDefault($params, true));
     }
 
+    /**
+     * @param array<string, mixed> $params
+     */
     protected static function getUpdatedAtTableField(array $params = []): Column
     {
         return TextColumn::make('updated_at')
@@ -48,6 +60,9 @@ trait DateTableTrait
             ->toggleable(isToggledHiddenByDefault: self::resolveToggleHiddenByDefault($params, true));
     }
 
+    /**
+     * @param array<string, mixed> $params
+     */
     protected static function getEmailVerifiedAtTableField(array $params = []): Column
     {
         return TextColumn::make('email_verified_at')

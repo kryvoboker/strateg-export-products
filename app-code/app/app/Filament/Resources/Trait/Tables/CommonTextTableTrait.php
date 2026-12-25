@@ -12,6 +12,9 @@ trait CommonTextTableTrait
 {
     use FieldOptionResolverTrait;
 
+    /**
+     * @param array<string, mixed> $params
+     */
     protected static function getTextTableField(array $params = []): Column
     {
         return TextColumn::make($params['field_name'])

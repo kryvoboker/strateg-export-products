@@ -10,6 +10,9 @@ use Illuminate\Validation\Rule;
 
 trait ImageFormTrait
 {
+    /**
+     * @param array<string, mixed> $params
+     */
     protected static function getImageFormField(array $params = []): Field
     {
         return FileUpload::make($params['field_name'] ?? 'image')

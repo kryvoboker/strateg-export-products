@@ -9,6 +9,9 @@ use Filament\Forms\Components\Toggle;
 
 trait ToggleCheckboxFormTrait
 {
+    /**
+     * @param array<string, mixed> $params
+     */
     protected static function getIsActiveFormField(array $params = []): Field
     {
         $toggle_input = Toggle::make('is_active')
@@ -24,6 +27,9 @@ trait ToggleCheckboxFormTrait
         return $toggle_input;
     }
 
+    /**
+     * @param array<string, mixed> $params
+     */
     protected static function getIsDefaultFormField(array $params = []): Field
     {
         $toggle_input = Toggle::make('is_default')

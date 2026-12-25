@@ -18,8 +18,10 @@ trait EditPageTrait
             : null;
 
         if ($attribute_name === null) {
+            $record_title = $this->getRecordTitle();
+
             return __('filament-panels::resources/pages/edit-record.title', [
-                'label' => $this->getRecordTitle(),
+                'label' => $record_title instanceof Htmlable ? $record_title->toHtml() : $record_title,
             ]);
         }
 

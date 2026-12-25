@@ -12,6 +12,8 @@ use Illuminate\Validation\Rule;
 trait CommonTrait
 {
     /**
+     * @param array<string, mixed> $data
+     *
      * @throws Halt
      */
     private function validateShopLanguageBefore(array $data): void
