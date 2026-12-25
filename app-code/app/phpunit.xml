@@ -35,5 +35,7 @@
         <env name="QUEUE_CONNECTION" value="sync" force="true"/>
         <server name="MAIL_MAILER" value="array"/>
         <env name="MAIL_MAILER" value="array" force="true"/>
+        <server name="FILESYSTEM_DISK" value="local"/>
+        <env name="FILESYSTEM_DISK" value="local" force="true"/>
     </php>
 </phpunit>
