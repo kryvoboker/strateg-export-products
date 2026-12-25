@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Catalog;
 
-use App\Filament\Resources\Catalog\Products\Pages\EditProduct;
+use App\Services\Products\ProductEditPersistenceService;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 use ReflectionMethod;
@@ -63,10 +63,8 @@ class EditProductAttributeNullLanguagePersistenceTest extends TestCase
             'updated_at'       => now(),
         ]);
 
-        $page = new EditProduct();
-
-        $method = new ReflectionMethod(EditProduct::class, 'syncProductAttributesFromFormData');
-        $method->invoke($page, 501, [
+        $method = new ReflectionMethod(ProductEditPersistenceService::class, 'syncProductAttributesFromFormData');
+        $method->invoke(app(ProductEditPersistenceService::class), 501, [
             'attributes_selected_by_language' => [
                 0 => [],
             ],
@@ -78,7 +76,7 @@ class EditProductAttributeNullLanguagePersistenceTest extends TestCase
                     ],
                 ],
             ],
-        ], 0);
+        ], 0, false);
 
         $created_rows = Schema::getConnection()->table('product_to_attributes')
             ->where('product_id', 501)

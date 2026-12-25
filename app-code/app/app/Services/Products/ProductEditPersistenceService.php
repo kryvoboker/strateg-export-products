@@ -18,6 +18,7 @@ use App\Models\Products\ProductSpecial;
 use App\Models\Products\ProductToAttribute;
 use App\Models\Products\ProductToManufacturerBrand;
 use App\Models\Seo\SeoUrl;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -134,7 +135,11 @@ class ProductEditPersistenceService
         int $default_shop_language_id,
         bool $allow_legacy_descriptions
     ): void {
-        ProductDescription::query()->where('product_id', $product_id)->delete();
+        // The form has no fields for a description without a language, so an unbound product keeps it.
+        ProductDescription::query()
+            ->where('product_id', $product_id)
+            ->when($default_shop_language_id <= 0, static fn (Builder $query): Builder => $query->whereNotNull('shop_language_id'))
+            ->delete();
 
         $descriptions_by_language = Arr::get($data, 'descriptions_by_language', []);
         if (is_array($descriptions_by_language) && $descriptions_by_language !== []) {
@@ -230,12 +235,15 @@ class ProductEditPersistenceService
         int $default_shop_language_id,
         bool $allow_legacy_seo_urls
     ): void {
+        $seo_urls_by_language = Arr::get($data, 'seo_urls_by_language', []);
+        $keeps_null_language  = $default_shop_language_id <= 0 && ($seo_urls_by_language === [] || ! is_array($seo_urls_by_language));
+
         SeoUrl::query()
             ->where('seoable_type', Product::class)
             ->where('seoable_id', $product_id)
+            ->when($keeps_null_language, static fn (Builder $query): Builder => $query->whereNotNull('shop_language_id'))
             ->delete();
 
-        $seo_urls_by_language = Arr::get($data, 'seo_urls_by_language', []);
         if (is_array($seo_urls_by_language) && $seo_urls_by_language !== []) {
             foreach ($seo_urls_by_language as $shop_language_id => $seo_rows) {
                 $resolved_shop_language_id = (int) $shop_language_id;
@@ -404,12 +412,20 @@ class ProductEditPersistenceService
         int $default_shop_language_id,
         bool $allow_legacy_attributes
     ): void {
-        ProductToAttribute::query()->where('product_id', $product_id)->delete();
+        $attributes_selected_by_language = Arr::get($data, 'attributes_selected_by_language', []);
+        $attributes_custom_by_language = Arr::get($data, 'attributes_custom_by_language', []);
+        $null_language_submitted = (is_array($attributes_selected_by_language) && array_key_exists(0, $attributes_selected_by_language))
+            || (is_array($attributes_custom_by_language) && array_key_exists(0, $attributes_custom_by_language));
+        $keeps_null_language = $default_shop_language_id <= 0 && ! $null_language_submitted;
+
+        ProductToAttribute::query()
+            ->where('product_id', $product_id)
+            ->when($keeps_null_language, static fn (Builder $query): Builder => $query->whereNotNull('shop_language_id'))
+            ->delete();
 
         $attribute_rows_to_create = [];
         $seen_attribute_pairs = [];
 
-        $attributes_selected_by_language = Arr::get($data, 'attributes_selected_by_language', []);
         if (is_array($attributes_selected_by_language)) {
             foreach ($attributes_selected_by_language as $shop_language_id => $attribute_ids) {
                 $resolved_shop_language_id = (int) $shop_language_id;
@@ -417,7 +433,7 @@ class ProductEditPersistenceService
                     $resolved_shop_language_id = $default_shop_language_id;
                 }
 
-                if ($resolved_shop_language_id <= 0 || ! is_array($attribute_ids)) {
+                if (! is_array($attribute_ids)) {
                     continue;
                 }
 
@@ -444,7 +460,6 @@ class ProductEditPersistenceService
             }
         }
 
-        $attributes_custom_by_language = Arr::get($data, 'attributes_custom_by_language', []);
         if (is_array($attributes_custom_by_language)) {
             foreach ($attributes_custom_by_language as $shop_language_id => $attribute_rows) {
                 $resolved_shop_language_id = (int) $shop_language_id;
@@ -452,7 +467,7 @@ class ProductEditPersistenceService
                     $resolved_shop_language_id = $default_shop_language_id;
                 }
 
-                if ($resolved_shop_language_id <= 0 || ! is_array($attribute_rows)) {
+                if (! is_array($attribute_rows)) {
                     continue;
                 }
 
@@ -502,7 +517,7 @@ class ProductEditPersistenceService
             ProductToAttribute::query()->create([
                 'product_id'       => $product_id,
                 'attribute_id'     => (int) $attribute_row_to_create['attribute_id'],
-                'shop_language_id' => (int) $attribute_row_to_create['shop_language_id'],
+                'shop_language_id' => $attribute_row_to_create['shop_language_id'] > 0 ? $attribute_row_to_create['shop_language_id'] : null,
                 'text'             => (string) $attribute_row_to_create['text'],
             ]);
         }

@@ -100,7 +100,8 @@ class AttributeDescription extends Model
                         'CASE WHEN shop_language_id = ? THEN 0 ELSE 1 END',
                         [$shop_language_id]
                     );
-                }
+                },
+                static fn ($query) => $query->orderByRaw('CASE WHEN shop_language_id IS NULL THEN 0 ELSE 1 END')
             )
             ->value('attribute_id'));
     }
