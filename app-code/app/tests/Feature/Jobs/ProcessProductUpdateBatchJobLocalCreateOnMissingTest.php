@@ -6,6 +6,7 @@ namespace Tests\Feature\Jobs;
 
 use App\Jobs\ProcessProductUpdateBatchJob;
 use App\Models\Products\Product;
+use App\Services\Products\Update\ProductUpdateSheet;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 use ReflectionMethod;
@@ -409,9 +410,9 @@ class ProcessProductUpdateBatchJobLocalCreateOnMissingTest extends TestCase
 
         $job = new ProcessProductUpdateBatchJob(1);
 
-        $empty_instruction  = $this->invokePrivateMethod($job, 'buildFieldInstruction', ['']);
-        $delete_instruction = $this->invokePrivateMethod($job, 'buildFieldInstruction', ['x']);
-        $set_instruction    = $this->invokePrivateMethod($job, 'buildFieldInstruction', ['SKU-NEW']);
+        $empty_instruction  = ProductUpdateSheet::buildFieldInstruction('');
+        $delete_instruction = ProductUpdateSheet::buildFieldInstruction('x');
+        $set_instruction    = ProductUpdateSheet::buildFieldInstruction('SKU-NEW');
 
         $this->invokePrivateMethod($job, 'applyLocalProductUpdates', [
             (int) $product->id,

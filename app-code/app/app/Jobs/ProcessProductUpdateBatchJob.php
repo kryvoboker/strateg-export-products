@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Jobs;
 
-use App\Enums\Product\Update\ProductUpdateBatchesSourceTypeEnum;
 use App\Enums\Product\Update\ProductUpdateBatchesStatusEnum;
 use App\Enums\Product\Update\ProductUpdateItemsStatusEnum;
 use App\Models\Attributes\Attribute;
@@ -23,7 +22,6 @@ use App\Models\Products\ProductBackups;
 use App\Models\Products\ProductDescription;
 use App\Models\Products\ProductDiscount;
 use App\Models\Products\ProductImage;
-use App\Models\Products\ProductShop;
 use App\Models\Products\ProductSpecial;
 use App\Models\Products\ProductToAttribute;
 use App\Models\Products\ProductToManufacturerBrand;
@@ -32,91 +30,23 @@ use App\Models\Products\Updates\ProductUpdateItem;
 use App\Models\Seo\SeoUrl;
 use App\Models\Shops\ShopLanguage;
 use App\Services\Products\ProductBatchErrorAuditService;
+use App\Services\Products\Update\ProductUpdateDocumentReader;
+use App\Services\Products\Update\ProductUpdateProductResolver;
+use App\Services\Products\Update\ProductUpdateSheet;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
-use Illuminate\Database\Query\Builder;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
-use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use PhpOffice\PhpSpreadsheet\IOFactory;
-use PhpOffice\PhpSpreadsheet\Shared\Date;
-use Revolution\Google\Sheets\Facades\Sheets;
 use RuntimeException;
-use Stringable;
 use Throwable;
 
 class ProcessProductUpdateBatchJob implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
-
-    private const array REQUIRED_HEADERS = [
-        'Product' => [
-            'Product Id',
-            'Shop Id',
-            'External Product Id',
-            'Model',
-            'SKU',
-            'EAN',
-            'Quantity',
-            'Minimum',
-            'Image',
-            'Price',
-            'Manufacturer',
-            'Brand',
-            'Is Active',
-            'Date Available',
-            'Date Added',
-        ],
-        'Description' => [
-            'Name',
-            'Description',
-            'Meta Title',
-            'Meta Description',
-            'Meta Keywords',
-        ],
-        'Image' => [
-            'Image',
-            'Sort Order',
-        ],
-        'Product Category' => [
-            'Category Name',
-        ],
-        'Product Attribute' => [
-            'Attribute Name',
-            'Attribute Text',
-        ],
-        'Seo Url' => [
-            'Query Key',
-            'Query Value',
-            'Keyword',
-            'Sort Order',
-        ],
-        'Special' => [
-            'User Group Id',
-            'Price',
-            'Priority',
-            'Date Start',
-            'Date End',
-        ],
-        'Discount' => [
-            'User Group Id',
-            'Quantity',
-            'Price',
-            'Priority',
-            'Date Start',
-            'Date End',
-        ],
-    ];
-
-    /**
-     * @var list<string>
-     */
-    private const array UNIQUE_KEYS = ['product_id', 'external_product_id', 'model', 'ean'];
 
     /**
      * @var array<string, array{column:string,type:string,default:mixed,is_unique:bool}>
@@ -171,7 +101,7 @@ class ProcessProductUpdateBatchJob implements ShouldQueue
         ]);
 
         try {
-            $normalized_document = $this->normalizeDocumentRows($product_update_batch);
+            $normalized_document = app(ProductUpdateDocumentReader::class)->read($product_update_batch);
 
             DB::transaction(function () use ($product_update_batch, $normalized_document): void {
                 ProductUpdateItem::query()
@@ -209,223 +139,6 @@ class ProcessProductUpdateBatchJob implements ShouldQueue
     }
 
     /**
-     * @return array<string, array{headers:array<string,int>,rows:array<int,array<string,string>>}>
-     */
-    private function normalizeDocumentRows(ProductUpdateBatch $product_update_batch): array
-    {
-        return match ((string) $product_update_batch->source_type) {
-            ProductUpdateBatchesSourceTypeEnum::EXCEL_FILE->value   => $this->normalizeExcelDocumentRows((string) $product_update_batch->source_path),
-            ProductUpdateBatchesSourceTypeEnum::GOOGLE_SHEET->value => $this->normalizeGoogleDocumentRows($product_update_batch),
-            default                                                 => throw new RuntimeException('Unsupported source_type for update batch: '.$product_update_batch->source_type),
-        };
-    }
-
-    /**
-     * @return array<string, array{headers:array<string,int>,rows:array<int,array<string,string>>}>
-     */
-    private function normalizeExcelDocumentRows(string $source_path): array
-    {
-        $resolved_path = $this->resolveExcelPath($source_path);
-
-        $spreadsheet         = IOFactory::load($resolved_path);
-        $normalized_document = [];
-
-        foreach ($spreadsheet->getWorksheetIterator() as $worksheet) {
-            $sheet_name        = (string) $worksheet->getTitle();
-            $highest_row       = (int) $worksheet->getHighestDataRow();
-            $highest_col_index = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::columnIndexFromString($worksheet->getHighestDataColumn());
-
-            if ($highest_row < 1 || $highest_col_index < 1) {
-                continue;
-            }
-
-            $headers       = [];
-            $header_lookup = [];
-
-            for ($col_index = 1; $col_index <= $highest_col_index; $col_index++) {
-                $header_value = Str::trim($this->cellText($worksheet->getCell([$col_index, 1])->getValue()));
-                if ($header_value === '') {
-                    continue;
-                }
-
-                $normalized_header = $this->normalizeHeaderKey($header_value);
-                if ($normalized_header === '') {
-                    continue;
-                }
-
-                $headers[$normalized_header]       = $col_index;
-                $header_lookup[$normalized_header] = $header_value;
-            }
-
-            $rows = [];
-            for ($row_index = 2; $row_index <= $highest_row; $row_index++) {
-                $row_data      = [];
-                $has_any_value = false;
-
-                foreach ($headers as $normalized_header => $col_index) {
-                    $cell_value = $worksheet->getCell([$col_index, $row_index])->getCalculatedValue();
-
-                    // Only here: in other columns FALSE is usually a formula without a result, which means "no change".
-                    // The row does not count as filled: the column is often filled down below the last product.
-                    if ($cell_value === false && $sheet_name === 'Product' && $normalized_header === 'is_active') {
-                        $row_data[$normalized_header] = '0';
-
-                        continue;
-                    }
-
-                    $clean_value                  = Str::trim($this->cellText($cell_value));
-                    $row_data[$normalized_header] = $clean_value;
-                    if ($clean_value !== '') {
-                        $has_any_value = true;
-                    }
-                }
-
-                if ($sheet_name !== 'Product' || $has_any_value) {
-                    $rows[$row_index] = $row_data;
-                }
-            }
-
-            $normalized_document[$sheet_name] = [
-                'headers' => $headers,
-                'rows'    => $rows,
-            ];
-        }
-
-        return $normalized_document;
-    }
-
-    /**
-     * Formatted text comes as a `RichText` object, which `string_value()` would lose.
-     */
-    private function cellText(mixed $value): string
-    {
-        return $value instanceof Stringable ? (string) $value : string_value($value);
-    }
-
-    /**
-     * @return array<string, array{headers:array<string,int>,rows:array<int,array<string,string>>}>
-     */
-    private function normalizeGoogleDocumentRows(ProductUpdateBatch $product_update_batch): array
-    {
-        $options        = is_array($product_update_batch->options) ? $product_update_batch->options : [];
-        $spreadsheet_id = Str::trim(string_value(Arr::get($options, 'spreadsheet_id')));
-
-        if ($spreadsheet_id === '') {
-            $google_sheet_url = Str::trim(string_value(Arr::get($options, 'google_sheet_url')));
-            if ($google_sheet_url !== '') {
-                $spreadsheet_id = $this->extractSpreadsheetId($google_sheet_url) ?? '';
-            }
-        }
-
-        if ($spreadsheet_id === '') {
-            throw new RuntimeException('Missing spreadsheet id for google sheets update batch');
-        }
-
-        $sheet_names = array_map(string_value(...), array_values(Sheets::spreadsheet($spreadsheet_id)->sheetList()));
-
-        $normalized_document = [];
-
-        foreach ($sheet_names as $sheet_name) {
-            $sheet_rows = Sheets::spreadsheet($spreadsheet_id)
-                ->sheet($sheet_name)
-                ->all();
-
-            if (! is_array($sheet_rows) || $sheet_rows === []) {
-                continue;
-            }
-
-            $header_row = array_shift($sheet_rows);
-            if (! is_array($header_row)) {
-                continue;
-            }
-
-            $headers = [];
-            foreach ($header_row as $header_index => $header_value) {
-                $normalized_header = $this->normalizeHeaderKey(string_value($header_value));
-                if ($normalized_header === '') {
-                    continue;
-                }
-
-                $headers[$normalized_header] = (int) $header_index;
-            }
-
-            $rows       = [];
-            $row_number = 2;
-            foreach ($sheet_rows as $sheet_row) {
-                if (! is_array($sheet_row)) {
-                    $row_number++;
-
-                    continue;
-                }
-
-                $row_data      = [];
-                $has_any_value = false;
-                foreach ($headers as $normalized_header => $header_index) {
-                    $clean_value                  = Str::trim(string_value($sheet_row[$header_index] ?? ''));
-                    $row_data[$normalized_header] = $clean_value;
-                    if ($clean_value !== '') {
-                        $has_any_value = true;
-                    }
-                }
-
-                if ($has_any_value) {
-                    $rows[$row_number] = $row_data;
-                } elseif ($sheet_name !== 'Product') {
-                    $rows[$row_number] = $row_data;
-                }
-
-                $row_number++;
-            }
-
-            $normalized_document[$sheet_name] = [
-                'headers' => $headers,
-                'rows'    => $rows,
-            ];
-        }
-
-        return $normalized_document;
-    }
-
-    private function resolveExcelPath(string $source_path): string
-    {
-        $clean_source_path = Str::trim($source_path);
-
-        if ($clean_source_path === '') {
-            throw new RuntimeException('Empty source path for excel update batch');
-        }
-
-        if (is_file($clean_source_path)) {
-            return $clean_source_path;
-        }
-
-        if (Storage::exists($clean_source_path)) {
-            $storage_resolved = Storage::path($clean_source_path);
-            if (is_file($storage_resolved)) {
-                return $storage_resolved;
-            }
-        }
-
-        throw new RuntimeException('Excel source file not found for update batch: '.$clean_source_path);
-    }
-
-    private function extractSpreadsheetId(string $sheets_url): ?string
-    {
-        if (empty($matches = Str::match('~/spreadsheets/d/([a-zA-Z0-9-_]+)~', $sheets_url))) {
-            return null;
-        }
-
-        return $matches;
-    }
-
-    private function normalizeHeaderKey(string $header): string
-    {
-        $header = Str::squish(Str::replace(['-', '_'], ' ', Str::trim($header)));
-
-        // `Str::snake('SKU')` is "s_k_u", which no field has.
-        return Str::snake(Str::upper($header) === $header ? Str::lower($header) : $header);
-    }
-
-    /**
      * @param  array<string, array{headers:array<string,int>,rows:array<int,array<string,string>>}>  $normalized_document
      */
     private function prepareUpdateItemsFromDocument(int $product_update_batch_id, array $normalized_document): void
@@ -441,11 +154,13 @@ class ProcessProductUpdateBatchJob implements ShouldQueue
             throw new RuntimeException('Sheet "Product" has no data rows for update');
         }
 
+        $product_resolver = app(ProductUpdateProductResolver::class);
+
         foreach ($product_rows as $row_number => $product_row) {
             try {
-                $unique_values = $this->extractUniqueValuesFromProductRow($product_row);
+                $unique_values = $product_resolver->extractUniqueValuesFromProductRow($product_row);
 
-                if ($this->isAllUniqueValuesEmpty($unique_values)) {
+                if ($product_resolver->isAllUniqueValuesEmpty($unique_values)) {
                     $this->createFailedUpdateItem(
                         $product_update_batch_id,
                         (int) $row_number,
@@ -461,7 +176,7 @@ class ProcessProductUpdateBatchJob implements ShouldQueue
                     continue;
                 }
 
-                [$resolved_product_id, $resolved_shop_id, $resolve_error_message] = $this->resolveProductByUniqueValues($unique_values);
+                [$resolved_product_id, $resolved_shop_id, $resolve_error_message] = $product_resolver->resolveProductByUniqueValues($unique_values);
 
                 if ($resolved_product_id <= 0) {
                     $this->createFailedUpdateItem(
@@ -483,7 +198,7 @@ class ProcessProductUpdateBatchJob implements ShouldQueue
 
                 $this->backupLocalProductSnapshot($resolved_product_id, $resolved_shop_id);
 
-                $row_instructions = $this->buildRowInstructions((int) $row_number, $normalized_document);
+                $row_instructions = ProductUpdateSheet::buildRowInstructions((int) $row_number, $normalized_document);
 
                 $this->applyLocalProductUpdates($resolved_product_id, $row_instructions['Product']['fields'] ?? []);
                 $this->applyLocalProductDescriptionUpdates($resolved_product_id, $row_instructions['Description']['fields'] ?? []);
@@ -551,237 +266,6 @@ class ProcessProductUpdateBatchJob implements ShouldQueue
     }
 
     /**
-     * @param  array<string,string>  $product_row
-     * @return array{product_id:string,shop_id:string,external_product_id:string,model:string,ean:string}
-     */
-    private function extractUniqueValuesFromProductRow(array $product_row): array
-    {
-        $product_id          = $this->normalizeLookupIdentifierValue((string) ($product_row[$this->normalizeHeaderKey('Product Id')] ?? ''));
-        $shop_id             = $this->normalizeLookupIdentifierValue((string) ($product_row[$this->normalizeHeaderKey('Shop Id')] ?? ''));
-        $external_product_id = $this->normalizeLookupIdentifierValue((string) ($product_row[$this->normalizeHeaderKey('External Product Id')] ?? ''));
-        $model               = $this->normalizeLookupIdentifierValue((string) ($product_row[$this->normalizeHeaderKey('Model')] ?? ''));
-        $ean                 = $this->normalizeLookupIdentifierValue((string) ($product_row[$this->normalizeHeaderKey('EAN')] ?? ''));
-
-        return [
-            'product_id'          => $product_id,
-            'shop_id'             => $shop_id,
-            'external_product_id' => $external_product_id,
-            'model'               => $model,
-            'ean'                 => $ean,
-        ];
-    }
-
-    /**
-     * @param  array{product_id:string,shop_id:string,external_product_id:string,model:string,ean:string}  $unique_values
-     * @return array{0:int,1:int,2:string}
-     */
-    private function resolveProductByUniqueValues(array $unique_values): array
-    {
-        $product_id = Str::trim((string) ($unique_values['product_id'] ?? ''));
-        if ($product_id !== '' && ctype_digit($product_id)) {
-            $resolved_product_id = (int) $product_id;
-            $product_exists      = Product::query()->whereKey($resolved_product_id)->exists();
-
-            if ($product_exists === true) {
-                $resolved_shop_id = integer_value(ProductShop::query()
-                    ->where('product_id', $resolved_product_id)
-                    ->orderByDesc('id')
-                    ->value('shop_id'));
-
-                return [$resolved_product_id, $resolved_shop_id, ''];
-            }
-
-            return [0, 0, 'Product not found by product_id'];
-        }
-
-        $shop_id = Str::trim((string) ($unique_values['shop_id'] ?? ''));
-        if ($shop_id === '' || ! ctype_digit($shop_id) || (int) $shop_id <= 0) {
-            return [0, 0, 'shop_id is required when resolving by external_product_id, model or ean'];
-        }
-
-        $resolved_shop_id = (int) $shop_id;
-
-        $external_product_id = Str::trim((string) ($unique_values['external_product_id'] ?? ''));
-        $model               = Str::trim((string) ($unique_values['model'] ?? ''));
-        $ean                 = Str::trim((string) ($unique_values['ean'] ?? ''));
-
-        $candidate_sets = [];
-
-        if ($external_product_id !== '') {
-            $candidate_sets['external_product_id'] = ProductShop::query()
-                ->where('shop_id', $resolved_shop_id)
-                ->where('external_product_id', $external_product_id)
-                ->pluck('product_id')
-                ->map(integer_value(...))
-                ->filter(static fn (int $id): bool => $id > 0)
-                ->unique()
-                ->values()
-                ->all();
-        }
-
-        if ($model !== '') {
-            $candidate_sets['model'] = Product::query()
-                ->where('model', $model)
-                ->whereExists(static function (Builder $query) use ($resolved_shop_id): void {
-                    $query
-                        ->selectRaw('1')
-                        ->from('product_shop')
-                        ->whereColumn('product_shop.product_id', 'products.id')
-                        ->where('product_shop.shop_id', $resolved_shop_id);
-                })
-                ->pluck('id')
-                ->map(integer_value(...))
-                ->filter(static fn (int $id): bool => $id > 0)
-                ->unique()
-                ->values()
-                ->all();
-        }
-
-        if ($ean !== '') {
-            $candidate_sets['ean'] = Product::query()
-                ->where('ean', $ean)
-                ->whereExists(static function (Builder $query) use ($resolved_shop_id): void {
-                    $query
-                        ->selectRaw('1')
-                        ->from('product_shop')
-                        ->whereColumn('product_shop.product_id', 'products.id')
-                        ->where('product_shop.shop_id', $resolved_shop_id);
-                })
-                ->pluck('id')
-                ->map(integer_value(...))
-                ->filter(static fn (int $id): bool => $id > 0)
-                ->unique()
-                ->values()
-                ->all();
-        }
-
-        if ($candidate_sets === []) {
-            return [0, 0, 'Product not found by unique values'];
-        }
-
-        foreach ($candidate_sets as $key => $candidate_ids) {
-            if ($candidate_ids === []) {
-                return [0, 0, 'Product not found by '.$key];
-            }
-        }
-
-        $resolved_product_ids = null;
-        foreach ($candidate_sets as $candidate_ids) {
-            if ($resolved_product_ids === null) {
-                $resolved_product_ids = $candidate_ids;
-
-                continue;
-            }
-
-            $resolved_product_ids = array_values(array_intersect($resolved_product_ids, $candidate_ids));
-        }
-
-        $resolved_product_ids = $resolved_product_ids ?? [];
-
-        if (count($resolved_product_ids) === 1) {
-            return [(int) $resolved_product_ids[0], $resolved_shop_id, ''];
-        }
-
-        if (count($resolved_product_ids) > 1) {
-            $used_keys = implode(', ', array_keys($candidate_sets));
-
-            return [0, 0, 'Multiple products found by: '.$used_keys];
-        }
-
-        return [0, 0, 'Product not found by combined unique values'];
-    }
-
-    /**
-     * @param  array{product_id:string,shop_id:string,external_product_id:string,model:string,ean:string}  $unique_values
-     */
-    private function isAllUniqueValuesEmpty(array $unique_values): bool
-    {
-        foreach (self::UNIQUE_KEYS as $unique_key) {
-            if (Str::trim((string) ($unique_values[$unique_key] ?? '')) !== '') {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    /**
-     * @param  array<string, array{headers:array<string,int>,rows:array<int,array<string,string>>}>  $normalized_document
-     * @return array<string, array{fields:array<string,array{action:string,value:mixed}>}>
-     */
-    private function buildRowInstructions(int $row_number, array $normalized_document): array
-    {
-        $instructions = [];
-
-        foreach (self::REQUIRED_HEADERS as $sheet_name => $required_headers) {
-            $sheet = $normalized_document[$sheet_name] ?? null;
-            if ($sheet === null) {
-                continue;
-            }
-
-            $sheet_headers = $sheet['headers'];
-            $sheet_row     = $sheet['rows'][$row_number] ?? [];
-
-            $sheet_field_instructions = [];
-
-            foreach ($required_headers as $header_name) {
-                $normalized_header = $this->normalizeHeaderKey($header_name);
-
-                if (! array_key_exists($normalized_header, $sheet_headers)) {
-                    continue;
-                }
-
-                $raw_value                                    = Str::trim($sheet_row[$normalized_header] ?? '');
-                $sheet_field_instructions[$normalized_header] = $this->buildFieldInstruction($raw_value);
-            }
-
-            if ($sheet_field_instructions !== []) {
-                $instructions[$sheet_name] = [
-                    'fields' => $sheet_field_instructions,
-                ];
-            }
-        }
-
-        return $instructions;
-    }
-
-    /**
-     * @return array{action:string,value:mixed}
-     */
-    private function buildFieldInstruction(string $raw_value): array
-    {
-        if (preg_match('/^\s*[xх]\s*$/iu', $raw_value) === 1) {
-            return [
-                'action' => 'delete',
-                'value'  => null,
-            ];
-        }
-
-        if ($raw_value === '') {
-            return [
-                'action' => 'no_change',
-                'value'  => null,
-            ];
-        }
-
-        return [
-            'action' => 'set',
-            'value'  => $raw_value,
-        ];
-    }
-
-    private function normalizeLookupIdentifierValue(string $raw_value): string
-    {
-        $normalized_value = Str::trim($raw_value);
-
-        if (preg_match('/^\s*[xх]\s*$/iu', $normalized_value) === 1) {
-            return '';
-        }
-
-        return $normalized_value;
-    }
-
-    /**
      * @param  array<string,array{action:string,value:mixed}>  $product_fields
      */
     private function applyLocalProductUpdates(int $product_id, array $product_fields): void
@@ -793,7 +277,7 @@ class ProcessProductUpdateBatchJob implements ShouldQueue
         $updates = [];
 
         foreach (self::PRODUCT_FIELD_MAP as $normalized_header => $field_config) {
-            $instruction = $this->resolveSheetFieldInstruction($product_fields, $normalized_header);
+            $instruction = ProductUpdateSheet::resolveSheetFieldInstruction($product_fields, $normalized_header);
 
             if (! is_array($instruction)) {
                 continue;
@@ -812,7 +296,7 @@ class ProcessProductUpdateBatchJob implements ShouldQueue
             }
 
             if ($action === 'set') {
-                $updates[$column] = $this->normalizeValueByType(
+                $updates[$column] = ProductUpdateSheet::normalizeValueByType(
                     (string) $field_config['type'],
                     $instruction['value']
                 );
@@ -829,21 +313,6 @@ class ProcessProductUpdateBatchJob implements ShouldQueue
     }
 
     /**
-     * @param  array<string,array{action:string,value:mixed}>  $sheet_fields
-     * @return array{action:string,value:mixed}|null
-     */
-    private function resolveSheetFieldInstruction(array $sheet_fields, string $field_key): ?array
-    {
-        $normalized_field_key = $this->normalizeHeaderKey($field_key);
-        $legacy_space_key     = Str::replace('_', ' ', $normalized_field_key);
-
-        return $sheet_fields[$normalized_field_key]
-            ?? $sheet_fields[$legacy_space_key]
-            ?? $sheet_fields[$field_key]
-            ?? null;
-    }
-
-    /**
      * @param  array<string,array{action:string,value:mixed}>  $description_fields
      */
     private function applyLocalProductDescriptionUpdates(int $product_id, array $description_fields): void
@@ -853,11 +322,11 @@ class ProcessProductUpdateBatchJob implements ShouldQueue
         }
 
         $column_map = [
-            $this->normalizeHeaderKey('Name')             => 'name',
-            $this->normalizeHeaderKey('Description')      => 'description',
-            $this->normalizeHeaderKey('Meta Title')       => 'meta_title',
-            $this->normalizeHeaderKey('Meta Description') => 'meta_description',
-            $this->normalizeHeaderKey('Meta Keywords')    => 'meta_keywords',
+            ProductUpdateSheet::normalizeHeaderKey('Name')             => 'name',
+            ProductUpdateSheet::normalizeHeaderKey('Description')      => 'description',
+            ProductUpdateSheet::normalizeHeaderKey('Meta Title')       => 'meta_title',
+            ProductUpdateSheet::normalizeHeaderKey('Meta Description') => 'meta_description',
+            ProductUpdateSheet::normalizeHeaderKey('Meta Keywords')    => 'meta_keywords',
         ];
 
         $updates = [];
@@ -918,8 +387,8 @@ class ProcessProductUpdateBatchJob implements ShouldQueue
             return [];
         }
 
-        $image_instruction = $image_fields[$this->normalizeHeaderKey('Image')] ?? ['action' => 'skip', 'value' => null];
-        $sort_instruction  = $image_fields[$this->normalizeHeaderKey('Sort Order')] ?? ['action' => 'skip', 'value' => null];
+        $image_instruction = $image_fields[ProductUpdateSheet::normalizeHeaderKey('Image')] ?? ['action' => 'skip', 'value' => null];
+        $sort_instruction  = $image_fields[ProductUpdateSheet::normalizeHeaderKey('Sort Order')] ?? ['action' => 'skip', 'value' => null];
 
         $image_action = (string) ($image_instruction['action'] ?? 'skip');
         $sort_action  = (string) ($sort_instruction['action'] ?? 'skip');
@@ -984,7 +453,7 @@ class ProcessProductUpdateBatchJob implements ShouldQueue
             return [];
         }
 
-        $category_name_instruction = $category_fields[$this->normalizeHeaderKey('Category Name')] ?? ['action' => 'skip', 'value' => null];
+        $category_name_instruction = $category_fields[ProductUpdateSheet::normalizeHeaderKey('Category Name')] ?? ['action' => 'skip', 'value' => null];
         $category_name_action      = (string) ($category_name_instruction['action'] ?? 'skip');
 
         if (in_array($category_name_action, ['skip', 'no_change'], true)) {
@@ -1041,8 +510,8 @@ class ProcessProductUpdateBatchJob implements ShouldQueue
             return [];
         }
 
-        $attribute_name_instruction = $attribute_fields[$this->normalizeHeaderKey('Attribute Name')] ?? ['action' => 'skip', 'value' => null];
-        $attribute_text_instruction = $attribute_fields[$this->normalizeHeaderKey('Attribute Text')] ?? ['action' => 'skip', 'value' => null];
+        $attribute_name_instruction = $attribute_fields[ProductUpdateSheet::normalizeHeaderKey('Attribute Name')] ?? ['action' => 'skip', 'value' => null];
+        $attribute_text_instruction = $attribute_fields[ProductUpdateSheet::normalizeHeaderKey('Attribute Text')] ?? ['action' => 'skip', 'value' => null];
 
         $attribute_name_action = (string) ($attribute_name_instruction['action'] ?? 'skip');
         $attribute_text_action = (string) ($attribute_text_instruction['action'] ?? 'skip');
@@ -1132,13 +601,13 @@ class ProcessProductUpdateBatchJob implements ShouldQueue
             return;
         }
 
-        $manufacturer_instruction = $this->resolveSheetFieldInstruction(
+        $manufacturer_instruction = ProductUpdateSheet::resolveSheetFieldInstruction(
             $product_fields,
-            $this->normalizeHeaderKey('Manufacturer')
+            ProductUpdateSheet::normalizeHeaderKey('Manufacturer')
         );
-        $brand_instruction = $this->resolveSheetFieldInstruction(
+        $brand_instruction = ProductUpdateSheet::resolveSheetFieldInstruction(
             $product_fields,
-            $this->normalizeHeaderKey('Brand')
+            ProductUpdateSheet::normalizeHeaderKey('Brand')
         );
 
         if (! is_array($manufacturer_instruction) && ! is_array($brand_instruction)) {
@@ -1230,9 +699,9 @@ class ProcessProductUpdateBatchJob implements ShouldQueue
             return;
         }
 
-        $query_value_instruction = $seo_fields[$this->normalizeHeaderKey('Query Value')] ?? ['action' => 'skip', 'value' => null];
-        $keyword_instruction     = $seo_fields[$this->normalizeHeaderKey('Keyword')] ?? ['action' => 'skip', 'value' => null];
-        $sort_instruction        = $seo_fields[$this->normalizeHeaderKey('Sort Order')] ?? ['action' => 'skip', 'value' => null];
+        $query_value_instruction = $seo_fields[ProductUpdateSheet::normalizeHeaderKey('Query Value')] ?? ['action' => 'skip', 'value' => null];
+        $keyword_instruction     = $seo_fields[ProductUpdateSheet::normalizeHeaderKey('Keyword')] ?? ['action' => 'skip', 'value' => null];
+        $sort_instruction        = $seo_fields[ProductUpdateSheet::normalizeHeaderKey('Sort Order')] ?? ['action' => 'skip', 'value' => null];
 
         $query_value_action = (string) ($query_value_instruction['action'] ?? 'skip');
         $keyword_action     = (string) ($keyword_instruction['action'] ?? 'skip');
@@ -1389,15 +858,15 @@ class ProcessProductUpdateBatchJob implements ShouldQueue
     private function buildPriceRuleUpdates(array $fields, bool $with_quantity): ?array
     {
         $field_map = [
-            $this->normalizeHeaderKey('User Group Id') => ['column' => 'user_group_id', 'type' => 'int', 'default' => 1],
-            $this->normalizeHeaderKey('Price')         => ['column' => 'price', 'type' => 'float', 'default' => 0],
-            $this->normalizeHeaderKey('Priority')      => ['column' => 'priority', 'type' => 'int', 'default' => 1],
-            $this->normalizeHeaderKey('Date Start')    => ['column' => 'date_start', 'type' => 'datetime', 'default' => null],
-            $this->normalizeHeaderKey('Date End')      => ['column' => 'date_end', 'type' => 'datetime', 'default' => null],
+            ProductUpdateSheet::normalizeHeaderKey('User Group Id') => ['column' => 'user_group_id', 'type' => 'int', 'default' => 1],
+            ProductUpdateSheet::normalizeHeaderKey('Price')         => ['column' => 'price', 'type' => 'float', 'default' => 0],
+            ProductUpdateSheet::normalizeHeaderKey('Priority')      => ['column' => 'priority', 'type' => 'int', 'default' => 1],
+            ProductUpdateSheet::normalizeHeaderKey('Date Start')    => ['column' => 'date_start', 'type' => 'datetime', 'default' => null],
+            ProductUpdateSheet::normalizeHeaderKey('Date End')      => ['column' => 'date_end', 'type' => 'datetime', 'default' => null],
         ];
 
         if ($with_quantity) {
-            $field_map[$this->normalizeHeaderKey('Quantity')] = ['column' => 'quantity', 'type' => 'int', 'default' => 1];
+            $field_map[ProductUpdateSheet::normalizeHeaderKey('Quantity')] = ['column' => 'quantity', 'type' => 'int', 'default' => 1];
         }
 
         $has_any_action = false;
@@ -1431,7 +900,7 @@ class ProcessProductUpdateBatchJob implements ShouldQueue
             }
 
             if ($action === 'set') {
-                $updates[(string) $config['column']] = $this->normalizeValueByType(
+                $updates[(string) $config['column']] = ProductUpdateSheet::normalizeValueByType(
                     (string) $config['type'],
                     $instruction['value'] ?? null
                 );
@@ -1609,37 +1078,6 @@ class ProcessProductUpdateBatchJob implements ShouldQueue
         return $brand_id;
     }
 
-    private function normalizeValueByType(string $type, mixed $value): mixed
-    {
-        $raw_value = Str::trim(string_value($value));
-
-        return match ($type) {
-            'int'      => is_numeric($raw_value) ? (int) $raw_value : 0,
-            'float'    => is_numeric($raw_value) ? (float) $raw_value : 0,
-            'bool'     => $this->normalizeBooleanValue($raw_value),
-            'datetime' => $this->normalizeDateTimeValue($raw_value),
-            default    => $raw_value !== '' ? $raw_value : null,
-        };
-    }
-
-    private function normalizeDateTimeValue(string $raw_value): ?string
-    {
-        if ($raw_value === '') {
-            return null;
-        }
-
-        if (is_numeric($raw_value)) {
-            try {
-                return Date::excelToDateTimeObject((float) $raw_value)
-                    ->format('Y-m-d H:i:s');
-            } catch (Throwable) {
-                return null;
-            }
-        }
-
-        return $raw_value;
-    }
-
     private function hasCatalogEntityShopScopeColumns(string $table_name): bool
     {
         try {
@@ -1650,21 +1088,6 @@ class ProcessProductUpdateBatchJob implements ShouldQueue
         } catch (Throwable) {
             return false;
         }
-    }
-
-    private function normalizeBooleanValue(mixed $value): bool
-    {
-        if (is_bool($value)) {
-            return $value;
-        }
-
-        if (is_numeric($value)) {
-            return (int) $value > 0;
-        }
-
-        $normalized = Str::lower(Str::trim(string_value($value)));
-
-        return in_array($normalized, ['1', 'true', 'yes', 'y', 'on', 'так', 't'], true);
     }
 
     /**
@@ -1747,8 +1170,8 @@ class ProcessProductUpdateBatchJob implements ShouldQueue
                 'image'                  => $product->image,
                 'price'                  => (string) ($product->price ?? '0'),
                 'is_active'              => (bool) $product->is_active,
-                'date_available'         => $this->normalizeDateTimeValue((string) ($product->date_available ?? '')),
-                'date_added'             => $this->normalizeDateTimeValue((string) ($product->date_added ?? '')),
+                'date_available'         => ProductUpdateSheet::normalizeDateTimeValue((string) ($product->date_available ?? '')),
+                'date_added'             => ProductUpdateSheet::normalizeDateTimeValue((string) ($product->date_added ?? '')),
             ],
             'descriptions' => $product->descriptions
                 ->map(static fn ($description): array => [
@@ -1905,5 +1328,4 @@ class ProcessProductUpdateBatchJob implements ShouldQueue
             ->values()
             ->all();
     }
-
 }

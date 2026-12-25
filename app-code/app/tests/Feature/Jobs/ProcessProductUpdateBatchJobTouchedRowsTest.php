@@ -18,6 +18,7 @@ use App\Models\Products\Updates\ProductUpdateItem;
 use App\Models\Shops\Shop;
 use App\Models\Users\User;
 use App\Services\Products\ProductUpdateQueueService;
+use App\Services\Products\Update\ProductUpdateSheet;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
@@ -174,12 +175,11 @@ class ProcessProductUpdateBatchJobTouchedRowsTest extends TestCase
      */
     private function prepare(array $sheets): array
     {
-        $job       = new ProcessProductUpdateBatchJob($this->batch_id);
-        $normalize = new ReflectionMethod($job, 'normalizeHeaderKey');
-        $document  = [];
+        $job      = new ProcessProductUpdateBatchJob($this->batch_id);
+        $document = [];
 
         foreach ($sheets as $sheet => $row) {
-            $headers          = array_map(static fn (string $header): string => string_value($normalize->invoke($job, $header)), array_keys($row));
+            $headers          = array_map(ProductUpdateSheet::normalizeHeaderKey(...), array_keys($row));
             $document[$sheet] = [
                 'headers' => array_combine($headers, range(1, count($headers))),
                 'rows'    => [2 => array_combine($headers, array_values($row))],
