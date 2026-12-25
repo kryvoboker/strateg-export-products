@@ -34,7 +34,7 @@ class ProductUpdateQueueService
         ?int $requested_by_user_id = null,
         array $update_modes = [],
     ): array {
-        $normalized_shop_ids = $this->normalizeShopIds($shop_ids);
+        $normalized_shop_ids = normalize_positive_int_list($shop_ids);
 
         $summary = [
             'products_total'              => 0,
@@ -79,13 +79,13 @@ class ProductUpdateQueueService
                     false,
                 );
 
-                $summary['updates_queued'] += (int) Arr::get($queued_result, 'updates_queued', 0);
-                $summary['already_failed'] += (int) Arr::get($queued_result, 'already_failed', 0);
-                $summary['already_queued_or_exported'] += (int) Arr::get($queued_result, 'already_queued_or_exported', 0);
-                $summary['skipped_not_bound'] += (int) Arr::get($queued_result, 'skipped_not_bound', 0);
-                $summary['skipped_without_external_id'] += (int) Arr::get($queued_result, 'skipped_without_external_id', 0);
-                $summary['failed_created'] += (int) Arr::get($queued_result, 'failed_created', 0);
-                $summary['errors'] += (int) Arr::get($queued_result, 'errors', 0);
+                $summary['updates_queued'] += $queued_result['updates_queued'] ?? 0;
+                $summary['already_failed'] += $queued_result['already_failed'] ?? 0;
+                $summary['already_queued_or_exported'] += $queued_result['already_queued_or_exported'] ?? 0;
+                $summary['skipped_not_bound'] += $queued_result['skipped_not_bound'] ?? 0;
+                $summary['skipped_without_external_id'] += $queued_result['skipped_without_external_id'] ?? 0;
+                $summary['failed_created'] += $queued_result['failed_created'] ?? 0;
+                $summary['errors'] += $queued_result['errors'] ?? 0;
             }
         }
 
@@ -121,7 +121,7 @@ class ProductUpdateQueueService
      */
     public function queueForEditProductApi(Product $product, array $shop_ids, array $update_instructions, ?int $requested_by_user_id = null): array
     {
-        $normalized_shop_ids = $this->normalizeShopIds($shop_ids);
+        $normalized_shop_ids = normalize_positive_int_list($shop_ids);
 
         $summary = [
             'products_total'              => 1,
@@ -162,13 +162,13 @@ class ProductUpdateQueueService
                 false,
             );
 
-            $summary['updates_queued'] += (int) Arr::get($queued_result, 'updates_queued', 0);
-            $summary['already_failed'] += (int) Arr::get($queued_result, 'already_failed', 0);
-            $summary['already_queued_or_exported'] += (int) Arr::get($queued_result, 'already_queued_or_exported', 0);
-            $summary['skipped_not_bound'] += (int) Arr::get($queued_result, 'skipped_not_bound', 0);
-            $summary['skipped_without_external_id'] += (int) Arr::get($queued_result, 'skipped_without_external_id', 0);
-            $summary['failed_created'] += (int) Arr::get($queued_result, 'failed_created', 0);
-            $summary['errors'] += (int) Arr::get($queued_result, 'errors', 0);
+            $summary['updates_queued'] += $queued_result['updates_queued'] ?? 0;
+            $summary['already_failed'] += $queued_result['already_failed'] ?? 0;
+            $summary['already_queued_or_exported'] += $queued_result['already_queued_or_exported'] ?? 0;
+            $summary['skipped_not_bound'] += $queued_result['skipped_not_bound'] ?? 0;
+            $summary['skipped_without_external_id'] += $queued_result['skipped_without_external_id'] ?? 0;
+            $summary['failed_created'] += $queued_result['failed_created'] ?? 0;
+            $summary['errors'] += $queued_result['errors'] ?? 0;
         }
 
         $this->syncBatchStatus($batch);
@@ -182,7 +182,7 @@ class ProductUpdateQueueService
      */
     public function queueForUpdateBatches(Collection $records, array $shop_ids, ?int $requested_by_user_id = null): array
     {
-        $normalized_shop_ids = $this->normalizeShopIds($shop_ids);
+        $normalized_shop_ids = normalize_positive_int_list($shop_ids);
 
         $summary = [
             'batches_selected'            => $records->count(),
@@ -215,7 +215,7 @@ class ProductUpdateQueueService
                     ProductUpdateItemsStatusEnum::NEW->value,
                 ])
                 ->pluck('product_id')
-                ->map(static fn ($product_id): int => (int) $product_id)
+                ->map(integer_value(...))
                 ->filter(static fn (int $product_id): bool => $product_id > 0)
                 ->unique()
                 ->values()
@@ -232,12 +232,12 @@ class ProductUpdateQueueService
                         $requested_by_user_id,
                     );
 
-                    $summary['updates_queued'] += (int) Arr::get($queued_result, 'updates_queued', 0);
-                    $summary['already_failed'] += (int) Arr::get($queued_result, 'already_failed', 0);
-                    $summary['already_queued_or_exported'] += (int) Arr::get($queued_result, 'already_queued_or_exported', 0);
-                    $summary['skipped_not_bound'] += (int) Arr::get($queued_result, 'skipped_not_bound', 0);
-                    $summary['skipped_without_external_id'] += (int) Arr::get($queued_result, 'skipped_without_external_id', 0);
-                    $summary['errors'] += (int) Arr::get($queued_result, 'errors', 0);
+                    $summary['updates_queued'] += $queued_result['updates_queued'] ?? 0;
+                    $summary['already_failed'] += $queued_result['already_failed'] ?? 0;
+                    $summary['already_queued_or_exported'] += $queued_result['already_queued_or_exported'] ?? 0;
+                    $summary['skipped_not_bound'] += $queued_result['skipped_not_bound'] ?? 0;
+                    $summary['skipped_without_external_id'] += $queued_result['skipped_without_external_id'] ?? 0;
+                    $summary['errors'] += $queued_result['errors'] ?? 0;
                 }
             }
         }
@@ -252,7 +252,7 @@ class ProductUpdateQueueService
      */
     public function queueForUpdateItems(Collection $records, array $shop_ids, ?int $requested_by_user_id = null): array
     {
-        $normalized_shop_ids = $this->normalizeShopIds($shop_ids);
+        $normalized_shop_ids = normalize_positive_int_list($shop_ids);
 
         $summary = [
             'items_selected'                => $records->count(),
@@ -322,7 +322,7 @@ class ProductUpdateQueueService
 
         $summary['products_total'] = 1;
 
-        foreach ($this->normalizeShopIds($shop_ids) as $shop_id) {
+        foreach (normalize_positive_int_list($shop_ids) as $shop_id) {
             $queued_result = $this->queueUpdateForBatchProductShop(
                 $batch_id,
                 $product_id,
@@ -330,12 +330,12 @@ class ProductUpdateQueueService
                 $requested_by_user_id,
             );
 
-            $summary['updates_queued'] += (int) Arr::get($queued_result, 'updates_queued', 0);
-            $summary['already_failed'] += (int) Arr::get($queued_result, 'already_failed', 0);
-            $summary['already_queued_or_exported'] += (int) Arr::get($queued_result, 'already_queued_or_exported', 0);
-            $summary['skipped_not_bound'] += (int) Arr::get($queued_result, 'skipped_not_bound', 0);
-            $summary['skipped_without_external_id'] += (int) Arr::get($queued_result, 'skipped_without_external_id', 0);
-            $summary['errors'] += (int) Arr::get($queued_result, 'errors', 0);
+            $summary['updates_queued'] += $queued_result['updates_queued'] ?? 0;
+            $summary['already_failed'] += $queued_result['already_failed'] ?? 0;
+            $summary['already_queued_or_exported'] += $queued_result['already_queued_or_exported'] ?? 0;
+            $summary['skipped_not_bound'] += $queued_result['skipped_not_bound'] ?? 0;
+            $summary['skipped_without_external_id'] += $queued_result['skipped_without_external_id'] ?? 0;
+            $summary['errors'] += $queued_result['errors'] ?? 0;
         }
 
         return $summary;
@@ -453,6 +453,7 @@ class ProductUpdateQueueService
     }
 
     /**
+     * @param  array<string, mixed>  $update_instructions
      * @return array<string, int>
      */
     private function queueUpdateForBatchProductShop(
@@ -725,19 +726,5 @@ class ProductUpdateQueueService
                 'update_finished_at'   => $processing_count > 0 ? null : now()->toDateTimeString(),
             ],
         ]);
-    }
-
-    /**
-     * @param  list<int>  $shop_ids
-     * @return list<int>
-     */
-    private function normalizeShopIds(array $shop_ids): array
-    {
-        return collect($shop_ids)
-            ->map(static fn ($shop_id): int => (int) $shop_id)
-            ->filter(static fn (int $shop_id): bool => $shop_id > 0)
-            ->unique()
-            ->values()
-            ->all();
     }
 }

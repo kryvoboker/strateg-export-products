@@ -275,4 +275,102 @@ class ProductUpdateQueueServiceTest extends TestCase
 
         Queue::assertNotPushed(ProcessProductUpdateItemJob::class);
     }
+
+    public function test_it_sums_the_results_of_every_product_and_shop_of_the_selected_batches(): void
+    {
+        Queue::fake();
+
+        $batch            = $this->createPreparedBatch(ProductUpdateBatchesStatusEnum::COMPLETED);
+        $processing_batch = $this->createPreparedBatch(ProductUpdateBatchesStatusEnum::PROCESSING);
+        $service          = app(ProductUpdateQueueService::class);
+
+        $summary = $service->queueForUpdateBatches(ProductUpdateBatch::query()->get(), [2, 3, 2, 0, -1], 77);
+
+        self::assertSame([
+            'batches_selected'            => 2,
+            'batches_skipped_processing'  => 1,
+            'products_total'              => 3,
+            'updates_queued'              => 1,
+            'already_failed'              => 1,
+            'already_queued_or_exported'  => 0,
+            'skipped_not_bound'           => 3,
+            'skipped_without_external_id' => 1,
+            'errors'                      => 0,
+        ], $summary);
+        self::assertSame(5, $processing_batch->items()->count());
+        Queue::assertPushed(ProcessProductUpdateItemJob::class, 1);
+
+        // The second run finds the item of the first one.
+        $batch->refresh()->update(['status' => ProductUpdateBatchesStatusEnum::COMPLETED->value]);
+        $second_summary = $service->queueForUpdateBatches(ProductUpdateBatch::query()->whereKey($batch->id)->get(), [2]);
+
+        self::assertSame(1, $second_summary['already_queued_or_exported']);
+        self::assertSame(0, $second_summary['updates_queued']);
+    }
+
+    public function test_it_sums_the_results_of_the_selected_items(): void
+    {
+        Queue::fake();
+
+        $this->createPreparedBatch(ProductUpdateBatchesStatusEnum::COMPLETED);
+
+        $summary = app(ProductUpdateQueueService::class)->queueForUpdateItems(
+            ProductUpdateItem::query()->where('payload->operation', 'prepare_update')->get(),
+            [2],
+        );
+
+        self::assertSame([
+            'items_selected'                => 4,
+            'items_skipped_processing'      => 0,
+            'items_skipped_without_product' => 1,
+            'products_total'                => 3,
+            'updates_queued'                => 1,
+            'already_failed'                => 1,
+            'already_queued_or_exported'    => 0,
+            'skipped_not_bound'             => 0,
+            'skipped_without_external_id'   => 1,
+            'errors'                        => 0,
+        ], $summary);
+    }
+
+    public function test_it_queues_nothing_without_a_valid_shop_id(): void
+    {
+        $product = Product::query()->create(['model' => 'MODEL-1']);
+        $service = app(ProductUpdateQueueService::class);
+
+        self::assertSame(0, $service->queueForCatalogProducts([$product], [0, -1])['shops_total']);
+        self::assertSame(1, $service->queueForEditProductApi($product, [0], [])['skipped_not_bound']);
+        self::assertSame(0, ProductUpdateBatch::query()->count());
+    }
+
+    /**
+     * For shop 2 the products are ready (501), without an external ID (502) and already failed (503); shop 3 has none.
+     */
+    private function createPreparedBatch(ProductUpdateBatchesStatusEnum $status): ProductUpdateBatch
+    {
+        $batch = ProductUpdateBatch::query()->create(['status' => $status->value]);
+
+        foreach ([501, 502, 503, null] as $product_id) {
+            ProductUpdateItem::query()->create([
+                'product_update_batch_id' => $batch->id,
+                'product_id'              => $product_id,
+                'payload'                 => ['operation' => 'prepare_update'],
+                'status'                  => ProductUpdateItemsStatusEnum::SUCCESSED->value,
+            ]);
+        }
+
+        ProductUpdateItem::query()->create([
+            'product_update_batch_id' => $batch->id,
+            'product_id'              => 503,
+            'payload'                 => ['operation' => 'update', 'shop_id' => 2],
+            'status'                  => ProductUpdateItemsStatusEnum::FAILED->value,
+        ]);
+
+        Schema::getConnection()->table('product_shop')->insert([
+            ['product_id' => 501, 'shop_id' => 2, 'external_product_id' => 9001],
+            ['product_id' => 502, 'shop_id' => 2, 'external_product_id' => null],
+        ]);
+
+        return $batch;
+    }
 }

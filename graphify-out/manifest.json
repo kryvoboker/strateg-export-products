@@ -684,9 +684,9 @@
     "semantic_hash": ""
   },
   "app-code/app/app/Jobs/ProcessProductUpdateBatchJob.php": {
-    "mtime": 1798102062.2410061,
-    "seen": 1798105182.3951929,
-    "ast_hash": "984aad22a807004e7144b202a86c4df0",
+    "mtime": 1798188746.2382624,
+    "seen": 1798188824.6820824,
+    "ast_hash": "e5aa7e269e445cf0b4960b261c57affb",
     "semantic_hash": ""
   },
   "app-code/app/app/Jobs/ProcessProductUpdateItemJob.php": {
@@ -1020,9 +1020,9 @@
     "semantic_hash": ""
   },
   "app-code/app/app/Services/Products/ProductUpdateQueueService.php": {
-    "mtime": 1798102062.2410061,
-    "seen": 1798105182.3952482,
-    "ast_hash": "5a0b9dcb202ef0170a77989215d85817",
+    "mtime": 1798188746.2367573,
+    "seen": 1798188824.6821625,
+    "ast_hash": "d4f3bf08a1fb8090d2469fe7d98e120d",
     "semantic_hash": ""
   },
   "app-code/app/app/Supports/Services/Ai/AiPromptHasherService.php": {
@@ -2154,9 +2154,9 @@
     "semantic_hash": ""
   },
   "app-code/app/tests/Unit/Services/ProductUpdateQueueServiceTest.php": {
-    "mtime": 1797259288.8291895,
-    "seen": 1797274310.6776588,
-    "ast_hash": "9d97d5adcbb376d776e6deb72a2d20fc",
+    "mtime": 1798188710.0979805,
+    "seen": 1798188824.6824296,
+    "ast_hash": "1d68ae6c1e0562bd05a8eae1473aeeb4",
     "semantic_hash": ""
   },
   "app-code/app/tests/Unit/Tables/ProductSearchTablesTest.php": {
@@ -2331,6 +2331,12 @@
     "mtime": 1798102062.242006,
     "seen": 1798105182.3953846,
     "ast_hash": "f9b6eb3e85487a695f26ad7b9e2b9c38",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Feature/Jobs/ProcessProductUpdateBatchJobDocumentTest.php": {
+    "mtime": 1798188710.0978634,
+    "seen": 1798188824.6823678,
+    "ast_hash": "2529422f3b13a279fcf3db759b4d37ed",
     "semantic_hash": ""
   }
 }
