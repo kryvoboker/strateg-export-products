@@ -136,12 +136,7 @@ class AttributesTable
                                 ->preload(),
                         ])
                         ->action(function (Collection $records, array $data): void {
-                            $shop_ids = collect(Arr::get($data, 'shop_ids', []))
-                                ->map(static fn ($shop_id): int => (int) $shop_id)
-                                ->filter(static fn (int $shop_id): bool => $shop_id > 0)
-                                ->unique()
-                                ->values()
-                                ->all();
+                            $shop_ids = normalize_positive_int_list(array_value(Arr::get($data, 'shop_ids')));
 
                             if ($shop_ids === []) {
                                 Notification::make()
@@ -223,7 +218,7 @@ class AttributesTable
 
     private static function resolveDirectShopContext(Attribute $attribute): string
     {
-        $shop_name = Str::trim((string) ($attribute->shop?->name ?? ''));
+        $shop_name = Str::trim((string) ($attribute->shop->name ?? ''));
 
         return $shop_name !== '' ? $shop_name : __('admin/default.messages.created');
     }

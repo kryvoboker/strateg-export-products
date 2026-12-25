@@ -119,12 +119,7 @@ class BrandsTable
                                 ->preload(),
                         ])
                         ->action(function (Collection $records, array $data): void {
-                            $shop_ids = collect(Arr::get($data, 'shop_ids', []))
-                                ->map(static fn ($shop_id): int => (int) $shop_id)
-                                ->filter(static fn (int $shop_id): bool => $shop_id > 0)
-                                ->unique()
-                                ->values()
-                                ->all();
+                            $shop_ids = normalize_positive_int_list(array_value(Arr::get($data, 'shop_ids')));
 
                             if ($shop_ids === []) {
                                 Notification::make()->title(__('admin/brands/brands.messages.select_shops_required'))->danger()->send();
@@ -191,7 +186,7 @@ class BrandsTable
 
     private static function resolveDirectShopContext(Brand $brand): string
     {
-        $shop_name = Str::trim((string) ($brand->shop?->name ?? ''));
+        $shop_name = Str::trim((string) ($brand->shop->name ?? ''));
 
         return $shop_name !== '' ? $shop_name : __('admin/default.messages.created');
     }

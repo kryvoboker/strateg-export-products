@@ -29,12 +29,7 @@ class CreateAttribute extends CreateRecord
         AttributeForm::syncAttributeAdditionalData($attribute, $data);
         ProcessAttributeNameTranslationJob::dispatch(
             (int) $attribute->id,
-            collect(Arr::get($data, 'shop_ids', []))
-                ->map(static fn ($shop_id): int => (int) $shop_id)
-                ->filter(static fn (int $shop_id): bool => $shop_id > 0)
-                ->unique()
-                ->values()
-                ->all()
+            normalize_positive_int_list(array_value(Arr::get($data, 'shop_ids')))
         );
 
         return $attribute;

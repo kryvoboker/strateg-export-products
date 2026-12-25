@@ -98,7 +98,7 @@ class CategoryForm
         $name_by_id = [];
         foreach ($categories as $category) {
             $name_by_id[(int)$category->id] = (string)(
-                Arr::get($category->descriptions->first(), 'name')
+                $category->descriptions->first()->name
                 ?? ('#' . (int)$category->id)
             );
         }
@@ -120,6 +120,9 @@ class CategoryForm
         return $options;
     }
 
+    /**
+     * @param array<string, mixed> $data
+     */
     public static function syncCategoryAdditionalData(Category $category, array $data): void
     {
         $category_name = trim((string)Arr::get($data, 'category_name', ''));
@@ -141,7 +144,7 @@ class CategoryForm
             );
         }
 
-        $shop_bindings = collect(Arr::get($data, 'shop_bindings', []))
+        $shop_bindings = collect(array_value(Arr::get($data, 'shop_bindings')))
             ->filter(static fn(mixed $shop_binding): bool => is_array($shop_binding))
             ->mapWithKeys(static function (array $shop_binding): array {
                 $shop_id = (int)Arr::get($shop_binding, 'shop_id', 0);
@@ -172,12 +175,9 @@ class CategoryForm
      */
     public static function getSelectedShopIds(array $data): array
     {
-        return collect(Arr::get($data, 'shop_bindings', []))
-            ->filter(static fn(mixed $shop_binding): bool => is_array($shop_binding))
-            ->map(static fn(array $shop_binding): int => (int)Arr::get($shop_binding, 'shop_id', 0))
-            ->filter(static fn(int $shop_id): bool => $shop_id > 0)
-            ->unique()
-            ->values()
-            ->all();
+        return normalize_positive_int_list(array_map(
+            static fn(mixed $shop_binding): mixed => is_array($shop_binding) ? Arr::get($shop_binding, 'shop_id') : null,
+            array_value(Arr::get($data, 'shop_bindings')),
+        ));
     }
 }

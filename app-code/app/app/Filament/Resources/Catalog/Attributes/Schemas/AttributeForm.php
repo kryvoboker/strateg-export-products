@@ -65,6 +65,9 @@ class AttributeForm
             ]);
     }
 
+    /**
+     * @param array<string, mixed> $data
+     */
     public static function syncAttributeAdditionalData(Attribute $attribute, array $data): void
     {
         $attribute_name = trim((string) Arr::get($data, 'attribute_name', ''));
@@ -81,12 +84,7 @@ class AttributeForm
             );
         }
 
-        $shop_ids = collect(Arr::get($data, 'shop_ids', []))
-            ->map(static fn ($shop_id): int => (int) $shop_id)
-            ->filter(static fn (int $shop_id): bool => $shop_id > 0)
-            ->unique()
-            ->values()
-            ->all();
+        $shop_ids = normalize_positive_int_list(array_value(Arr::get($data, 'shop_ids')));
 
         $attribute->shops()->sync($shop_ids);
     }

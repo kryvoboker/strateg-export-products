@@ -42,6 +42,7 @@ class ListCategories extends ListRecords
                     ->orderBy('id'),
             ])
             ->findOrFail($category_id);
+        abort_unless($category instanceof Category, 404);
 
         CategoryResource::authorize('view', $category);
 
@@ -123,11 +124,12 @@ class ListCategories extends ListRecords
             ->orderBy('sort_order')
             ->orderBy('id')
             ->get()
+            ->whereInstanceOf(Category::class)
             ->filter(static fn (Category $category): bool => CategoryResource::canView($category))
             ->map(static fn (Category $category): array => [
                 'id'             => (int) $category->id,
                 'name'           => $category->category_name,
-                'shop_name'      => (string) ($category->shop?->name ?? __('admin/categories/categories.columns.no_shops')),
+                'shop_name'      => (string) ($category->shop->name ?? __('admin/categories/categories.columns.no_shops')),
                 'children_count' => (int) $category->children_count,
                 'edit_url'       => CategoryResource::getUrl('edit', ['record' => $category]),
                 'can_edit'       => CategoryResource::canEdit($category),
