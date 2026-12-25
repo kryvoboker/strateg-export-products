@@ -16,6 +16,7 @@ use App\Models\Products\Updates\ProductUpdateBatch;
 use App\Models\Products\Updates\ProductUpdateItem;
 use App\Models\Shops\Shop;
 use App\Models\Users\User;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
@@ -123,6 +124,119 @@ class ProcessProductUpdateBatchJobDocumentTest extends TestCase
         self::assertSame($category->id, data_get($snapshot, 'categories.0.id'));
         self::assertSame(4, data_get($snapshot, 'categories.0.sort_order'));
         self::assertSame($this->shop_id, data_get($snapshot, 'product_shops'));
+    }
+
+    /**
+     * A restore rebuilds the product from this snapshot, so it must hold every related row.
+     */
+    public function test_the_backup_holds_every_related_row_and_a_category_path_is_created(): void
+    {
+        $connection  = Schema::getConnection();
+        $product_id  = $this->product->id;
+        $language_id = $connection->table('shop_languages')->value('id');
+        $category    = Category::query()->create(['shop_id' => $this->shop_id, 'sort_order' => 4, 'is_active' => true]);
+        $this->product->categories()->attach($category->id);
+        $this->product->update(['date_available' => '2025-03-01 10:00:00', 'date_added' => '2025-02-01 09:00:00']);
+
+        $attribute_id = $connection->table('attributes')->insertGetId(['family_ulid' => (string) Str::ulid(), 'shop_id' => $this->shop_id]);
+
+        $category_text = [
+            'shop_language_id' => $language_id,
+            'name'             => 'Old category',
+            'description'      => 'Category text',
+            'h1_title'         => 'H1',
+            'meta_title'       => 'CT',
+            'meta_description' => 'CD',
+            'meta_keywords'    => 'CK',
+        ];
+        $text = [
+            'shop_language_id' => $language_id,
+            'name'             => 'Old name',
+            'description'      => 'Old text',
+            'meta_title'       => 'T',
+            'meta_description' => 'D',
+            'meta_keywords'    => 'K',
+        ];
+        $image     = ['image' => 'old.jpg', 'sort_order' => 2];
+        $attribute = ['attribute_id' => $attribute_id, 'shop_language_id' => $language_id, 'text' => 'Blue'];
+        $seo_url   = ['shop_language_id' => $language_id, 'query_key' => 'product_id', 'query_value' => '55', 'keyword' => 'old-url', 'sort_order' => 1];
+        $dates     = ['date_start' => '2025-01-01 00:00:00', 'date_end' => '2025-12-31 00:00:00'];
+        $special   = ['user_group_id' => 2, 'price' => 8.5, 'priority' => 3, ...$dates];
+        $discount  = ['user_group_id' => 4, 'quantity' => 6, 'price' => 7.5, 'priority' => 5, ...$dates];
+
+        $ids = [];
+        foreach ([
+            'product_descriptions'  => $text,
+            'product_images'        => $image,
+            'product_to_attributes' => $attribute,
+            'product_specials'      => $special,
+            'product_discounts'     => $discount,
+        ] as $table => $row) {
+            $ids[$table] = $connection->table($table)->insertGetId(['product_id' => $product_id, ...$row]);
+        }
+        $ids['category_descriptions'] = $connection->table('category_descriptions')->insertGetId(['category_id' => $category->id, ...$category_text]);
+        $ids['seo_urls']              = $connection->table('seo_urls')->insertGetId(['seoable_type' => Product::class, 'seoable_id' => $product_id, ...$seo_url]);
+
+        $batch = $this->runDocument(ProductUpdateBatchesSourceTypeEnum::EXCEL_FILE->value, [
+            'Product'           => [['Product Id', 'SKU'], [$product_id, 'NEW-SKU']],
+            'Description'       => [['Name'], ['New name']],
+            'Image'             => [['Image'], ['x']],
+            'Product Category'  => [['Category Name'], ['Toys > Cars']],
+            'Product Attribute' => [['Attribute Name'], ['x']],
+            'Seo Url'           => [['Keyword'], ['x']],
+            'Special'           => [['User Group Id'], ['x']],
+            'Discount'          => [['User Group Id'], ['x']],
+        ]);
+
+        self::assertSame('completed', $batch->status);
+        self::assertDatabaseCount('product_images', 0);
+        self::assertDatabaseCount('product_to_attributes', 0);
+        self::assertDatabaseCount('seo_urls', 0);
+        self::assertDatabaseCount('product_specials', 0);
+        self::assertDatabaseCount('product_discounts', 0);
+
+        $child_id = $connection->table('category_descriptions')->where('name', 'Cars')->value('category_id');
+        self::assertDatabaseHas('category_product', ['product_id' => $product_id, 'category_id' => $child_id]);
+        self::assertDatabaseHas('category_descriptions', [
+            'category_id' => $connection->table('categories')->where('id', $child_id)->value('parent_id'),
+            'name'        => 'Toys',
+        ]);
+
+        $snapshot = normalize_array_payload(ProductBackups::query()->where('backupable_id', $product_id)->sole()->payload);
+        self::assertNotEmpty($snapshot['captured_at']);
+        unset($snapshot['captured_at']);
+        $json_dates = ['date_start' => Carbon::parse($dates['date_start'])->toJSON(), 'date_end' => Carbon::parse($dates['date_end'])->toJSON()];
+        self::assertSame([
+            'product' => [
+                'id'                     => $product_id,
+                'product_import_item_id' => $this->product->product_import_item_id,
+                'marked_to_shop'         => null,
+                'model'                  => 'MODEL',
+                'sku'                    => 'OLD-SKU',
+                'ean'                    => 'EAN',
+                'quantity'               => 1,
+                'minimum'                => 1,
+                'image'                  => null,
+                'price'                  => '10.0000',
+                'is_active'              => false,
+                'date_available'         => '2025-03-01 10:00:00',
+                'date_added'             => '2025-02-01 09:00:00',
+            ],
+            'descriptions' => [['id' => $ids['product_descriptions'], ...$text]],
+            'images'       => [['id' => $ids['product_images'], ...$image]],
+            'categories'   => [[
+                'id'           => $category->id,
+                'parent_id'    => null,
+                'sort_order'   => 4,
+                'is_active'    => true,
+                'descriptions' => [['id' => $ids['category_descriptions'], ...$category_text]],
+            ]],
+            'attributes'    => [['id' => $ids['product_to_attributes'], ...$attribute]],
+            'seo_urls'      => [['id' => $ids['seo_urls'], ...$seo_url]],
+            'specials'      => [['id' => $ids['product_specials'], ...$special, 'price' => '8.5000', ...$json_dates]],
+            'discounts'     => [['id' => $ids['product_discounts'], ...$discount, 'price' => '7.5000', ...$json_dates]],
+            'product_shops' => $this->shop_id,
+        ], $snapshot);
     }
 
     /**
