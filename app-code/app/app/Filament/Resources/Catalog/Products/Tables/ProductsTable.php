@@ -4,23 +4,8 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\Catalog\Products\Tables;
 
-use App\Enums\Product\Export\ProductExportItemsStatusEnum;
-use App\Enums\Product\Import\ProductImportBatchesStatusEnum;
 use App\Enums\Product\Import\ProductImportItemsStatusEnum;
 use App\Filament\Resources\Catalog\Products\Schemas\ApiUpdateModeSchema;
-use App\Jobs\ProcessCatalogProductRestoreBatchJob;
-use App\Jobs\ProcessProductExportItemJob;
-use App\Jobs\ProcessProductShopBindingJob;
-use App\Models\Attributes\Attribute;
-use App\Models\Attributes\AttributeDescription;
-use App\Models\Brands\Brand;
-use App\Models\Brands\BrandDescription;
-use App\Models\Categories\Category;
-use App\Models\Categories\CategoryDescription;
-use App\Models\Manufacturers\Manufacturer;
-use App\Models\Manufacturers\ManufacturerDescription;
-use App\Models\Products\Exports\ProductExportItem;
-use App\Models\Products\Imports\ProductImportBatch;
 use App\Models\Products\Imports\ProductImportItem;
 use App\Models\Products\Product;
 use App\Models\Products\ProductShop;
@@ -28,8 +13,6 @@ use App\Models\Shops\Shop;
 use App\Services\Products\ProductResourceOptionsService;
 use App\Services\Products\ProductTableActionService;
 use App\Services\Products\ProductUpdateInstructionsBuilder;
-use App\Services\Products\ProductUpdateQueueService;
-use App\Supports\Services\Products\ProductBackupRestoreService;
 use App\Supports\Services\Products\ProductDeleteQueueService;
 use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
@@ -104,11 +87,11 @@ class ProductsTable
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('manufacturer_name')
                     ->label('Manufacturer')
-                    ->state(static fn (Product $record): string => (string) ($record->productToManufacturerBrand?->manufacturer?->manufacturer_name ?? ''))
+                    ->state(static fn (Product $record): string => (string) ($record->productToManufacturerBrand?->manufacturer->manufacturer_name ?? ''))
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('brand_name')
                     ->label('Brand')
-                    ->state(static fn (Product $record): string => (string) ($record->productToManufacturerBrand?->brand?->brand_name ?? ''))
+                    ->state(static fn (Product $record): string => (string) ($record->productToManufacturerBrand?->brand->brand_name ?? ''))
                     ->toggleable(isToggledHiddenByDefault: true),
 
                 TextColumn::make('bound_shops')
@@ -300,14 +283,10 @@ class ProductsTable
                     ->schema(ApiUpdateModeSchema::make())
                     ->action(function (Product $record, array $data, Action $action): void {
                         $update_modes = self::resolveUpdateModesOrHalt($data, $action);
-                        $shop_ids     = ProductShop::query()
+                        $shop_ids     = normalize_positive_int_list(ProductShop::query()
                             ->where('product_id', (int) ($record->id ?? 0))
                             ->pluck('shop_id')
-                            ->map(static fn ($shop_id): int => (int) $shop_id)
-                            ->filter(static fn (int $shop_id): bool => $shop_id > 0)
-                            ->unique()
-                            ->values()
-                            ->all();
+                            ->all());
 
                         if ($shop_ids === []) {
                             Notification::make()
@@ -337,14 +316,10 @@ class ProductsTable
                     ->requiresConfirmation()
                     ->visible(static fn (Product $record): bool => self::hasValidExternalBackupForAnyBoundShop($record))
                     ->action(function (Product $record): void {
-                        $shop_ids = ProductShop::query()
+                        $shop_ids = normalize_positive_int_list(ProductShop::query()
                             ->where('product_id', (int) ($record->id ?? 0))
                             ->pluck('shop_id')
-                            ->map(static fn ($shop_id): int => (int) $shop_id)
-                            ->filter(static fn (int $shop_id): bool => $shop_id > 0)
-                            ->unique()
-                            ->values()
-                            ->all();
+                            ->all());
 
                         $summary = self::queueRestoreForSelectedProducts(
                             new Collection([$record]),
@@ -592,7 +567,9 @@ class ProductsTable
     }
 
     /**
+     * @param  Builder<Product>  $query
      * @param  array<string, mixed>  $data
+     * @return Builder<Product>
      */
     public static function applySearchFieldsQuery(Builder $query, array $data): Builder
     {
@@ -731,7 +708,7 @@ class ProductsTable
     private static function resolveBoundShopsText(Product $product): string
     {
         $shop_names = collect($product->productShops)
-            ->map(static fn (ProductShop $product_shop): string => Str::squish((string) ($product_shop->shop?->name ?? '')))
+            ->map(static fn (ProductShop $product_shop): string => Str::squish((string) ($product_shop->shop->name ?? '')))
             ->filter(static fn (string $shop_name): bool => $shop_name !== '')
             ->all();
 
@@ -783,7 +760,7 @@ class ProductsTable
 
     private static function resolveProcessedState(Product $product): bool
     {
-        $status = (string) ($product->importItem?->status ?? '');
+        $status = (string) ($product->importItem->status ?? '');
         if ($status !== '') {
             return in_array($status, [
                 ProductImportItemsStatusEnum::NORMALIZED->value,
@@ -854,18 +831,13 @@ class ProductsTable
     }
 
     /**
+     * @param  Collection<int, Product>  $records
      * @param  list<int>  $shop_ids
      * @return array<string, int>
      */
     private static function queueDeleteForSelectedProducts(Collection $records, array $shop_ids): array
     {
-        $product_ids = $records
-            ->filter(static fn ($record): bool => $record instanceof Product)
-            ->map(static fn (Product $record): int => (int) $record->id)
-            ->filter(static fn (int $product_id): bool => $product_id > 0)
-            ->unique()
-            ->values()
-            ->all();
+        $product_ids = normalize_positive_int_list($records->pluck('id')->all());
 
         return app(ProductDeleteQueueService::class)->queueForProductIdsAndShopIds(
             $product_ids,
@@ -921,29 +893,13 @@ class ProductsTable
         return app(ProductTableActionService::class)->queueUpdateForSelectedProducts($records, $shop_ids, $update_modes);
     }
 
-    /**
-     * @return array<string, int>
-     */
-    private static function createLocalUpdateItemAndDispatch(
-        int $batch_id,
-        int $product_id,
-        int $shop_id,
-        ?int $requested_by_user_id = null
-    ): array {
-        return app(ProductUpdateQueueService::class)->queueSingleCatalogProductUpdate(
-            $batch_id,
-            $product_id,
-            $shop_id,
-            $requested_by_user_id,
-        );
-    }
-
     private static function hasValidExternalBackupForAnyBoundShop(Product $record): bool
     {
         return app(ProductTableActionService::class)->hasValidExternalBackupForAnyBoundShop($record);
     }
 
     /**
+     * @param  Collection<int, Product>  $records
      * @param  list<int>  $shop_ids
      * @return array<string, int>
      */
@@ -953,6 +909,7 @@ class ProductsTable
     }
 
     /**
+     * @param  Collection<int, Product>  $records
      * @param  list<int>  $shop_ids
      * @return array<string, int>
      */
@@ -962,21 +919,12 @@ class ProductsTable
     }
 
     /**
+     * @param  Collection<int, Product>  $records
      * @param  list<int>  $shop_ids
      * @return array<string, int>
      */
     private static function queueExportForSelectedProducts(Collection $records, array $shop_ids): array
     {
         return app(ProductTableActionService::class)->queueExportForSelectedProducts($records, $shop_ids);
-    }
-
-    private static function markExportAsFailedForNotBoundShop(int $batch_id, int $product_id, int $shop_id): void
-    {
-        app(ProductTableActionService::class)->markExportAsFailedForNotBoundShop($batch_id, $product_id, $shop_id);
-    }
-
-    private static function resolveBatchIdForProductShop(int $product_id, int $shop_id, int $fallback_batch_id = 0): int
-    {
-        return app(ProductTableActionService::class)->resolveBatchIdForProductShop($product_id, $shop_id, $fallback_batch_id);
     }
 }

@@ -41,19 +41,7 @@ class CreateProduct extends CreateRecord
             return;
         }
 
-        $shop_ids = ProductShop::query()
-            ->where('product_id', $product_id)
-            ->pluck('shop_id')
-            ->map(static fn ($shop_id): int => (int) $shop_id)
-            ->filter(static fn (int $shop_id): bool => $shop_id > 0)
-            ->unique()
-            ->values()
-            ->all();
-
-        $bind_shop_id = (int) Arr::get($this->data, 'bind_shop_id', 0);
-        if ($bind_shop_id > 0 && ! in_array($bind_shop_id, $shop_ids, true)) {
-            $shop_ids[] = $bind_shop_id;
-        }
+        $shop_ids = $this->resolveTranslationShopIds($product_id);
 
         foreach ($attribute_ids as $attribute_id) {
             ProcessAttributeNameTranslationJob::dispatch(
@@ -74,19 +62,7 @@ class CreateProduct extends CreateRecord
             return;
         }
 
-        $shop_ids = ProductShop::query()
-            ->where('product_id', $product_id)
-            ->pluck('shop_id')
-            ->map(static fn ($shop_id): int => (int) $shop_id)
-            ->filter(static fn (int $shop_id): bool => $shop_id > 0)
-            ->unique()
-            ->values()
-            ->all();
-
-        $bind_shop_id = (int) Arr::get($this->data, 'bind_shop_id', 0);
-        if ($bind_shop_id > 0 && ! in_array($bind_shop_id, $shop_ids, true)) {
-            $shop_ids[] = $bind_shop_id;
-        }
+        $shop_ids = $this->resolveTranslationShopIds($product_id);
 
         foreach ($category_ids as $category_id) {
             ProcessCategoryNameTranslationJob::dispatch(
@@ -94,5 +70,15 @@ class CreateProduct extends CreateRecord
                 $shop_ids
             );
         }
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function resolveTranslationShopIds(int $product_id): array
+    {
+        $shop_ids = ProductShop::query()->where('product_id', $product_id)->pluck('shop_id')->all();
+
+        return normalize_positive_int_list([...$shop_ids, Arr::get($this->data ?? [], 'bind_shop_id')]);
     }
 }

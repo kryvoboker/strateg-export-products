@@ -240,15 +240,15 @@
     "semantic_hash": ""
   },
   "app-code/app/app/Filament/Resources/Catalog/Products/Pages/CreateProduct.php": {
-    "mtime": 1797259288.7906213,
-    "seen": 1797274310.6774793,
-    "ast_hash": "9416b996a0569868461d3096fb33f5c2",
+    "mtime": 1798192235.8447866,
+    "seen": 1798192255.31238,
+    "ast_hash": "84a7d8845fbf05ca30f061722048a1ef",
     "semantic_hash": ""
   },
   "app-code/app/app/Filament/Resources/Catalog/Products/Pages/EditProduct.php": {
-    "mtime": 1798102062.2400062,
-    "seen": 1798105182.3951259,
-    "ast_hash": "a5af2d5c82c187486d58b35c7dccb815",
+    "mtime": 1798192306.5375683,
+    "seen": 1798192310.090688,
+    "ast_hash": "ab5920200e7e3a8c077b44b7b55994ec",
     "semantic_hash": ""
   },
   "app-code/app/app/Filament/Resources/Catalog/Products/Pages/ListProducts.php": {
@@ -264,15 +264,15 @@
     "semantic_hash": ""
   },
   "app-code/app/app/Filament/Resources/Catalog/Products/Schemas/ProductForm.php": {
-    "mtime": 1798102062.2400062,
-    "seen": 1798105182.3951297,
-    "ast_hash": "b8e9b017171060a654a6f67a2bfb6850",
+    "mtime": 1798192235.848839,
+    "seen": 1798192255.3123846,
+    "ast_hash": "8eba265680db427c9b13336db40b6d32",
     "semantic_hash": ""
   },
   "app-code/app/app/Filament/Resources/Catalog/Products/Tables/ProductsTable.php": {
-    "mtime": 1798102062.2410061,
-    "seen": 1798105182.3951306,
-    "ast_hash": "9ac4f10cd82dbafea348f2eea03be1b4",
+    "mtime": 1798192306.5374207,
+    "seen": 1798192310.0906975,
+    "ast_hash": "98ff6b898dfddf9356dca33cf5ff1000",
     "semantic_hash": ""
   },
   "app-code/app/app/Filament/Resources/ProductDeletes/Pages/CreateProductDelete.php": {
@@ -714,8 +714,8 @@
     "semantic_hash": ""
   },
   "app-code/app/app/Models/Attributes/AttributeDescription.php": {
-    "mtime": 1798191894.9724839,
-    "seen": 1798191923.7921138,
+    "mtime": 1798192082.5174205,
+    "seen": 1798192255.312435,
     "ast_hash": "eb538030267afdc245dd02f5ebd17831",
     "semantic_hash": ""
   },
@@ -966,8 +966,8 @@
     "semantic_hash": ""
   },
   "app-code/app/app/Services/Products/ProductEditPersistenceService.php": {
-    "mtime": 1798191894.972378,
-    "seen": 1798191923.7921417,
+    "mtime": 1798192082.5175214,
+    "seen": 1798192255.3124619,
     "ast_hash": "7c52fe141bfb4ccdd7fcf75dc15442e3",
     "semantic_hash": ""
   },
@@ -1944,15 +1944,15 @@
     "semantic_hash": ""
   },
   "app-code/app/tests/Unit/Catalog/EditProductAttributeNullLanguagePersistenceTest.php": {
-    "mtime": 1798191920.5472298,
-    "seen": 1798191923.7922757,
+    "mtime": 1798192082.5176861,
+    "seen": 1798192255.3125868,
     "ast_hash": "138e3240b0935578885a79d9261d2790",
     "semantic_hash": ""
   },
   "app-code/app/tests/Unit/Catalog/EditProductExternalProductIdTest.php": {
-    "mtime": 1797259288.8261437,
-    "seen": 1797274310.677641,
-    "ast_hash": "d8fd8957abab854e43425555ac86627b",
+    "mtime": 1798192252.0991454,
+    "seen": 1798192255.3125873,
+    "ast_hash": "bc64ab312659cbc49c2857af902b8d15",
     "semantic_hash": ""
   },
   "app-code/app/tests/Unit/Catalog/EditProductImmutableFieldsTest.php": {
@@ -2172,9 +2172,9 @@
     "semantic_hash": ""
   },
   "app-code/app/tests/Unit/Tables/ProductsTableLocalUpdateQueueTest.php": {
-    "mtime": 1797259288.8294656,
-    "seen": 1797274310.6776607,
-    "ast_hash": "78f22c6a7c2ccca09a3b5888f7a5f40c",
+    "mtime": 1798192252.098877,
+    "seen": 1798192255.3126152,
+    "ast_hash": "99b2b48b7a12e03f9f89984e4d97ab77",
     "semantic_hash": ""
   },
   "app-code/app/tsconfig.json": {
@@ -2388,9 +2388,15 @@
     "semantic_hash": ""
   },
   "app-code/app/tests/Feature/Filament/EditProductPageTest.php": {
-    "mtime": 1798191848.9113786,
-    "seen": 1798191923.7922544,
+    "mtime": 1798192082.5176127,
+    "seen": 1798192255.3125672,
     "ast_hash": "6d271512ce61ae96a88b69f01201db3d",
+    "semantic_hash": ""
+  },
+  "app-code/app/tests/Feature/Filament/CatalogProductActionsTest.php": {
+    "mtime": 1798192202.6718702,
+    "seen": 1798192255.312565,
+    "ast_hash": "47688a385bb25da28710d89a8f43fed8",
     "semantic_hash": ""
   }
 }

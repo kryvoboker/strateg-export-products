@@ -7,16 +7,15 @@ namespace Tests\Unit\Tables;
 use App\Enums\Product\Update\ProductUpdateBatchesSourceTypeEnum;
 use App\Enums\Product\Update\ProductUpdateBatchesStatusEnum;
 use App\Enums\Product\Update\ProductUpdateItemsStatusEnum;
-use App\Filament\Resources\Catalog\Products\Tables\ProductsTable;
 use App\Models\Products\Product;
 use App\Models\Products\Updates\ProductUpdateBatch;
 use App\Models\Products\Updates\ProductUpdateItem;
+use App\Services\Products\ProductUpdateQueueService;
 use Illuminate\Config\Repository;
 use Illuminate\Container\Container;
 use Illuminate\Database\Capsule\Manager as Capsule;
 use Illuminate\Support\Facades\Facade;
 use PHPUnit\Framework\TestCase;
-use ReflectionMethod;
 
 class ProductsTableLocalUpdateQueueTest extends TestCase
 {
@@ -186,17 +185,6 @@ class ProductsTableLocalUpdateQueueTest extends TestCase
         int $shop_id,
         ?int $requested_by_user_id = null
     ): array {
-        $method = new ReflectionMethod(ProductsTable::class, 'createLocalUpdateItemAndDispatch');
-
-        /** @var array<string, int> $result */
-        $result = $method->invoke(
-            null,
-            $batch_id,
-            $product_id,
-            $shop_id,
-            $requested_by_user_id
-        );
-
-        return $result;
+        return app(ProductUpdateQueueService::class)->queueSingleCatalogProductUpdate($batch_id, $product_id, $shop_id, $requested_by_user_id);
     }
 }

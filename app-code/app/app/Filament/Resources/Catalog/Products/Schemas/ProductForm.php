@@ -21,7 +21,6 @@ use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Support\Arr;
 
 class ProductForm
 {
@@ -36,7 +35,7 @@ class ProductForm
                             ->schema([
                                 Select::make('bind_shop_id')
                                     ->label(__('admin/product_imports/batches.product_edit.fields.bind_shop_id'))
-                                    ->options(fn (?Product $record): array => self::getAvailableShopOptionsForProduct((int) ($record?->id ?? 0)))
+                                    ->options(fn (?Product $record): array => self::getAvailableShopOptionsForProduct((int) ($record->id ?? 0)))
                                     ->default(fn (?Product $record): ?int => self::resolveBoundShopId($record))
                                     ->live()
                                     ->afterStateUpdated(function ($state, callable $set, callable $get): void {
@@ -198,7 +197,7 @@ class ProductForm
                                     ->tabs(function (callable $get): array {
                                         $seo_urls_by_language = $get('seo_urls_by_language');
                                         $seo_language_ids     = is_array($seo_urls_by_language)
-                                            ? Arr::map(array_keys($seo_urls_by_language), static fn ($shop_language_id): int => (int) $shop_language_id)
+                                            ? array_map(static fn ($shop_language_id): int => (int) $shop_language_id, array_keys($seo_urls_by_language))
                                             : [];
 
                                         return self::getSeoUrlLanguageTabs((int) ($get('bind_shop_id') ?? 0), $seo_language_ids);
@@ -477,15 +476,14 @@ class ProductForm
      */
     private static function resolveAttributeLanguageIdsFromState(callable $get): array
     {
-        return collect([
+        return array_values(collect([
             ...array_keys(is_array($get('attributes_selected_by_language')) ? $get('attributes_selected_by_language') : []),
             ...array_keys(is_array($get('attributes_custom_by_language')) ? $get('attributes_custom_by_language') : []),
             ...array_keys(is_array($get('attributes_by_language')) ? $get('attributes_by_language') : []),
         ])
             ->map(static fn ($shop_language_id): int => is_numeric($shop_language_id) ? (int) $shop_language_id : 0)
             ->unique()
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
@@ -570,6 +568,7 @@ class ProductForm
     }
 
     /**
+     * @param  array<mixed>  $selected_category_ids
      * @return array<int, string>
      */
     private static function getCategoryOptionsByScope(
@@ -588,6 +587,7 @@ class ProductForm
     }
 
     /**
+     * @param  array<mixed>  $selected_attribute_ids
      * @return array<int, string>
      */
     private static function getAttributeOptionsByScope(
@@ -605,6 +605,7 @@ class ProductForm
     }
 
     /**
+     * @param  array<mixed>  $selected_manufacturer_ids
      * @return array<int, string>
      */
     private static function getManufacturerOptionsByScope(
@@ -621,6 +622,7 @@ class ProductForm
     }
 
     /**
+     * @param  array<mixed>  $selected_brand_ids
      * @return array<int, string>
      */
     private static function getBrandOptionsByScope(

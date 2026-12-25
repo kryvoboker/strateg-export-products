@@ -4,14 +4,13 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Catalog;
 
-use App\Filament\Resources\Catalog\Products\Pages\EditProduct;
 use App\Models\Products\ProductShop;
+use App\Services\Products\ProductEditPersistenceService;
 use Illuminate\Config\Repository;
 use Illuminate\Container\Container;
 use Illuminate\Database\Capsule\Manager as Capsule;
 use Illuminate\Support\Facades\Facade;
 use PHPUnit\Framework\TestCase;
-use ReflectionMethod;
 
 class EditProductExternalProductIdTest extends TestCase
 {
@@ -85,9 +84,9 @@ class EditProductExternalProductIdTest extends TestCase
             'external_product_id' => 777,
         ]);
 
-        $page = new EditProduct();
+        $service = new ProductEditPersistenceService();
 
-        $this->invokeSyncExternalProductIdForSelectedShop($page, 100, [
+        $service->syncExternalProductIdForSelectedShop(100, [
             'bind_shop_id'        => 10,
             'external_product_id' => 9999,
         ]);
@@ -110,9 +109,9 @@ class EditProductExternalProductIdTest extends TestCase
             'external_product_id' => 333,
         ]);
 
-        $page = new EditProduct();
+        $service = new ProductEditPersistenceService();
 
-        $this->invokeSyncExternalProductIdForSelectedShop($page, 200, [
+        $service->syncExternalProductIdForSelectedShop(200, [
             'bind_shop_id'        => 11,
             'external_product_id' => '',
         ]);
@@ -120,14 +119,5 @@ class EditProductExternalProductIdTest extends TestCase
         self::assertNull(
             ProductShop::query()->where('product_id', 200)->where('shop_id', 11)->value('external_product_id')
         );
-    }
-
-    /**
-     * @param  array<string, mixed>  $data
-     */
-    private function invokeSyncExternalProductIdForSelectedShop(EditProduct $page, int $product_id, array $data): void
-    {
-        $method = new ReflectionMethod(EditProduct::class, 'syncExternalProductIdForSelectedShop');
-        $method->invoke($page, $product_id, $data);
     }
 }
