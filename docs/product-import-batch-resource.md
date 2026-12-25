@@ -42,10 +42,10 @@ Export statuses: Not queued, Queued, Exporting, Exported, Export failed, and Par
 - Delete the error log (list only, and only the user who created the batch).
 - Bulk-link products to stores.
 - Bulk-export products to stores.
-- Retry failed exports.
-- For an item: view payload, edit the product, export to stores, or retry failed exports.
+- Retry failed exports. The dialog has a checkbox, off by default, that includes exports with an unknown result in the shop.
+- For an item: view payload, edit the product, export to stores, or retry failed exports with the same dialog.
 
-Export conditions are in [Product Data Workflows](product-data-workflows.md#export-products-to-a-shop).
+Export conditions are in [Product Data Workflows](product-data-workflows.md#export-products-to-a-shop), the retry rule in [Status and audit behavior](product-data-workflows.md#status-and-audit-behavior).
 
 ## Common Validation Messages
 

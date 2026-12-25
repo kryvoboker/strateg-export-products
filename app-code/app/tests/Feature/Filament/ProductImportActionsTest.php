@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Filament;
 
+use App\Enums\Product\Export\ProductExportItemsStatusEnum;
 use App\Enums\Product\Import\ProductImportBatchesSourceTypeEnum;
 use App\Enums\Product\Import\ProductImportBatchesStatusEnum;
 use App\Enums\Product\Import\ProductImportItemsStatusEnum;
@@ -13,6 +14,7 @@ use App\Filament\Resources\ProductImports\Pages\ViewProductImportBatch;
 use App\Filament\Resources\ProductImports\ProductImportBatchResource;
 use App\Filament\Resources\ProductImports\RelationManagers\ProductImportItemsRelationManager;
 use App\Models\Attributes\Attribute;
+use App\Models\Products\Exports\ProductExportItem;
 use App\Models\Products\Imports\ProductImportBatch;
 use App\Models\Products\Imports\ProductImportItem;
 use App\Models\Products\Product;
@@ -26,6 +28,7 @@ use App\Services\Products\ProductShopBindingQueueService;
 use App\Supports\Services\Products\ProductDeleteQueueService;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
+use Filament\Notifications\Notification;
 use Filament\Support\Exceptions\Halt;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Queue;
@@ -249,6 +252,58 @@ class ProductImportActionsTest extends TestCase
             ->selectTableRecords([$item])
             ->callAction(TestAction::make('retryFailedExports')->table()->bulk())
             ->assertNotified(__('admin/product_imports/batches.messages.bulk_retry_queued'));
+    }
+
+    /**
+     * @param  'retryFailedForImportBatches'|'retryFailedForImportItems'|'retryFailedForSingleImportItem'  $method
+     */
+    #[TestWith(['retryFailedForImportBatches', false, 1])]
+    #[TestWith(['retryFailedForImportBatches', true, 1])]
+    #[TestWith(['retryFailedForImportItems', false, 1])]
+    #[TestWith(['retryFailedForImportItems', true, 0])]
+    #[TestWith(['retryFailedForSingleImportItem', false, 0])]
+    #[TestWith(['retryFailedForSingleImportItem', true, 1])]
+    public function test_a_retry_passes_the_confirmation_and_shows_what_it_skipped(string $method, bool $is_confirmed, int $queued): void
+    {
+        $batch = $this->makeBatch();
+        $item  = $this->makeItem($batch, 'A');
+        ProductExportItem::query()->create([
+            'batchable_type' => ProductImportBatch::class,
+            'batchable_id'   => $batch->id,
+            'product_id'     => $item->product_id,
+            'status'         => ProductExportItemsStatusEnum::FAILED->value,
+        ]);
+        $this->mock(ProductExportQueueService::class)
+            ->shouldReceive($method)
+            ->once()
+            ->withArgs(static fn (mixed $selected, bool $retry_ambiguous): bool => $retry_ambiguous === $is_confirmed)
+            ->andReturn(['failed_found' => 9, 'queued' => $queued, 'skipped_not_bound' => 5, 'skipped_ambiguous' => 3]);
+
+        [$page, $action] = match ($method) {
+            'retryFailedForImportBatches'    => [Livewire::test(ListProductImportBatches::class)->selectTableRecords([$batch]), TestAction::make('retryFailedExports')->table()->bulk()],
+            'retryFailedForImportItems'      => [$this->items($batch)->selectTableRecords([$item]), TestAction::make('retryFailedExports')->table()->bulk()],
+            'retryFailedForSingleImportItem' => [$this->items($batch), TestAction::make('retryFailedProductExports')->table($item)],
+        };
+        $page->mountAction($action)
+            ->assertMountedActionModalSee(__('admin/product_imports/batches.retry_dialog.retry_ambiguous'))
+            ->assertSchemaStateSet(['retry_ambiguous' => false]);
+
+        if ($is_confirmed) {
+            $page->fillForm(['retry_ambiguous' => true]);
+        }
+
+        $title = match (true) {
+            $queued === 0                                => 'retry_nothing_queued',
+            $method === 'retryFailedForSingleImportItem' => 'item_retry_queued',
+            default                                      => 'bulk_retry_queued',
+        };
+        $notification = Notification::make()
+            ->title(__('admin/product_imports/batches.messages.' . $title))
+            ->body("Знайдено невдалих вигрузок: 9; поставлено в чергу повторно: $queued; не прив'язані до магазину: 5; потребують перевірки в магазині: 3.");
+
+        $page->callMountedAction()
+            ->assertHasNoFormErrors()
+            ->assertNotified($queued === 0 ? $notification->warning() : $notification->success());
     }
 
     public function test_a_processing_batch_can_not_be_opened(): void

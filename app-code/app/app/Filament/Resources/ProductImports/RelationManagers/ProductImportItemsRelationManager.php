@@ -6,6 +6,7 @@ namespace App\Filament\Resources\ProductImports\RelationManagers;
 
 use App\Enums\Product\Export\ProductExportItemsStatusEnum;
 use App\Enums\Product\Import\ProductImportItemsStatusEnum;
+use App\Filament\Resources\ProductImports\Actions\RetryFailedExportsDialog;
 use App\Models\Attributes\AttributeShop;
 use App\Models\Categories\CategoryProduct;
 use App\Models\Categories\CategoryShop;
@@ -631,14 +632,13 @@ class ProductImportItemsRelationManager extends RelationManager
                     ->visible(function (ProductImportItem $record): bool {
                         return $this->checkIsCanTryingExportProduct($record) === true;
                     })
-                    ->action(function (ProductImportItem $record): void {
-                        $summary = app(ProductExportQueueService::class)->retryFailedForSingleImportItem($record);
+                    ->requiresConfirmation()
+                    ->schema(RetryFailedExportsDialog::schema())
+                    ->action(function (ProductImportItem $record, array $data): void {
+                        $summary = app(ProductExportQueueService::class)
+                            ->retryFailedForSingleImportItem($record, RetryFailedExportsDialog::isAmbiguousIncluded($data));
 
-                        Notification::make()
-                            ->title(__('admin/product_imports/batches.messages.item_retry_queued'))
-                            ->body(__('admin/product_imports/batches.messages.item_retry_result', $summary))
-                            ->success()
-                            ->send();
+                        RetryFailedExportsDialog::notify($summary, 'item_retry_queued');
                     }),
                 Action::make('deleteProductFromShops')
                     ->label(__('admin/product_deletes/batches.actions.delete_product_from_shop'))
@@ -858,14 +858,12 @@ class ProductImportItemsRelationManager extends RelationManager
                         ->requiresConfirmation()
                         ->deselectRecordsAfterCompletion()
                         ->modalHeading(__('admin/product_imports/batches.actions.retry_failed_exports'))
-                        ->action(function (Collection $records): void {
-                            $summary = app(ProductExportQueueService::class)->retryFailedForImportItems($records);
+                        ->schema(RetryFailedExportsDialog::schema())
+                        ->action(function (Collection $records, array $data): void {
+                            $summary = app(ProductExportQueueService::class)
+                                ->retryFailedForImportItems($records, RetryFailedExportsDialog::isAmbiguousIncluded($data));
 
-                            Notification::make()
-                                ->title(__('admin/product_imports/batches.messages.bulk_retry_queued'))
-                                ->body(__('admin/product_imports/batches.messages.bulk_retry_result', $summary))
-                                ->success()
-                                ->send();
+                            RetryFailedExportsDialog::notify($summary, 'bulk_retry_queued');
                         }),
                 ])
                     ->dropdownWidth(Width::Large),

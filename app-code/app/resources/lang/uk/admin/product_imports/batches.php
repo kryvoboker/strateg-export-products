@@ -198,6 +198,12 @@ return [
         'canceled'               => 'Скасовано',
     ],
 
+    // Dialog of the retry of failed exports
+    'retry_dialog' => [
+        'retry_ambiguous'      => 'Магазин перевірено: повторити й вигрузки з невідомим результатом',
+        'retry_ambiguous_help' => 'Магазин міг уже зберегти ці товари. Повторна вигрузка може перезаписати зміни, зроблені в магазині.',
+    ],
+
     // Messages
     'messages' => [
         'created'                            => 'Пакет імпорту створено, завдання додано в чергу.',
@@ -223,14 +229,14 @@ return [
         'bulk_export_result'                 => 'Вибрано черг: :batches_selected; пропущено (в обробці): :batches_skipped_processing; товарів до вигрузки: :products_total; задач вигрузки створено: :exports_queued; вже невдалих (доступний retry): :already_failed; вже в черзі або вигружено: :already_queued_or_exported; не прив\'язані до магазину: :skipped_not_bound; помилок: :errors.',
         'bulk_export_items_result'           => 'Вибрано товарів: :items_selected; пропущено (в обробці): :items_skipped_processing; без product_id: :items_skipped_without_product; товарів до вигрузки: :products_total; задач вигрузки створено: :exports_queued; вже невдалих (доступний retry): :already_failed; вже в черзі або вигружено: :already_queued_or_exported; не прив\'язані до магазину: :skipped_not_bound; помилок: :errors.',
         'bulk_retry_queued'                  => 'Повторні завдання на вигрузку поставлено в чергу.',
-        'bulk_retry_result'                  => 'Знайдено невдалих вигрузок: :failed_found; поставлено в чергу повторно: :queued.',
+        'retry_nothing_queued'               => 'Жодну вигрузку не поставлено в чергу.',
+        'retry_result'                       => 'Знайдено невдалих вигрузок: :failed_found; поставлено в чергу повторно: :queued; не прив\'язані до магазину: :skipped_not_bound; потребують перевірки в магазині: :skipped_ambiguous.',
         'item_export_queued'                 => 'Товар поставлено в чергу на вигрузку.',
         'item_export_result'                 => 'Товарів до вигрузки: :products_total; задач вигрузки створено: :exports_queued; вже невдалих (доступний retry): :already_failed; вже в черзі або вигружено: :already_queued_or_exported; не прив\'язані до магазину: :skipped_not_bound; помилок: :errors.',
         'item_export_needs_binding'          => 'Товар не прив\'язаний до магазину. Спочатку виконайте прив\'язку товару до магазину.',
         'item_export_only_bound_shops'       => 'Для поштучної вигрузки доступні лише магазини, до яких товар уже прив\'язаний.',
         'no_bound_shops'                     => 'Немає прив\'язаних інтернет-магазинів',
         'item_retry_queued'                  => 'Повторні завдання для товару поставлено в чергу.',
-        'item_retry_result'                  => 'Знайдено невдалих вигрузок: :failed_found; поставлено в чергу повторно: :queued.',
         'restore_product_confirmation'       => 'Підтвердіть відновлення товару з останнього локального backup.',
         'restore_product_success'            => 'Товар успішно відновлено з backup.',
         'restore_product_not_available'      => 'Для цього товару немає доступного backup для відновлення.',

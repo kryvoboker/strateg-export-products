@@ -13,6 +13,7 @@ use App\Models\Products\ProductShop;
 use App\Models\Shops\Shop;
 use App\Services\Products\Payload\ProductPayloadBuilderService;
 use App\Services\Products\ProductExportBatchStatusService;
+use Closure;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -36,6 +37,11 @@ class ProcessProductExportItemJob implements ShouldQueue
     use Queueable;
     use SerializesModels;
     use InteractsWithShopApi;
+
+    /**
+     * True while the last export request may have changed the shop and the shop did not clearly refuse it.
+     */
+    private bool $is_remote_outcome_unknown = false;
 
     public function __construct(public int $product_export_item_id)
     {
@@ -118,11 +124,7 @@ class ProcessProductExportItemJob implements ShouldQueue
                 ],
             ]);
         } catch (Throwable $exception) {
-            $product_export_item->update([
-                'status'        => ProductExportItemsStatusEnum::FAILED->value,
-                'error_message' => Str::limit(Str::trim($exception->getMessage()), 10000),
-                'processed_at'  => now(),
-            ]);
+            $this->markAsFailed($product_export_item, $exception->getMessage(), $this->is_remote_outcome_unknown);
 
             $this->writeFailureLogBestEffort($exception, $product_id, $shop_id);
         } finally {
@@ -144,15 +146,12 @@ class ProcessProductExportItemJob implements ShouldQueue
             return;
         }
 
-        $error_message = $exception === null
-            ? 'Export job failed after exhausting its allowed attempts.'
-            : Str::limit(Str::trim($exception->getMessage()), 10000);
-
-        $product_export_item->update([
-            'status'        => ProductExportItemsStatusEnum::FAILED->value,
-            'error_message' => $error_message,
-            'processed_at'  => now(),
-        ]);
+        // The queue calls this method on a new job object, so only the status tells whether the export had started.
+        $error_message = $this->markAsFailed(
+            $product_export_item,
+            $exception === null ? 'Export job failed after exhausting its allowed attempts.' : $exception->getMessage(),
+            $product_export_item->status === ProductExportItemsStatusEnum::PROCESSING->value,
+        );
 
         $this->syncBatchStatusByExportItems($product_export_item);
 
@@ -163,6 +162,32 @@ class ProcessProductExportItemJob implements ShouldQueue
             ]);
         } catch (Throwable) {
         }
+    }
+
+    /**
+     * @return string the stored error message
+     */
+    private function markAsFailed(ProductExportItem $product_export_item, string $message, bool $is_outcome_unknown): string
+    {
+        // A connection error names the request URL, which contains the API token.
+        $error_message = Str::limit(Str::trim($this->shopApiSanitizeSensitiveText($message)), 10000);
+        $attributes    = [
+            'status'       => ProductExportItemsStatusEnum::FAILED->value,
+            'processed_at' => now(),
+        ];
+
+        if ($is_outcome_unknown) {
+            $error_message         = Str::finish($error_message, '.') . ' The remote outcome is unknown; inspect the shop before retrying.';
+            $attributes['payload'] = [
+                ...(is_array($product_export_item->payload) ? $product_export_item->payload : []),
+                'failure_reason'           => 'remote_outcome_unknown',
+                'remote_outcome_ambiguous' => true,
+            ];
+        }
+
+        $product_export_item->update([...$attributes, 'error_message' => $error_message]);
+
+        return $error_message;
     }
 
     private function claimForExecution(ProductExportItem $product_export_item): bool
@@ -203,7 +228,7 @@ class ProcessProductExportItemJob implements ShouldQueue
     {
         try {
             Log::channel('stack')->error('Failed to export product with id ' . $product_id . ' for shop with id ' . $shop_id, [
-                'error_msg'  => $exception->getMessage(),
+                'error_msg'  => $this->shopApiSanitizeSensitiveText($exception->getMessage()),
                 'file'       => $exception->getFile(),
                 'line'       => $exception->getLine(),
                 'product_id' => $product_id,
@@ -264,6 +289,45 @@ class ProcessProductExportItemJob implements ShouldQueue
     }
 
     /**
+     * @param  Closure(): Response  $send_request
+     *
+     * @throws ConnectionException
+     */
+    private function trackRemoteOutcome(Closure $send_request): Response
+    {
+        $this->is_remote_outcome_unknown = true;
+
+        try {
+            $response = $send_request();
+        } catch (ConnectionException $exception) {
+            // cURL errors 6 and 7: the host was not found or refused the connection, so nothing was sent.
+            $this->is_remote_outcome_unknown = preg_match('/^cURL error [67]:/', $exception->getMessage()) !== 1;
+
+            throw $exception;
+        }
+
+        $this->is_remote_outcome_unknown = ! $this->isClearRefusal($response);
+
+        return $response;
+    }
+
+    /**
+     * A warning is not a refusal: the shop may have saved the product.
+     */
+    private function isClearRefusal(Response $response): bool
+    {
+        if ($response->clientError()) {
+            return true;
+        }
+
+        $response_data = $response->json();
+
+        return ! $response->serverError()
+            && is_array($response_data)
+            && ! in_array($response_data['error'] ?? null, [null, '', false, []], true);
+    }
+
+    /**
      * @param  array<string, mixed>  $request_payload
      *
      * @throws ConnectionException
@@ -308,7 +372,7 @@ class ProcessProductExportItemJob implements ShouldQueue
             ]);
         }
 
-        return $request->post($url, $request_payload);
+        return $this->trackRemoteOutcome(static fn (): Response => $request->post($url, $request_payload));
     }
 
     /**
@@ -329,12 +393,12 @@ class ProcessProductExportItemJob implements ShouldQueue
             $api_base_url,
             $timeout,
             'Export API',
-            fn (string $auth_api_token): Response => $this->sendOpenCartRequestWithAuthApiToken(
+            fn (string $auth_api_token): Response => $this->trackRemoteOutcome(fn (): Response => $this->sendOpenCartRequestWithAuthApiToken(
                 $export_url,
                 $auth_api_token,
                 $request_payload,
                 $timeout,
-            ),
+            )),
         );
     }
 

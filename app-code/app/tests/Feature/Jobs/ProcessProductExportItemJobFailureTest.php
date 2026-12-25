@@ -15,6 +15,7 @@ use App\Models\Products\Imports\ProductImportItem;
 use App\Models\Products\Product;
 use App\Models\Products\ProductShop;
 use App\Models\Shops\Shop;
+use App\Services\Products\ProductExportQueueService;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Client\Request;
 use Illuminate\Log\Events\MessageLogged;
@@ -23,6 +24,8 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -50,6 +53,7 @@ class ProcessProductExportItemJobFailureTest extends TestCase
 
         self::assertSame(ProductExportItemsStatusEnum::FAILED->value, (string) $export_item->status);
         self::assertStringContainsString('Missing api_token for OpenCart login API request', (string) $export_item->error_message);
+        $this->assertFailedExport($export_item, false);
         self::assertNull(
             ProductShop::query()
                 ->where('product_id', (int) $export_item->product_id)
@@ -98,7 +102,7 @@ class ProcessProductExportItemJobFailureTest extends TestCase
         $batch = ProductImportBatch::query()->findOrFail((int) $export_item->batchable_id);
 
         self::assertSame(ProductExportItemsStatusEnum::FAILED->value, (string) $export_item->status);
-        self::assertSame('worker timeout', $export_item->error_message);
+        self::assertSame('worker timeout. The remote outcome is unknown; inspect the shop before retrying.', $export_item->error_message);
         self::assertNotNull($export_item->processed_at);
         self::assertSame(ProductImportBatchesStatusEnum::FAILED->value, (string) $batch->status);
         self::assertSame('finished', $batch->getOption('export_state'));
@@ -387,7 +391,7 @@ class ProcessProductExportItemJobFailureTest extends TestCase
         $export_item->refresh();
 
         self::assertSame(ProductExportItemsStatusEnum::FAILED->value, $export_item->status);
-        self::assertSame('Export API response does not contain external product id', $export_item->error_message);
+        self::assertSame('Export API response does not contain external product id. The remote outcome is unknown; inspect the shop before retrying.', $export_item->error_message);
     }
 
     public function test_it_exports_to_a_default_shop_with_the_configured_token_and_header(): void
@@ -482,6 +486,110 @@ class ProcessProductExportItemJobFailureTest extends TestCase
         self::assertSame(1, $summary['attributes_total'] ?? null);
         self::assertSame(0, $summary['specials_total'] ?? null);
         self::assertSame(0, $summary['discounts_total'] ?? null);
+    }
+
+    /**
+     * @param  int|array{0: mixed, 1: int}  $answer  a cURL error number, or the body and status of the answer
+     */
+    #[DataProvider('exportAnswers')]
+    public function test_it_marks_a_failed_export_only_when_its_result_in_the_shop_is_unknown(int|array $answer, bool $is_unknown): void
+    {
+        Http::fake([
+            'shop-export-test.local/api/login'   => Http::response(['api_token' => 'auth-token-1'], 200),
+            'shop-export-test.local/api/export*' => is_array($answer)
+                ? Http::response(...$answer)
+                : Http::failedConnection("cURL error $answer: failed (see docs) for https://shop-export-test.local/api/export?api_token=auth-token-1"),
+        ]);
+
+        [$export_item] = $this->makeOpenCartExportItem();
+
+        (new ProcessProductExportItemJob((int) $export_item->id))->handle();
+
+        $this->assertFailedExport($export_item, $is_unknown);
+        self::assertStringNotContainsString('auth-token-1', (string) $export_item->error_message);
+    }
+
+    /**
+     * @return array<string, array{0: int|array{0: mixed, 1: int}, 1: bool}>
+     */
+    public static function exportAnswers(): array
+    {
+        return [
+            'timeout'                         => [28, true],
+            'connection closed'               => [52, true],
+            'host not found'                  => [6, false],
+            'connection refused'              => [7, false],
+            'server error'                    => [['', 503], true],
+            'server error with a message'     => [[['error' => 'cache failed'], 500], true],
+            'success without a product ID'    => [[['success' => true], 200], true],
+            'warning'                         => [[['warning' => 'Check the product', 'id' => 777], 200], true],
+            'warning next to an empty error'  => [[['error' => [], 'warning' => 'Check the product'], 200], true],
+            'client error'                    => [['Unprocessable', 422], false],
+            'error message with success code' => [[['error' => 'Product data was rejected'], 200], false],
+        ];
+    }
+
+    public function test_a_failed_login_after_a_refused_token_does_not_mark_the_export(): void
+    {
+        Http::fake([
+            'shop-export-test.local/api/login'   => Http::failedConnection('cURL error 28: timed out'),
+            'shop-export-test.local/api/export*' => Http::response('Unauthorized', 401),
+        ]);
+
+        [$export_item] = $this->makeOpenCartExportItem(['options' => ['auth_api_token' => 'old-token']]);
+
+        (new ProcessProductExportItemJob((int) $export_item->id))->handle();
+
+        $this->assertFailedExport($export_item, false);
+        Http::assertSent(static fn (Request $request): bool => str_contains($request->url(), '/api/export'));
+    }
+
+    #[TestWith([ProductExportItemsStatusEnum::PROCESSING, true])]
+    #[TestWith([ProductExportItemsStatusEnum::QUEUED, false])]
+    public function test_the_failed_callback_marks_only_an_export_that_was_running(ProductExportItemsStatusEnum $status, bool $is_unknown): void
+    {
+        [$export_item] = $this->makeOpenCartExportItem();
+        $export_item->update(['status' => $status->value]);
+
+        (new ProcessProductExportItemJob((int) $export_item->id))->failed(new RuntimeException('worker timeout'));
+
+        $this->assertFailedExport($export_item, $is_unknown);
+    }
+
+    public function test_a_batch_requires_review_until_its_unknown_export_succeeds(): void
+    {
+        Http::fake([
+            'shop-export-test.local/api/login'   => Http::response(['api_token' => 'auth-token-1'], 200),
+            'shop-export-test.local/api/export*' => Http::sequence()->push('', 503)->push(['id' => 777], 200),
+        ]);
+
+        [$export_item] = $this->makeOpenCartExportItem();
+        $batch         = ProductImportBatch::query()->findOrFail((int) $export_item->batchable_id);
+
+        (new ProcessProductExportItemJob((int) $export_item->id))->handle();
+
+        $batch->refresh();
+        self::assertTrue($batch->getOption('export_review_required'));
+        self::assertStringContainsString('Product #' . $export_item->product_id, (string) $batch->getOption('export_review_message'));
+
+        // The sync queue of the tests runs the job at once.
+        app(ProductExportQueueService::class)->retryFailedForImportBatches(collect([$batch]), true);
+
+        $batch->refresh();
+        self::assertSame(ProductExportItemsStatusEnum::EXPORTED->value, $export_item->refresh()->status);
+        self::assertFalse($batch->getOption('export_review_required'));
+        self::assertNull($batch->getOption('export_review_message'));
+    }
+
+    private function assertFailedExport(ProductExportItem $export_item, bool $is_unknown): void
+    {
+        $export_item->refresh();
+        $payload = (array) $export_item->payload;
+
+        self::assertSame(ProductExportItemsStatusEnum::FAILED->value, $export_item->status);
+        self::assertSame($is_unknown ? true : null, $payload['remote_outcome_ambiguous'] ?? null);
+        self::assertSame($is_unknown ? 'remote_outcome_unknown' : null, $payload['failure_reason'] ?? null);
+        self::assertSame($is_unknown, str_contains((string) $export_item->error_message, 'inspect the shop before retrying'));
     }
 
     /**

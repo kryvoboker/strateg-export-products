@@ -8,6 +8,7 @@ use App\Enums\Product\Export\ProductExportItemsStatusEnum;
 use App\Enums\Product\Import\ProductImportBatchesStatusEnum;
 use App\Models\Products\Exports\ProductExportItem;
 use App\Models\Products\Imports\ProductImportBatch;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
 class ProductExportBatchStatusService
@@ -38,7 +39,9 @@ class ProductExportBatchStatusService
             $review_item      = ProductExportItem::query()
                 ->forBatchable(ProductImportBatch::class, $batch_id)
                 ->where('status', ProductExportItemsStatusEnum::FAILED->value)
-                ->where('payload->failure_reason', 'stale_export_requires_review')
+                ->where(static fn (Builder $query): Builder => $query
+                    ->where('payload->failure_reason', 'stale_export_requires_review')
+                    ->orWhere('payload->remote_outcome_ambiguous', true))
                 ->orderByDesc('updated_at')
                 ->first(['id', 'product_id', 'error_message']);
             $review_required = $review_item instanceof ProductExportItem;

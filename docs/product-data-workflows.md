@@ -114,7 +114,15 @@ The result of a remote restore batch follows from its items ([ADR 0032](adr/2026
 
 The scheduled stale-export recovery checks aged queued or processing items against pending, delayed, and reserved database queue jobs before changing state. Its effective stale threshold is at least 300 seconds and is raised when necessary to exceed twice the configured queue `retry_after`, the worker timeout, and one scheduler interval; `PRODUCT_EXPORT_STALE_AFTER_SECONDS` can increase the configured threshold. The worker timeout defaults to 60 seconds and is constrained to remain at least 10 seconds below `retry_after`.
 
-Items with no corresponding queue job are marked failed for operator review. An item recovered from `processing` is explicitly recorded as having an unknown remote outcome; a missing queued job is recorded separately. Recovery never re-dispatches an export. Inspect the item error and remote shop before using the existing retry action. The batch status and queued, processing, exported, failed, and total counters are recalculated from persisted item records. The `products:recover-stale-exports` command is also available for an operator to inspect its recovery count.
+Items with no corresponding queue job are marked failed for operator review. An item recovered from `processing` is explicitly recorded as having an unknown remote outcome; a missing queued job is recorded separately. Recovery never re-dispatches an export. The batch status and queued, processing, exported, failed, and total counters are recalculated from persisted item records. The `products:recover-stale-exports` command is also available for an operator to inspect its recovery count.
+
+An export that fails by itself gets the same mark when its request may have reached the shop: after a timeout, a closed connection, a 5xx status, a `warning`, a successful answer without a product ID, or a job that was stopped while it ran. It gets no mark when the shop refused it (a 4xx status, or an `error` without a 5xx status) or when nothing was sent. A batch with a marked item shows that the export requires review, with the message of one such item.
+
+A retry of failed exports follows one rule for batches, selected items and one item ([ADR 0033](adr/2026/12/0033-guard-export-retry.md)):
+
+- An item whose product is not bound to its shop at this moment is skipped and keeps its error.
+- An item with an unknown result is skipped, unless the user confirms in the dialog that the shop was checked. Inspect the item error and the shop first: a repeated export can overwrite changes made there.
+- The message shows how many items were found, queued and skipped for each reason. It is a warning when nothing was queued.
 
 An import row with mismatched attribute pairs fails on its own: the batch ends `partial_failed`, or `failed` when every row failed. Any other row exception stops the whole import.
 

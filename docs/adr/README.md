@@ -38,6 +38,7 @@ Durable decision history. Path pattern: `docs/adr/<YYYY>/<MM>/<NNNN>-<short-titl
 | [0030](2026/12/0030-isolate-failed-file-rows.md)                  | 2026-12-25 | Accepted | A failed file row leaves no changes and does not fail the other rows |
 | [0031](2026/12/0031-own-services-per-worktree.md)               | 2026-12-25 | Accepted | Every worktree has its own PostgreSQL, Redis, files and browser address |
 | [0032](2026/12/0032-restore-batch-result-from-items.md)         | 2026-12-25 | Accepted | One service sets the result of a restore batch from its items |
+| [0033](2026/12/0033-guard-export-retry.md)                      | 2026-12-25 | Accepted | A retry skips unbound products and asks before it repeats an unknown result |
 
 ## See Also
 

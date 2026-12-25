@@ -6,6 +6,7 @@ namespace App\Filament\Resources\ProductImports\Tables;
 
 use App\Enums\Product\Import\ProductImportBatchesStatusEnum;
 use App\Filament\Actions\DownloadBatchErrorLogAction;
+use App\Filament\Resources\ProductImports\Actions\RetryFailedExportsDialog;
 use App\Filament\Resources\ProductImports\ProductImportBatchResource;
 use App\Models\Products\Imports\ProductImportBatch;
 use App\Models\Shops\Shop;
@@ -277,14 +278,12 @@ class ProductImportBatchesTable
                         ->requiresConfirmation()
                         ->deselectRecordsAfterCompletion()
                         ->modalHeading(__('admin/product_imports/batches.actions.retry_failed_exports'))
-                        ->action(function (Collection $records): void {
-                            $summary = app(ProductExportQueueService::class)->retryFailedForImportBatches($records);
+                        ->schema(RetryFailedExportsDialog::schema())
+                        ->action(function (Collection $records, array $data): void {
+                            $summary = app(ProductExportQueueService::class)
+                                ->retryFailedForImportBatches($records, RetryFailedExportsDialog::isAmbiguousIncluded($data));
 
-                            Notification::make()
-                                ->title(__('admin/product_imports/batches.messages.bulk_retry_queued'))
-                                ->body(__('admin/product_imports/batches.messages.bulk_retry_result', $summary))
-                                ->success()
-                                ->send();
+                            RetryFailedExportsDialog::notify($summary, 'bulk_retry_queued');
                         }),
                 ])
                     ->dropdownWidth(Width::Large),
