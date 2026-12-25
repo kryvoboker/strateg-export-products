@@ -408,9 +408,11 @@ class ProductUpdateItemsRelationManager extends RelationManager
     }
 
     /**
-     * @param  Builder<Model>  $query
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
      * @param  array<string, mixed>  $data
-     * @return Builder<Model>
+     * @return Builder<TModel>
      */
     public static function applyBatchSearchFieldsQuery(Builder $query, array $data, int $batch_id): Builder
     {

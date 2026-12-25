@@ -315,7 +315,7 @@ class CreateProductImportBatch extends CreateRecord
             }
 
             $header            = $rows[0] ?? [];
-            $normalized_header = array_map(fn ($cell) => $this->normalizeHeaderKey((string) $cell), $header);
+            $normalized_header = array_values(array_map(fn ($cell) => $this->normalizeHeaderKey((string) $cell), $header));
 
             $missing_headers = [];
 
@@ -353,7 +353,7 @@ class CreateProductImportBatch extends CreateRecord
             return;
         }
 
-        $sheet_names = $spreadsheet->getSheetNames();
+        $sheet_names = array_values($spreadsheet->getSheetNames());
         $this->validateRequiredSheetNames($sheet_names);
 
         $all_sheets_rows = [];

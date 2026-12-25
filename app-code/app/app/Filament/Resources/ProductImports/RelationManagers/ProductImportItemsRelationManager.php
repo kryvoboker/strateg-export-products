@@ -6,11 +6,7 @@ namespace App\Filament\Resources\ProductImports\RelationManagers;
 
 use App\Enums\Product\Export\ProductExportItemsStatusEnum;
 use App\Enums\Product\Import\ProductImportItemsStatusEnum;
-use App\Models\Attributes\Attribute;
-use App\Models\Attributes\AttributeDescription;
 use App\Models\Attributes\AttributeShop;
-use App\Models\Categories\Category;
-use App\Models\Categories\CategoryDescription;
 use App\Models\Categories\CategoryProduct;
 use App\Models\Categories\CategoryShop;
 use App\Models\Products\Exports\ProductExportItem;
@@ -20,7 +16,6 @@ use App\Models\Products\Product;
 use App\Models\Products\ProductBackups;
 use App\Models\Products\ProductShop;
 use App\Models\Products\ProductToAttribute;
-use App\Models\Products\ProductToManufacturerBrand;
 use App\Models\Shops\Shop;
 use App\Models\Shops\ShopLanguage;
 use App\Services\Products\ProductEditPersistenceService;
@@ -62,7 +57,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
-use Illuminate\Validation\ValidationException;
 use RuntimeException;
 use Throwable;
 
@@ -117,26 +111,26 @@ class ProductImportItemsRelationManager extends RelationManager
                     ->sortable(),
                 TextColumn::make('product.product_name')
                     ->label('Назва товару')
-                    ->state(static fn (ProductImportItem $record): string => (string) ($record->product?->product_name ?? '#' . (int) ($record->product_id ?? 0)))
+                    ->state(static fn (ProductImportItem $record): string => (string) ($record->product->product_name ?? '#' . (int) ($record->product_id ?? 0)))
                     ->wrap(),
                 TextColumn::make('product.model')
                     ->label('Model')
-                    ->state(static fn (ProductImportItem $record): string => (string) ($record->product?->model ?? ''))
+                    ->state(static fn (ProductImportItem $record): string => (string) ($record->product->model ?? ''))
                     ->toggleable(),
                 TextColumn::make('product.sku')
                     ->label('SKU')
-                    ->state(static fn (ProductImportItem $record): string => (string) ($record->product?->sku ?? '')),
+                    ->state(static fn (ProductImportItem $record): string => (string) ($record->product->sku ?? '')),
                 TextColumn::make('product.ean')
                     ->label('EAN')
-                    ->state(static fn (ProductImportItem $record): string => (string) ($record->product?->ean ?? ''))
+                    ->state(static fn (ProductImportItem $record): string => (string) ($record->product->ean ?? ''))
                     ->toggleable(),
                 TextColumn::make('manufacturer_name')
                     ->label('Manufacturer')
-                    ->state(static fn (ProductImportItem $record): string => (string) ($record->product?->productToManufacturerBrand?->manufacturer?->manufacturer_name ?? ''))
+                    ->state(static fn (ProductImportItem $record): string => (string) ($record->product?->productToManufacturerBrand?->manufacturer->manufacturer_name ?? ''))
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('brand_name')
                     ->label('Brand')
-                    ->state(static fn (ProductImportItem $record): string => (string) ($record->product?->productToManufacturerBrand?->brand?->brand_name ?? ''))
+                    ->state(static fn (ProductImportItem $record): string => (string) ($record->product?->productToManufacturerBrand?->brand->brand_name ?? ''))
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('external_product_id')
                     ->label('External product id')
@@ -186,7 +180,7 @@ class ProductImportItemsRelationManager extends RelationManager
                     }),
                 TextColumn::make('payload.source_meta.row_number')
                     ->label(__('admin/product_imports/batches.columns.source_row'))
-                    ->getStateUsing(fn (ProductImportItem $record): string => (string) ($record->getSourceRowNumber() ?? __('admin/product_imports/batches.columns.empty_value')))
+                    ->getStateUsing(fn (ProductImportItem $record): string => string_value($record->getSourceRowNumber() ?? __('admin/product_imports/batches.columns.empty_value')))
                     ->sortable(),
                 TextColumn::make('payload.source_meta.path')
                     ->label(__('admin/product_imports/batches.columns.source_file'))
@@ -227,7 +221,7 @@ class ProductImportItemsRelationManager extends RelationManager
                     ->query(fn (Builder $query, array $data): Builder => self::applyBatchSearchFieldsQuery(
                         $query,
                         $data,
-                        (int) $this->getTypedOwnerRecord()->id,
+                        (int) $this->getOwnerRecord()->id,
                     )),
                 SelectFilter::make('status')
                     ->label(__('admin/product_imports/batches.columns.item_status'))
@@ -292,7 +286,7 @@ class ProductImportItemsRelationManager extends RelationManager
                         return new HtmlString(
                             '<div class="w-full rounded-lg bg-gray-50 dark:bg-gray-800 p-4">'
                             . '<pre class="w-full text-sm text-gray-800 dark:text-gray-200 overflow-x-auto whitespace-pre-wrap">'
-                            . e($formatted_json)
+                            . e((string) $formatted_json)
                             . '</pre></div>',
                         );
                     })
@@ -652,12 +646,7 @@ class ProductImportItemsRelationManager extends RelationManager
                     ])
                     ->action(function (ProductImportItem $record, array $data): void {
                         $product_id = (int) ($record->product_id ?? 0);
-                        $shop_ids   = collect($data['shop_ids'] ?? [])
-                            ->map(static fn ($shop_id): int => (int) $shop_id)
-                            ->filter(static fn (int $shop_id): bool => $shop_id > 0)
-                            ->unique()
-                            ->values()
-                            ->all();
+                        $shop_ids   = normalize_positive_int_list(array_value($data['shop_ids'] ?? []));
 
                         if ($product_id <= 0 || $shop_ids === []) {
                             Notification::make()
@@ -692,7 +681,7 @@ class ProductImportItemsRelationManager extends RelationManager
                         ->deselectRecordsAfterCompletion()
                         ->modalHeading(__('admin/product_imports/batches.actions.restore_products_from_backups'))
                         ->modalDescription(__('admin/product_imports/batches.messages.restore_products_bulk_confirmation'))
-                        ->action(function ($records): void {
+                        ->action(function (Collection $records): void {
                             $summary = app(ProductRestoreQueueService::class)->queueForImportItems(
                                 $records,
                                 is_numeric(auth()->id()) ? (int) auth()->id() : null,
@@ -728,20 +717,11 @@ class ProductImportItemsRelationManager extends RelationManager
                                 ->searchable()
                                 ->preload(),
                         ])
-                        ->action(function ($records, array $data): void {
-                            $shop_ids = collect($data['shop_ids'] ?? [])
-                                ->map(static fn ($shop_id): int => (int) $shop_id)
-                                ->filter(static fn (int $shop_id): bool => $shop_id > 0)
-                                ->unique()
-                                ->values()
-                                ->all();
-                            $product_ids = collect($records)
-                                ->filter(static fn ($record): bool => $record instanceof ProductImportItem)
-                                ->map(static fn (ProductImportItem $record): int => (int) ($record->product_id ?? 0))
-                                ->filter(static fn (int $product_id): bool => $product_id > 0)
-                                ->unique()
-                                ->values()
-                                ->all();
+                        ->action(function (Collection $records, array $data): void {
+                            $shop_ids    = normalize_positive_int_list(array_value($data['shop_ids'] ?? []));
+                            $product_ids = normalize_positive_int_list(
+                                $records->whereInstanceOf(ProductImportItem::class)->pluck('product_id')->all(),
+                            );
 
                             if ($shop_ids === [] || $product_ids === []) {
                                 Notification::make()
@@ -785,13 +765,8 @@ class ProductImportItemsRelationManager extends RelationManager
                                 ->preload()
                                 ->helperText(__('admin/product_imports/batches.messages.bulk_bind_select_shops')),
                         ])
-                        ->action(function ($records, array $data): void {
-                            $shop_ids = collect($data['shop_ids'] ?? [])
-                                ->map(static fn ($shop_id): int => (int) $shop_id)
-                                ->filter(static fn (int $shop_id): bool => $shop_id > 0)
-                                ->unique()
-                                ->values()
-                                ->all();
+                        ->action(function (Collection $records, array $data): void {
+                            $shop_ids = normalize_positive_int_list(array_value($data['shop_ids'] ?? []));
 
                             if ($shop_ids === []) {
                                 Notification::make()
@@ -803,7 +778,7 @@ class ProductImportItemsRelationManager extends RelationManager
                             }
 
                             $summary = app(ProductShopBindingQueueService::class)->queueForImportItems(
-                                collect($records),
+                                $records,
                                 $shop_ids,
                                 is_numeric(auth()->id()) ? (int) auth()->id() : null,
                             );
@@ -842,13 +817,8 @@ class ProductImportItemsRelationManager extends RelationManager
                                 ->preload()
                                 ->helperText(__('admin/product_imports/batches.messages.bulk_export_select_shops')),
                         ])
-                        ->action(function ($records, array $data): void {
-                            $shop_ids = collect($data['shop_ids'] ?? [])
-                                ->map(static fn ($shop_id): int => (int) $shop_id)
-                                ->filter(static fn (int $shop_id): bool => $shop_id > 0)
-                                ->unique()
-                                ->values()
-                                ->all();
+                        ->action(function (Collection $records, array $data): void {
+                            $shop_ids = normalize_positive_int_list(array_value($data['shop_ids'] ?? []));
 
                             if ($shop_ids === []) {
                                 Notification::make()
@@ -860,7 +830,7 @@ class ProductImportItemsRelationManager extends RelationManager
                             }
 
                             $summary = app(ProductExportQueueService::class)->queueForImportItems(
-                                collect($records),
+                                $records,
                                 $shop_ids,
                                 is_numeric(auth()->id()) ? (int) auth()->id() : null,
                             );
@@ -878,8 +848,8 @@ class ProductImportItemsRelationManager extends RelationManager
                         ->requiresConfirmation()
                         ->deselectRecordsAfterCompletion()
                         ->modalHeading(__('admin/product_imports/batches.actions.retry_failed_exports'))
-                        ->action(function ($records): void {
-                            $summary = app(ProductExportQueueService::class)->retryFailedForImportItems(collect($records));
+                        ->action(function (Collection $records): void {
+                            $summary = app(ProductExportQueueService::class)->retryFailedForImportItems($records);
 
                             Notification::make()
                                 ->title(__('admin/product_imports/batches.messages.bulk_retry_queued'))
@@ -893,7 +863,11 @@ class ProductImportItemsRelationManager extends RelationManager
     }
 
     /**
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
      * @param  array<string, mixed>  $data
+     * @return Builder<TModel>
      */
     public static function applyBatchSearchFieldsQuery(Builder $query, array $data, int $batch_id): Builder
     {
@@ -1160,54 +1134,9 @@ class ProductImportItemsRelationManager extends RelationManager
         return ProductImportItemsStatusEnum::NOT_QUEUED->value;
     }
 
-    private function hasBoundShopsForProduct(int $product_id, int $batch_id): bool
-    {
-        if ($product_id <= 0) {
-            return false;
-        }
-
-        if ($batch_id > 0 && ProductShop::resolveBoundShopIds($product_id, $batch_id) !== []) {
-            return true;
-        }
-
-        return ProductShop::resolveBoundShopIds($product_id) !== [];
-    }
-
     private function hasBoundShopsForRecord(ProductImportItem $record): bool
     {
         return $this->getBoundShopIdsForRecord($record) !== [];
-    }
-
-    /**
-     * @return array<int, string>
-     */
-    private function getBoundShopOptionsForProduct(int $product_id, int $batch_id): array
-    {
-        if ($product_id <= 0) {
-            return [];
-        }
-
-        $shop_ids_for_batch = ProductShop::resolveBoundShopIds($product_id, $batch_id);
-
-        $shop_ids = $shop_ids_for_batch;
-        if ($shop_ids === []) {
-            $shop_ids = ProductShop::resolveBoundShopIds($product_id);
-        }
-
-        return Shop::resolveOptionsByIds($shop_ids);
-    }
-
-    /**
-     * @return array<int, string>
-     */
-    private function getBoundShopOptionsForRecord(ProductImportItem $record): array
-    {
-        $shop_ids = $this->getBoundShopIdsForRecord($record);
-        if ($shop_ids === []) {
-            return [];
-        }
-
-        return Shop::resolveOptionsByIds($shop_ids);
     }
 
     /**
@@ -1469,435 +1398,7 @@ class ProductImportItemsRelationManager extends RelationManager
     }
 
     /**
-     * @param  array<string, mixed>  $data
-     */
-    private function syncProductCategoriesFromFormData(int $product_id, array $data, int $default_shop_language_id): void
-    {
-        CategoryProduct::query()->where('product_id', $product_id)->delete();
-
-        $resolved_category_ids = [];
-        $seen_category_ids     = [];
-
-        foreach (Arr::get($data, 'categories_existing_ids', []) as $category_id) {
-            $resolved_category_id = (int) $category_id;
-            if ($resolved_category_id <= 0) {
-                continue;
-            }
-
-            if (array_key_exists($resolved_category_id, $seen_category_ids)) {
-                throw ValidationException::withMessages([
-                    'categories_existing_ids' => __('admin/product_imports/batches.product_edit.errors.duplicate_category'),
-                ]);
-            }
-
-            $seen_category_ids[$resolved_category_id] = true;
-            $resolved_category_ids[]                  = $resolved_category_id;
-        }
-
-        [$category_paths, $duplicate_category_paths] = $this->parseHierarchyPathsWithDuplicates(
-            (string) Arr::get($data, 'categories_custom_paths', ''),
-        );
-
-        if ($duplicate_category_paths !== []) {
-            throw ValidationException::withMessages([
-                'categories_custom_paths' => __('admin/product_imports/batches.product_edit.errors.duplicate_category'),
-            ]);
-        }
-
-        foreach ($category_paths as $category_path) {
-            $category_id = $this->resolveOrCreateCategoryIdByPath($category_path, $default_shop_language_id);
-            if ($category_id === null) {
-                continue;
-            }
-
-            if (array_key_exists($category_id, $seen_category_ids)) {
-                throw ValidationException::withMessages([
-                    'categories_custom_paths' => __('admin/product_imports/batches.product_edit.errors.duplicate_category'),
-                ]);
-            }
-
-            $seen_category_ids[$category_id] = true;
-            $resolved_category_ids[]         = $category_id;
-        }
-
-        foreach ($resolved_category_ids as $category_id) {
-            CategoryProduct::query()->create([
-                'product_id'  => $product_id,
-                'category_id' => $category_id,
-            ]);
-        }
-    }
-
-    /**
-     * @param  array<string, mixed>  $data
-     */
-    private function syncProductAttributesFromFormData(int $product_id, array $data, int $default_shop_language_id): void
-    {
-        ProductToAttribute::query()->where('product_id', $product_id)->delete();
-
-        $attribute_rows_to_create = [];
-        $seen_attribute_pairs     = [];
-
-        $attributes_selected_by_language = Arr::get($data, 'attributes_selected_by_language', []);
-        if (is_array($attributes_selected_by_language)) {
-            foreach ($attributes_selected_by_language as $shop_language_id => $attribute_ids) {
-                $resolved_shop_language_id = $this->resolveAttributeRowLanguageId($shop_language_id, $default_shop_language_id);
-
-                if (! is_array($attribute_ids)) {
-                    continue;
-                }
-
-                foreach ($attribute_ids as $attribute_id) {
-                    $resolved_attribute_id = (int) $attribute_id;
-                    if ($resolved_attribute_id <= 0) {
-                        continue;
-                    }
-
-                    $pair_key = ($resolved_shop_language_id ?? 0) . ':' . $resolved_attribute_id;
-                    if (array_key_exists($pair_key, $seen_attribute_pairs)) {
-                        throw ValidationException::withMessages([
-                            "attributes_selected_by_language.$shop_language_id" => __('admin/product_imports/batches.product_edit.errors.duplicate_attribute'),
-                        ]);
-                    }
-
-                    $seen_attribute_pairs[$pair_key] = true;
-                    $attribute_rows_to_create[]      = [
-                        'attribute_id'     => $resolved_attribute_id,
-                        'shop_language_id' => $resolved_shop_language_id,
-                        'text'             => '',
-                    ];
-                }
-            }
-        }
-
-        $attributes_custom_by_language = Arr::get($data, 'attributes_custom_by_language', []);
-        if (is_array($attributes_custom_by_language)) {
-            foreach ($attributes_custom_by_language as $shop_language_id => $attribute_rows) {
-                $resolved_shop_language_id = $this->resolveAttributeRowLanguageId($shop_language_id, $default_shop_language_id);
-
-                if (! is_array($attribute_rows)) {
-                    continue;
-                }
-
-                foreach ($attribute_rows as $row_index => $attribute_row) {
-                    if (! is_array($attribute_row)) {
-                        continue;
-                    }
-
-                    $attribute_text                                = (string) Arr::get($attribute_row, 'text', '');
-                    [$attribute_paths, $duplicate_attribute_paths] = $this->parseHierarchyPathsWithDuplicates(
-                        (string) Arr::get($attribute_row, 'attribute_name', ''),
-                        false,
-                    );
-
-                    if ($duplicate_attribute_paths !== []) {
-                        throw ValidationException::withMessages([
-                            "attributes_custom_by_language.$shop_language_id.$row_index.attribute_name" => __('admin/product_imports/batches.product_edit.errors.duplicate_attribute'),
-                        ]);
-                    }
-
-                    foreach ($attribute_paths as $attribute_path) {
-                        $attribute_id = $this->resolveOrCreateAttributeIdByPath($attribute_path, $resolved_shop_language_id);
-                        $pair_key     = ($resolved_shop_language_id ?? 0) . ':' . $attribute_id;
-
-                        if (array_key_exists($pair_key, $seen_attribute_pairs)) {
-                            throw ValidationException::withMessages([
-                                "attributes_custom_by_language.$shop_language_id.$row_index.attribute_name" => __('admin/product_imports/batches.product_edit.errors.duplicate_attribute'),
-                            ]);
-                        }
-
-                        $seen_attribute_pairs[$pair_key] = true;
-                        $attribute_rows_to_create[]      = [
-                            'attribute_id'     => $attribute_id,
-                            'shop_language_id' => $resolved_shop_language_id,
-                            'text'             => $attribute_text,
-                        ];
-                    }
-                }
-            }
-        }
-
-        $legacy_attributes_by_language = Arr::get($data, 'attributes_by_language', []);
-        if (is_array($legacy_attributes_by_language)) {
-            foreach ($legacy_attributes_by_language as $shop_language_id => $attribute_rows) {
-                $resolved_shop_language_id = $this->resolveAttributeRowLanguageId($shop_language_id, $default_shop_language_id);
-
-                if (! is_array($attribute_rows)) {
-                    continue;
-                }
-
-                foreach ($attribute_rows as $attribute_row) {
-                    if (! is_array($attribute_row)) {
-                        continue;
-                    }
-
-                    $attribute_id = (int) Arr::get($attribute_row, 'attribute_id', 0);
-                    if ($attribute_id <= 0) {
-                        continue;
-                    }
-
-                    $pair_key = $resolved_shop_language_id . ':' . $attribute_id;
-                    if (array_key_exists($pair_key, $seen_attribute_pairs)) {
-                        continue;
-                    }
-
-                    $seen_attribute_pairs[$pair_key] = true;
-                    $attribute_rows_to_create[]      = [
-                        'attribute_id'     => $attribute_id,
-                        'shop_language_id' => $resolved_shop_language_id,
-                        'text'             => (string) Arr::get($attribute_row, 'text', ''),
-                    ];
-                }
-            }
-        }
-
-        foreach ($attribute_rows_to_create as $attribute_row_to_create) {
-            ProductToAttribute::query()->create([
-                'product_id'       => $product_id,
-                'attribute_id'     => (int) $attribute_row_to_create['attribute_id'],
-                'shop_language_id' => $attribute_row_to_create['shop_language_id'] !== null
-                    ? (int) $attribute_row_to_create['shop_language_id']
-                    : null,
-                'text' => (string) $attribute_row_to_create['text'],
-            ]);
-        }
-    }
-
-    /**
-     * @param  array<string, mixed>  $data
-     */
-    private function syncProductManufacturerBrandFromFormData(int $product_id, array $data): void
-    {
-        $manufacturer_id = (int) Arr::get($data, 'manufacturer_id', 0);
-        $brand_id        = (int) Arr::get($data, 'brand_id', 0);
-
-        if ($manufacturer_id <= 0 && $brand_id <= 0) {
-            ProductToManufacturerBrand::query()
-                ->where('product_id', $product_id)
-                ->delete();
-
-            return;
-        }
-
-        ProductToManufacturerBrand::query()->updateOrCreate(
-            [
-                'product_id' => $product_id,
-            ],
-            [
-                'manufacturer_id' => $manufacturer_id > 0 ? $manufacturer_id : null,
-                'brand_id'        => $brand_id > 0 ? $brand_id : null,
-            ],
-        );
-    }
-
-    /**
-     * @return array{0: list<list<string>>, 1: list<string>}
-     */
-    private function parseHierarchyPathsWithDuplicates(string $raw_value, bool $allow_hierarchy = true): array
-    {
-        $normalized_input = Str::trim($raw_value);
-        if ($normalized_input === '') {
-            return [[], []];
-        }
-
-        $path_chunks     = preg_split('/\s*\|\s*/u', $normalized_input) ?: [];
-        $paths           = [];
-        $seen_paths      = [];
-        $duplicate_paths = [];
-
-        foreach ($path_chunks as $path_chunk) {
-            $path_chunk = Str::trim((string) $path_chunk);
-            if ($path_chunk === '') {
-                continue;
-            }
-
-            $path_segments = $allow_hierarchy
-                ? (preg_split('/\s*>\s*/u', $path_chunk) ?: [])
-                : [$path_chunk];
-
-            $path_segments = array_values(array_filter(
-                array_map(static fn ($segment): string => Str::trim((string) $segment), $path_segments),
-                static fn (string $segment): bool => $segment !== '',
-            ));
-
-            if ($path_segments === []) {
-                continue;
-            }
-
-            $path_key = Str::lower($allow_hierarchy ? implode(' > ', $path_segments) : implode(' ', $path_segments));
-            if (array_key_exists($path_key, $seen_paths)) {
-                $duplicate_paths[] = $allow_hierarchy ? implode(' > ', $path_segments) : implode(' ', $path_segments);
-
-                continue;
-            }
-
-            $seen_paths[$path_key] = true;
-            $paths[]               = $path_segments;
-        }
-
-        return [$paths, array_values(array_unique($duplicate_paths))];
-    }
-
-    /**
-     * @param  list<string>  $category_path
-     */
-    private function resolveOrCreateCategoryIdByPath(array $category_path, int $shop_language_id): ?int
-    {
-        $category_path = array_values(array_filter(
-            array_map(static fn ($segment): string => Str::trim((string) $segment), $category_path),
-            static fn (string $segment): bool => $segment !== '',
-        ));
-
-        if ($category_path === []) {
-            return null;
-        }
-
-        $parent_category_id = null;
-
-        foreach ($category_path as $category_name) {
-            $existing_category_id = $this->findCategoryIdByParentAndName($parent_category_id, $category_name, $shop_language_id);
-
-            if ($existing_category_id === null) {
-                $category = Category::query()->create([
-                    'parent_id'  => $parent_category_id,
-                    'sort_order' => 0,
-                    'is_active'  => true,
-                ]);
-
-                $existing_category_id = (int) $category->id;
-            }
-
-            $this->ensureCategoryDescription($existing_category_id, $shop_language_id, $category_name);
-            $parent_category_id = $existing_category_id;
-        }
-
-        return $parent_category_id;
-    }
-
-    private function findCategoryIdByParentAndName(?int $parent_category_id, string $category_name, int $shop_language_id): ?int
-    {
-        $normalized_category_name = Str::lower(Str::trim($category_name));
-        if ($normalized_category_name === '') {
-            return null;
-        }
-
-        $query = Category::query()
-            ->select('categories.id')
-            ->join('category_descriptions', 'category_descriptions.category_id', '=', 'categories.id')
-            ->whereRaw('LOWER(category_descriptions.name) = ?', [$normalized_category_name])
-            ->when(
-                $parent_category_id === null,
-                static fn ($builder) => $builder->whereNull('categories.parent_id'),
-                static fn ($builder) => $builder->where('categories.parent_id', $parent_category_id),
-            )
-            ->orderByRaw(
-                'CASE WHEN category_descriptions.shop_language_id = ? THEN 0 ELSE 1 END',
-                [$shop_language_id],
-            )
-            ->orderBy('categories.id');
-
-        $category_id = $query->value('categories.id');
-
-        return $category_id !== null ? (int) $category_id : null;
-    }
-
-    private function ensureCategoryDescription(int $category_id, int $shop_language_id, string $category_name): void
-    {
-        $clean_category_name = Str::trim($category_name);
-        if ($clean_category_name === '') {
-            return;
-        }
-
-        CategoryDescription::query()->firstOrCreate(
-            [
-                'category_id'      => $category_id,
-                'shop_language_id' => $shop_language_id,
-            ],
-            [
-                'name'             => $clean_category_name,
-                'description'      => null,
-                'h1_title'         => $clean_category_name,
-                'meta_title'       => $clean_category_name,
-                'meta_description' => null,
-                'meta_keywords'    => null,
-            ],
-        );
-    }
-
-    /**
-     * @param  list<string>  $attribute_path
-     */
-    private function resolveOrCreateAttributeIdByPath(array $attribute_path, ?int $shop_language_id): int
-    {
-        $attribute_path = array_values(array_filter(
-            array_map(static fn ($segment): string => Str::trim((string) $segment), $attribute_path),
-            static fn (string $segment): bool => $segment !== '',
-        ));
-
-        if ($attribute_path === []) {
-            throw ValidationException::withMessages([
-                'attributes_custom_by_language' => __('admin/product_imports/batches.product_edit.errors.invalid_attribute'),
-            ]);
-        }
-
-        $resolved_attribute_id = null;
-
-        foreach ($attribute_path as $attribute_name) {
-            $existing_attribute_query = AttributeDescription::query()
-                ->whereRaw('LOWER(name) = ?', [Str::lower($attribute_name)])
-                ->when(
-                    $shop_language_id !== null,
-                    static fn ($query) => $query->where('shop_language_id', $shop_language_id),
-                    static fn ($query) => $query->whereNull('shop_language_id'),
-                );
-
-            $existing_attribute_id = $existing_attribute_query->value('attribute_id');
-
-            if ($existing_attribute_id !== null) {
-                $resolved_attribute_id = (int) $existing_attribute_id;
-
-                continue;
-            }
-
-            $attribute = Attribute::query()->create([
-                'sort_order' => 1,
-            ]);
-
-            $resolved_attribute_id = (int) $attribute->id;
-
-            AttributeDescription::query()->firstOrCreate([
-                'attribute_id'     => $resolved_attribute_id,
-                'shop_language_id' => $shop_language_id,
-            ], [
-                'name' => $attribute_name,
-            ]);
-        }
-
-        if ($resolved_attribute_id <= 0) {
-            throw ValidationException::withMessages([
-                'attributes_custom_by_language' => __('admin/product_imports/batches.product_edit.errors.invalid_attribute'),
-            ]);
-        }
-
-        return $resolved_attribute_id;
-    }
-
-    private function resolveAttributeRowLanguageId(int|string|null $shop_language_id, int $default_shop_language_id): ?int
-    {
-        $resolved_shop_language_id = is_numeric($shop_language_id) ? (int) $shop_language_id : 0;
-
-        if ($resolved_shop_language_id > 0) {
-            return $resolved_shop_language_id;
-        }
-
-        if ($default_shop_language_id > 0) {
-            return $default_shop_language_id;
-        }
-
-        return null;
-    }
-
-    /**
+     * @param  array<mixed>  $selected_category_ids
      * @return array<int, string>
      */
     private function getCategoryOptionsByScope(
@@ -1915,6 +1416,7 @@ class ProductImportItemsRelationManager extends RelationManager
     }
 
     /**
+     * @param  array<mixed>  $selected_attribute_ids
      * @return array<int, string>
      */
     private function getAttributeOptionsByScope(
@@ -1932,6 +1434,7 @@ class ProductImportItemsRelationManager extends RelationManager
     }
 
     /**
+     * @param  array<mixed>  $selected_manufacturer_ids
      * @return array<int, string>
      */
     private function getManufacturerOptionsByScope(
@@ -1947,6 +1450,7 @@ class ProductImportItemsRelationManager extends RelationManager
     }
 
     /**
+     * @param  array<mixed>  $selected_brand_ids
      * @return array<int, string>
      */
     private function getBrandOptionsByScope(
@@ -2115,18 +1619,18 @@ class ProductImportItemsRelationManager extends RelationManager
      */
     private function resolveAttributeLanguageIdsFromState(callable $get): array
     {
-        return collect([
+        return array_values(collect([
             ...array_keys(is_array($get('attributes_selected_by_language')) ? $get('attributes_selected_by_language') : []),
             ...array_keys(is_array($get('attributes_custom_by_language')) ? $get('attributes_custom_by_language') : []),
             ...array_keys(is_array($get('attributes_by_language')) ? $get('attributes_by_language') : []),
         ])
             ->map(static fn ($shop_language_id): int => is_numeric($shop_language_id) ? (int) $shop_language_id : 0)
             ->unique()
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
+     * @param  list<int>  $seo_language_ids
      * @return array<Tab>
      */
     private function getSeoUrlLanguageTabs(int $shop_id, array $seo_language_ids = []): array
@@ -2223,10 +1727,10 @@ class ProductImportItemsRelationManager extends RelationManager
         return ProductShop::resolveDeletableShopOptions($product_id);
     }
 
-    private function getTypedOwnerRecord(): ProductImportBatch
+    public function getOwnerRecord(): ProductImportBatch
     {
         /** @var ProductImportBatch $record */
-        $record = $this->getOwnerRecord();
+        $record = parent::getOwnerRecord();
 
         return $record;
     }

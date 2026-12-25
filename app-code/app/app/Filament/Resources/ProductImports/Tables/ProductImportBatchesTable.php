@@ -135,7 +135,7 @@ class ProductImportBatchesTable
                     ->color('gray')
                     ->disabled(fn (ProductImportBatch $record): bool => $record->isProcessing())
                     ->tooltip(fn (ProductImportBatch $record): ?string => $record->isProcessing()
-                        ? __('admin/product_imports/batches.messages.processing_row_locked')
+                        ? string_value(__('admin/product_imports/batches.messages.processing_row_locked'))
                         : null)
                     ->url(fn (ProductImportBatch $record): ?string => $record->isProcessing()
                         ? null
@@ -176,7 +176,7 @@ class ProductImportBatchesTable
                             ->send();
                     }),
             ])
-            ->recordUrl(function (ProductImportBatch $record): ?string {
+            ->recordUrl(function (ProductImportBatch $record): string {
                 return ProductImportBatchResource::getUrl('view', ['record' => $record]);
             })
             ->toolbarActions([
@@ -202,12 +202,7 @@ class ProductImportBatchesTable
                                 ->helperText(__('admin/product_imports/batches.messages.bulk_bind_select_shops')),
                         ])
                         ->action(function (Collection $records, array $data): void {
-                            $shop_ids = collect($data['shop_ids'] ?? [])
-                                ->map(static fn ($shop_id): int => (int) $shop_id)
-                                ->filter(static fn (int $shop_id): bool => $shop_id > 0)
-                                ->unique()
-                                ->values()
-                                ->all();
+                            $shop_ids = normalize_positive_int_list(array_value($data['shop_ids'] ?? []));
 
                             if ($shop_ids === []) {
                                 Notification::make()
@@ -252,12 +247,7 @@ class ProductImportBatchesTable
                                 ->helperText(__('admin/product_imports/batches.messages.bulk_export_select_shops')),
                         ])
                         ->action(function (Collection $records, array $data): void {
-                            $shop_ids = collect($data['shop_ids'] ?? [])
-                                ->map(static fn ($shop_id): int => (int) $shop_id)
-                                ->filter(static fn (int $shop_id): bool => $shop_id > 0)
-                                ->unique()
-                                ->values()
-                                ->all();
+                            $shop_ids = normalize_positive_int_list(array_value($data['shop_ids'] ?? []));
 
                             if ($shop_ids === []) {
                                 Notification::make()
