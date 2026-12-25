@@ -27,9 +27,14 @@ use Throwable;
 
 class ProcessProductUpdateBatchJob implements ShouldQueue
 {
-    use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
+    use Dispatchable;
+    use InteractsWithQueue;
+    use Queueable;
+    use SerializesModels;
 
-    public function __construct(public int $product_update_batch_id) {}
+    public function __construct(public int $product_update_batch_id)
+    {
+    }
 
     public function handle(): void
     {
@@ -117,41 +122,12 @@ class ProcessProductUpdateBatchJob implements ShouldQueue
             try {
                 $unique_values = $product_resolver->extractUniqueValuesFromProductRow($product_row);
 
-                if ($product_resolver->isAllUniqueValuesEmpty($unique_values)) {
-                    $this->createFailedUpdateItem(
-                        $product_update_batch_id,
-                        (int) $row_number,
-                        $product_row,
-                        'Missing unique values in Product row. Required at least one: product_id, external_product_id, model, ean.'
-                    );
-
-                    Log::channel('stack')->warning('Product update row skipped because unique values are empty', [
-                        'product_update_batch_id' => $product_update_batch_id,
-                        'row_number'              => (int) $row_number,
-                    ]);
-
+                $resolved_product = $this->resolveRowProduct($product_update_batch_id, (int) $row_number, $product_row, $unique_values, $product_resolver);
+                if ($resolved_product === null) {
                     continue;
                 }
 
-                [$resolved_product_id, $resolved_shop_id, $resolve_error_message] = $product_resolver->resolveProductByUniqueValues($unique_values);
-
-                if ($resolved_product_id <= 0) {
-                    $this->createFailedUpdateItem(
-                        $product_update_batch_id,
-                        (int) $row_number,
-                        $product_row,
-                        $resolve_error_message ?: 'Product was not found by unique values'
-                    );
-
-                    Log::channel('stack')->warning('Product update row skipped because product was not resolved', [
-                        'product_update_batch_id' => $product_update_batch_id,
-                        'row_number'              => (int) $row_number,
-                        'unique_values'           => $unique_values,
-                        'error_message'           => $resolve_error_message,
-                    ]);
-
-                    continue;
-                }
+                [$resolved_product_id, $resolved_shop_id] = $resolved_product;
 
                 $backup_snapshot->save($resolved_product_id, $resolved_shop_id);
 
@@ -181,7 +157,7 @@ class ProcessProductUpdateBatchJob implements ShouldQueue
                     $product_update_batch_id,
                     (int) $row_number,
                     $product_row,
-                    $exception->getMessage()
+                    $exception->getMessage(),
                 );
 
                 Log::channel('stack')->error('Product update row processing failed', [
@@ -196,13 +172,66 @@ class ProcessProductUpdateBatchJob implements ShouldQueue
     }
 
     /**
+     * Records the row as failed when it does not name exactly one product.
+     *
+     * @param  array<string,string>  $product_row
+     * @param  array{product_id:string,shop_id:string,external_product_id:string,model:string,ean:string}  $unique_values
+     * @return array{int, int}|null  Product and shop
+     */
+    private function resolveRowProduct(
+        int $product_update_batch_id,
+        int $row_number,
+        array $product_row,
+        array $unique_values,
+        ProductUpdateProductResolver $product_resolver,
+    ): ?array {
+        if ($product_resolver->isAllUniqueValuesEmpty($unique_values)) {
+            $this->createFailedUpdateItem(
+                $product_update_batch_id,
+                $row_number,
+                $product_row,
+                'Missing unique values in Product row. Required at least one: product_id, external_product_id, model, ean.',
+            );
+
+            Log::channel('stack')->warning('Product update row skipped because unique values are empty', [
+                'product_update_batch_id' => $product_update_batch_id,
+                'row_number'              => $row_number,
+            ]);
+
+            return null;
+        }
+
+        [$resolved_product_id, $resolved_shop_id, $resolve_error_message] = $product_resolver->resolveProductByUniqueValues($unique_values);
+
+        if ($resolved_product_id <= 0) {
+            $this->createFailedUpdateItem(
+                $product_update_batch_id,
+                $row_number,
+                $product_row,
+                $resolve_error_message ?: 'Product was not found by unique values',
+            );
+
+            Log::channel('stack')->warning('Product update row skipped because product was not resolved', [
+                'product_update_batch_id' => $product_update_batch_id,
+                'row_number'              => $row_number,
+                'unique_values'           => $unique_values,
+                'error_message'           => $resolve_error_message,
+            ]);
+
+            return null;
+        }
+
+        return [$resolved_product_id, $resolved_shop_id];
+    }
+
+    /**
      * @param  array<string, mixed>  $source_row
      */
     private function createFailedUpdateItem(
         int $product_update_batch_id,
         int $row_number,
         array $source_row,
-        string $error_message
+        string $error_message,
     ): void {
         ProductUpdateItem::query()->create([
             'product_update_batch_id' => $product_update_batch_id,
@@ -246,7 +275,7 @@ class ProcessProductUpdateBatchJob implements ShouldQueue
             default                                           => ProductUpdateBatchesStatusEnum::COMPLETED->value,
         };
 
-        $is_finished = $batch_status !== ProductUpdateBatchesStatusEnum::PROCESSING->value;
+        $is_finished    = $batch_status !== ProductUpdateBatchesStatusEnum::PROCESSING->value;
         $audit_metadata = app(ProductBatchErrorAuditService::class)->syncUpdateBatchAudit(
             $product_update_batch,
             $batch_status === ProductUpdateBatchesStatusEnum::COMPLETED->value

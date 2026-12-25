@@ -166,7 +166,7 @@ The complete function and method inventory is maintained in [Supports Reference]
 
 ### Update / Delete / Restore Modules
 - Main code:
-  - `ProcessProductUpdateBatchJob`
+  - `ProcessProductUpdateBatchJob` (runs the document update; its parts are in `Services/Products/Update/`, see below)
   - `ProductUpdateQueueService`
   - `ProcessProductDeleteBatchJob`
   - `ProductDeleteQueueService`
@@ -177,6 +177,17 @@ The complete function and method inventory is maintained in [Supports Reference]
   - build operation items from documents or selections
   - validate shop binding and remote IDs
   - restore local or external state from backups
+
+Parts of a document update (`Services/Products/Update/`):
+
+| Class | Responsibility |
+|---|---|
+| `ProductUpdateDocumentReader` | Read the Excel file or Google sheet into sheets, headers and rows |
+| `ProductUpdateSheet` | Known sheets and headers, header keys, the instruction in a cell (`set`, `delete`, `no_change`), value types |
+| `ProductUpdateProductResolver` | Find the product of a row by its unique values |
+| `ProductUpdateBackupSnapshot` | Save the local product before the change; restore reads this snapshot |
+| `ProductUpdateLocalApplier` | Apply the instructions of a row to the local product and return the touched rows |
+| `ProductUpdateCatalogEntityResolver` | Find or create the named categories, attributes, manufacturers and brands; it keeps found manufacturers and brands, so never register it as a singleton |
 
 ### Translation And SEO Module
 - Main code:

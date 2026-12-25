@@ -11,6 +11,7 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use Revolution\Google\Sheets\Facades\Sheets;
 use RuntimeException;
 use Stringable;
@@ -51,25 +52,8 @@ class ProductUpdateDocumentReader
                 continue;
             }
 
-            $headers       = [];
-            $header_lookup = [];
-
-            for ($col_index = 1; $col_index <= $highest_col_index; $col_index++) {
-                $header_value = Str::trim($this->cellText($worksheet->getCell([$col_index, 1])->getValue()));
-                if ($header_value === '') {
-                    continue;
-                }
-
-                $normalized_header = ProductUpdateSheet::normalizeHeaderKey($header_value);
-                if ($normalized_header === '') {
-                    continue;
-                }
-
-                $headers[$normalized_header]       = $col_index;
-                $header_lookup[$normalized_header] = $header_value;
-            }
-
-            $rows = [];
+            $headers = $this->excelHeaders($worksheet, $highest_col_index);
+            $rows    = [];
             for ($row_index = 2; $row_index <= $highest_row; $row_index++) {
                 $row_data      = [];
                 $has_any_value = false;
@@ -107,6 +91,30 @@ class ProductUpdateDocumentReader
     }
 
     /**
+     * @return array<string, int>  Normalized header => column number
+     */
+    private function excelHeaders(Worksheet $worksheet, int $highest_col_index): array
+    {
+        $headers = [];
+
+        for ($col_index = 1; $col_index <= $highest_col_index; $col_index++) {
+            $header_value = Str::trim($this->cellText($worksheet->getCell([$col_index, 1])->getValue()));
+            if ($header_value === '') {
+                continue;
+            }
+
+            $normalized_header = ProductUpdateSheet::normalizeHeaderKey($header_value);
+            if ($normalized_header === '') {
+                continue;
+            }
+
+            $headers[$normalized_header] = $col_index;
+        }
+
+        return $headers;
+    }
+
+    /**
      * Formatted text comes as a `RichText` object, which `string_value()` would lose.
      */
     private function cellText(mixed $value): string
@@ -119,21 +127,8 @@ class ProductUpdateDocumentReader
      */
     private function normalizeGoogleDocumentRows(ProductUpdateBatch $product_update_batch): array
     {
-        $options        = is_array($product_update_batch->options) ? $product_update_batch->options : [];
-        $spreadsheet_id = Str::trim(string_value(Arr::get($options, 'spreadsheet_id')));
-
-        if ($spreadsheet_id === '') {
-            $google_sheet_url = Str::trim(string_value(Arr::get($options, 'google_sheet_url')));
-            if ($google_sheet_url !== '') {
-                $spreadsheet_id = $this->extractSpreadsheetId($google_sheet_url) ?? '';
-            }
-        }
-
-        if ($spreadsheet_id === '') {
-            throw new RuntimeException('Missing spreadsheet id for google sheets update batch');
-        }
-
-        $sheet_names = array_map(string_value(...), array_values(Sheets::spreadsheet($spreadsheet_id)->sheetList()));
+        $spreadsheet_id = $this->resolveGoogleSpreadsheetId($product_update_batch);
+        $sheet_names    = array_map(string_value(...), array_values(Sheets::spreadsheet($spreadsheet_id)->sheetList()));
 
         $normalized_document = [];
 
@@ -151,15 +146,7 @@ class ProductUpdateDocumentReader
                 continue;
             }
 
-            $headers = [];
-            foreach ($header_row as $header_index => $header_value) {
-                $normalized_header = ProductUpdateSheet::normalizeHeaderKey(string_value($header_value));
-                if ($normalized_header === '') {
-                    continue;
-                }
-
-                $headers[$normalized_header] = (int) $header_index;
-            }
+            $headers = $this->googleHeaders($header_row);
 
             $rows       = [];
             $row_number = 2;
@@ -196,6 +183,44 @@ class ProductUpdateDocumentReader
         }
 
         return $normalized_document;
+    }
+
+    private function resolveGoogleSpreadsheetId(ProductUpdateBatch $product_update_batch): string
+    {
+        $options        = is_array($product_update_batch->options) ? $product_update_batch->options : [];
+        $spreadsheet_id = Str::trim(string_value(Arr::get($options, 'spreadsheet_id')));
+
+        if ($spreadsheet_id === '') {
+            $google_sheet_url = Str::trim(string_value(Arr::get($options, 'google_sheet_url')));
+            if ($google_sheet_url !== '') {
+                $spreadsheet_id = $this->extractSpreadsheetId($google_sheet_url) ?? '';
+            }
+        }
+
+        if ($spreadsheet_id === '') {
+            throw new RuntimeException('Missing spreadsheet id for google sheets update batch');
+        }
+
+        return $spreadsheet_id;
+    }
+
+    /**
+     * @param  array<mixed>  $header_row
+     * @return array<string, int>  Normalized header => index of the cell
+     */
+    private function googleHeaders(array $header_row): array
+    {
+        $headers = [];
+        foreach ($header_row as $header_index => $header_value) {
+            $normalized_header = ProductUpdateSheet::normalizeHeaderKey(string_value($header_value));
+            if ($normalized_header === '') {
+                continue;
+            }
+
+            $headers[$normalized_header] = (int) $header_index;
+        }
+
+        return $headers;
     }
 
     private function resolveExcelPath(string $source_path): string

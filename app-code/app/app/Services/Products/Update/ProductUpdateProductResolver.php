@@ -62,19 +62,7 @@ class ProductUpdateProductResolver
     {
         $product_id = Str::trim((string) ($unique_values['product_id'] ?? ''));
         if ($product_id !== '' && ctype_digit($product_id)) {
-            $resolved_product_id = (int) $product_id;
-            $product_exists      = Product::query()->whereKey($resolved_product_id)->exists();
-
-            if ($product_exists === true) {
-                $resolved_shop_id = integer_value(ProductShop::query()
-                    ->where('product_id', $resolved_product_id)
-                    ->orderByDesc('id')
-                    ->value('shop_id'));
-
-                return [$resolved_product_id, $resolved_shop_id, ''];
-            }
-
-            return [0, 0, 'Product not found by product_id'];
+            return $this->resolveByProductId((int) $product_id);
         }
 
         $shop_id = Str::trim((string) ($unique_values['shop_id'] ?? ''));
@@ -103,41 +91,63 @@ class ProductUpdateProductResolver
         }
 
         if ($model !== '') {
-            $candidate_sets['model'] = Product::query()
-                ->where('model', $model)
-                ->whereExists(static function (Builder $query) use ($resolved_shop_id): void {
-                    $query
-                        ->selectRaw('1')
-                        ->from('product_shop')
-                        ->whereColumn('product_shop.product_id', 'products.id')
-                        ->where('product_shop.shop_id', $resolved_shop_id);
-                })
-                ->pluck('id')
-                ->map(integer_value(...))
-                ->filter(static fn (int $id): bool => $id > 0)
-                ->unique()
-                ->values()
-                ->all();
+            $candidate_sets['model'] = $this->boundProductIdsBy('model', $model, $resolved_shop_id);
         }
 
         if ($ean !== '') {
-            $candidate_sets['ean'] = Product::query()
-                ->where('ean', $ean)
-                ->whereExists(static function (Builder $query) use ($resolved_shop_id): void {
-                    $query
-                        ->selectRaw('1')
-                        ->from('product_shop')
-                        ->whereColumn('product_shop.product_id', 'products.id')
-                        ->where('product_shop.shop_id', $resolved_shop_id);
-                })
-                ->pluck('id')
-                ->map(integer_value(...))
-                ->filter(static fn (int $id): bool => $id > 0)
-                ->unique()
-                ->values()
-                ->all();
+            $candidate_sets['ean'] = $this->boundProductIdsBy('ean', $ean, $resolved_shop_id);
         }
 
+        return $this->resolveSingleCandidate($candidate_sets, $resolved_shop_id);
+    }
+
+    /**
+     * @return array{0:int,1:int,2:string}
+     */
+    private function resolveByProductId(int $product_id): array
+    {
+        $product_exists = Product::query()->whereKey($product_id)->exists();
+
+        if ($product_exists === true) {
+            $resolved_shop_id = integer_value(ProductShop::query()
+                ->where('product_id', $product_id)
+                ->orderByDesc('id')
+                ->value('shop_id'));
+
+            return [$product_id, $resolved_shop_id, ''];
+        }
+
+        return [0, 0, 'Product not found by product_id'];
+    }
+
+    /**
+     * @return array<int, int>  Products of the shop with this value
+     */
+    private function boundProductIdsBy(string $column, string $value, int $resolved_shop_id): array
+    {
+        return Product::query()
+            ->where($column, $value)
+            ->whereExists(static function (Builder $query) use ($resolved_shop_id): void {
+                $query
+                    ->selectRaw('1')
+                    ->from('product_shop')
+                    ->whereColumn('product_shop.product_id', 'products.id')
+                    ->where('product_shop.shop_id', $resolved_shop_id);
+            })
+            ->pluck('id')
+            ->map(integer_value(...))
+            ->filter(static fn (int $id): bool => $id > 0)
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @param  array<string, array<int, int>>  $candidate_sets  Unique key => products it matches
+     * @return array{0:int,1:int,2:string}
+     */
+    private function resolveSingleCandidate(array $candidate_sets, int $resolved_shop_id): array
+    {
         if ($candidate_sets === []) {
             return [0, 0, 'Product not found by unique values'];
         }

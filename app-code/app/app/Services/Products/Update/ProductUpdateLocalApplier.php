@@ -16,6 +16,7 @@ use App\Models\Products\ProductToAttribute;
 use App\Models\Products\ProductToManufacturerBrand;
 use App\Models\Seo\SeoUrl;
 use App\Models\Shops\ShopLanguage;
+use Closure;
 use Illuminate\Support\Str;
 
 /**
@@ -350,19 +351,13 @@ class ProductUpdateLocalApplier
             return [];
         }
 
-        $attribute_name_parts = array_values(array_filter(
-            preg_split('/\s*\|\s*/u', Str::trim(string_value($attribute_name_instruction['value']))) ?: [],
-            static fn ($part): bool => Str::trim((string) $part) !== '',
-        ));
+        $attribute_name_parts = $this->splitAttributeParts($attribute_name_instruction['value']);
 
         if ($attribute_name_parts === []) {
             return [];
         }
 
-        $attribute_text_parts = array_values(array_filter(
-            preg_split('/\s*\|\s*/u', Str::trim(string_value($attribute_text_instruction['value']))) ?: [],
-            static fn ($part): bool => Str::trim((string) $part) !== '',
-        ));
+        $attribute_text_parts = $this->splitAttributeParts($attribute_text_instruction['value']);
 
         $touched_attribute_ids = [];
 
@@ -379,33 +374,47 @@ class ProductUpdateLocalApplier
 
             $touched_attribute_ids[] = $attribute_id;
 
-            if ($attribute_text_action === 'delete') {
-                ProductToAttribute::query()
-                    ->where('product_id', $product_id)
-                    ->where('attribute_id', $attribute_id)
-                    ->delete();
-
-                continue;
-            }
-
-            $attribute_text = '';
-            if ($attribute_text_action === 'set') {
-                $attribute_text = Str::trim((string) ($attribute_text_parts[$part_index] ?? $attribute_text_parts[0] ?? ''));
-            }
-
-            ProductToAttribute::query()->updateOrCreate(
-                [
-                    'product_id'       => $product_id,
-                    'attribute_id'     => $attribute_id,
-                    'shop_language_id' => $default_shop_language_id > 0 ? $default_shop_language_id : null,
-                ],
-                [
-                    'text' => $attribute_text_action === 'set' ? $attribute_text : '',
-                ],
-            );
+            $attribute_text = $attribute_text_action === 'set'
+                ? Str::trim((string) ($attribute_text_parts[$part_index] ?? $attribute_text_parts[0] ?? ''))
+                : '';
+            $this->saveAttributeText($product_id, $attribute_id, $default_shop_language_id, $attribute_text_action, $attribute_text);
         }
 
         return array_values(array_unique($touched_attribute_ids));
+    }
+
+    /**
+     * @return list<string>  Values of a cell separated by `|`
+     */
+    private function splitAttributeParts(mixed $value): array
+    {
+        return array_values(array_filter(
+            preg_split('/\s*\|\s*/u', Str::trim(string_value($value))) ?: [],
+            static fn (string $part): bool => Str::trim($part) !== '',
+        ));
+    }
+
+    private function saveAttributeText(int $product_id, int $attribute_id, int $shop_language_id, string $text_action, string $attribute_text): void
+    {
+        if ($text_action === 'delete') {
+            ProductToAttribute::query()
+                ->where('product_id', $product_id)
+                ->where('attribute_id', $attribute_id)
+                ->delete();
+
+            return;
+        }
+
+        ProductToAttribute::query()->updateOrCreate(
+            [
+                'product_id'       => $product_id,
+                'attribute_id'     => $attribute_id,
+                'shop_language_id' => $shop_language_id > 0 ? $shop_language_id : null,
+            ],
+            [
+                'text' => $attribute_text,
+            ],
+        );
     }
 
     /**
@@ -439,29 +448,16 @@ class ProductUpdateLocalApplier
         $manufacturer_id = (int) ($existing_binding->manufacturer_id ?? 0);
         $brand_id        = (int) ($existing_binding->brand_id ?? 0);
 
-        if (is_array($manufacturer_instruction)) {
-            $manufacturer_action = (string) ($manufacturer_instruction['action'] ?? 'skip');
-            if ($manufacturer_action === 'delete') {
-                $manufacturer_id = 0;
-            } elseif ($manufacturer_action === 'set') {
-                $manufacturer_name = Str::trim(string_value($manufacturer_instruction['value']));
-                $manufacturer_id   = $manufacturer_name !== ''
-                    ? $this->entity_resolver->resolveOrCreateManufacturerIdByName($manufacturer_name, $default_shop_language_id, $resolved_shop_id)
-                    : 0;
-            }
-        }
-
-        if (is_array($brand_instruction)) {
-            $brand_action = (string) ($brand_instruction['action'] ?? 'skip');
-            if ($brand_action === 'delete') {
-                $brand_id = 0;
-            } elseif ($brand_action === 'set') {
-                $brand_name = Str::trim(string_value($brand_instruction['value']));
-                $brand_id   = $brand_name !== ''
-                    ? $this->entity_resolver->resolveOrCreateBrandIdByName($brand_name, $default_shop_language_id, $resolved_shop_id)
-                    : 0;
-            }
-        }
+        $manufacturer_id = $this->resolveNamedEntityId(
+            $manufacturer_instruction,
+            $manufacturer_id,
+            fn (string $name): int => $this->entity_resolver->resolveOrCreateManufacturerIdByName($name, $default_shop_language_id, $resolved_shop_id),
+        );
+        $brand_id = $this->resolveNamedEntityId(
+            $brand_instruction,
+            $brand_id,
+            fn (string $name): int => $this->entity_resolver->resolveOrCreateBrandIdByName($name, $default_shop_language_id, $resolved_shop_id),
+        );
 
         if ($manufacturer_id <= 0 && $brand_id <= 0) {
             ProductToManufacturerBrand::query()
@@ -481,6 +477,34 @@ class ProductUpdateLocalApplier
             ],
         );
 
+        $this->bindManufacturerAndBrandToShop($manufacturer_id, $brand_id, $resolved_shop_id);
+    }
+
+    /**
+     * @param  array{action:string,value:mixed}|null  $instruction
+     * @param  Closure(string): int  $resolve_id  Finds or creates the entity by its name
+     */
+    private function resolveNamedEntityId(?array $instruction, int $current_id, Closure $resolve_id): int
+    {
+        if ($instruction === null) {
+            return $current_id;
+        }
+
+        if ($instruction['action'] === 'delete') {
+            return 0;
+        }
+
+        if ($instruction['action'] !== 'set') {
+            return $current_id;
+        }
+
+        $name = Str::trim(string_value($instruction['value']));
+
+        return $name !== '' ? $resolve_id($name) : 0;
+    }
+
+    private function bindManufacturerAndBrandToShop(int $manufacturer_id, int $brand_id, int $resolved_shop_id): void
+    {
         if ($resolved_shop_id > 0 && $manufacturer_id > 0) {
             ManufacturerShop::query()->firstOrCreate(
                 [
@@ -553,25 +577,7 @@ class ProductUpdateLocalApplier
             return;
         }
 
-        $updates = [];
-
-        if ($query_value_action === 'set' && $query_value !== '') {
-            $updates['query_value'] = $query_value;
-        } elseif ($query_value_action === 'delete') {
-            $updates['query_value'] = (string) $product_id;
-        }
-
-        if ($keyword_action === 'set') {
-            $updates['keyword'] = Str::trim(string_value($keyword_instruction['value']));
-        } elseif ($keyword_action === 'delete') {
-            $updates['keyword'] = null;
-        }
-
-        if ($sort_action === 'set') {
-            $updates['sort_order'] = integer_value($sort_instruction['value']);
-        } elseif ($sort_action === 'delete') {
-            $updates['sort_order'] = 0;
-        }
+        $updates = $this->buildSeoUrlUpdates($product_id, $query_value, $query_value_action, $keyword_instruction, $sort_instruction);
 
         if ($updates === []) {
             return;
@@ -593,6 +599,36 @@ class ProductUpdateLocalApplier
             'keyword'          => $updates['keyword'] ?? null,
             'sort_order'       => (int) ($updates['sort_order'] ?? 0),
         ]);
+    }
+
+    /**
+     * The caller handles the deletion of the keyword: it removes the whole row.
+     *
+     * @param  array{action:string,value:mixed}  $keyword_instruction
+     * @param  array{action:string,value:mixed}  $sort_instruction
+     * @return array<string, int|string>
+     */
+    private function buildSeoUrlUpdates(int $product_id, string $query_value, string $query_value_action, array $keyword_instruction, array $sort_instruction): array
+    {
+        $updates = [];
+
+        if ($query_value_action === 'set' && $query_value !== '') {
+            $updates['query_value'] = $query_value;
+        } elseif ($query_value_action === 'delete') {
+            $updates['query_value'] = (string) $product_id;
+        }
+
+        if ($keyword_instruction['action'] === 'set') {
+            $updates['keyword'] = Str::trim(string_value($keyword_instruction['value']));
+        }
+
+        if ($sort_instruction['action'] === 'set') {
+            $updates['sort_order'] = integer_value($sort_instruction['value']);
+        } elseif ($sort_instruction['action'] === 'delete') {
+            $updates['sort_order'] = 0;
+        }
+
+        return $updates;
     }
 
     /**
