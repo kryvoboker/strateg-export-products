@@ -22,7 +22,7 @@ ID="$1"; SLOT="$2"; MODE="$3"; shift 3
 [[ "$MODE" == test || "$MODE" == run ]] || fail "$USAGE"
 
 WT="$ROOT/.claude/worktrees/$ID"
-WORK="$ROOT/.claude/worktrees/.work/$ID"
+WORK="$ROOT/playground/worktrees/$ID"
 AGENTS_ENV="$ROOT/.docker/dev/env/agents"
 APP=/var/webroot/sites/export-products.strateg.ua
 NET=strateg-export-agents-net

@@ -3,7 +3,7 @@
 # 0024. Agent Worktrees in `.claude/worktrees/`
 
 - **Date:** 2026-12-25
-- **Status:** Accepted
+- **Status:** Accepted; the slice folder location is superseded by [ADR 0025](0025-silent-slice-worktrees.md)
 - **Decided by:** the developer, 2026-12-25
 - **Supersedes:** the worktree location in [ADR 0008](0008-worktree-scripts.md) and [ADR 0005](0005-subagent-orchestration-bindings.md); their other decisions stay in force
 - **Related work:** Beads `strateg-export-products-c2a`; [ADR 0011](0011-agent-container-script.md), [ADR 0012](0012-agent-commit-script.md)

@@ -29,7 +29,8 @@ Durable decision history. Path pattern: `docs/adr/<YYYY>/<MM>/<NNNN>-<short-titl
 | [0021](2026/12/0021-restore-sends-shop-snapshot.md)                 | 2026-12-23 | Accepted | A restore sends the shop's own snapshot text and checksum, not the local product |
 | [0022](2026/12/0022-several-backups-per-product-and-shop.md)        | 2026-12-24 | Accepted | A product keeps several backups per shop; the model limit replaces the unique index |
 | [0023](2026/12/0023-single-owner-per-topic.md)                      | 2026-12-24 | Accepted | One owning document per topic; self-contained skills |
-| [0024](2026/12/0024-worktrees-in-claude-directory.md)              | 2026-12-25 | Accepted | Every agent worktree in `.claude/worktrees/` |
+| [0024](2026/12/0024-worktrees-in-claude-directory.md)              | 2026-12-25 | Accepted; slice folder superseded by 0025 | Every agent worktree in `.claude/worktrees/` |
+| [0025](2026/12/0025-silent-slice-worktrees.md)                     | 2026-12-25 | Accepted | Slice folders in `playground/worktrees/`; agents manage slices without questions |
 
 ## See Also
 

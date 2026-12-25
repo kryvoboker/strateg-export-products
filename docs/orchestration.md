@@ -2,7 +2,7 @@
 
 # Orchestration: Strateg Export Products Bindings
 
-Agents that split work into slices and hand them to subagents follow the shared rules in `~/.agents/docs/orchestration.md` (outside this repository): when to orchestrate, the implementer, tester and reviewer roles, task class, model and effort, the plan, branches, briefs, reports and merges. This page holds only what Strateg Export Products binds or adds (shared section 11). Decisions: [ADR 0005](adr/2026/12/0005-subagent-orchestration-bindings.md), [ADR 0008](adr/2026/12/0008-worktree-scripts.md) (worktree scripts), [ADR 0024](adr/2026/12/0024-worktrees-in-claude-directory.md) (worktree location), [ADR 0010](adr/2026/12/0010-agent-network.md) (agent network), [ADR 0011](adr/2026/12/0011-agent-container-script.md) (agent container script), [ADR 0012](adr/2026/12/0012-agent-commit-script.md) (agent commit script).
+Agents that split work into slices and hand them to subagents follow the shared rules in `~/.agents/docs/orchestration.md` (outside this repository): when to orchestrate, the implementer, tester and reviewer roles, task class, model and effort, the plan, branches, briefs, reports and merges. This page holds only what Strateg Export Products binds or adds (shared section 11). Decisions: [ADR 0005](adr/2026/12/0005-subagent-orchestration-bindings.md), [ADR 0008](adr/2026/12/0008-worktree-scripts.md) (worktree scripts), [ADR 0024](adr/2026/12/0024-worktrees-in-claude-directory.md) (worktree location), [ADR 0025](adr/2026/12/0025-silent-slice-worktrees.md) (slice folder, no questions), [ADR 0010](adr/2026/12/0010-agent-network.md) (agent network), [ADR 0011](adr/2026/12/0011-agent-container-script.md) (agent container script), [ADR 0012](adr/2026/12/0012-agent-commit-script.md) (agent commit script).
 
 > **Prerequisites.** The Redis cache, mailpit, the internal agent network, the `spme_agent` role with its template database and the worktree scripts are in place (Beads epic `strateg-export-products-6vt`). Before a round, the orchestrator checks that the database of every slot it needs exists (Orchestrator setup below).
 
@@ -14,7 +14,7 @@ Placeholders used below:
 | `<id>` | The slice's Beads issue id, for example `strateg-export-products-abc.1` |
 | `<n>` | The slot, `1` to `6` for agents (one per running slice), `7` for the orchestrator |
 | `<wt>` | `<root>/.claude/worktrees/<id>` (the slice worktree, git-ignored through `.gitignore`); no worktree of this project lives anywhere else |
-| `<work>` | `<root>/.claude/worktrees/.work/<id>` (the slice folder: `test.env`, `run.env`, `storage/`; git-ignored with `.claude/worktrees/`) |
+| `<work>` | `<root>/playground/worktrees/<id>` (the slice folder: `test.env`, `run.env`, `storage/`; disposable, git-ignored with `playground/`) |
 | `<app>` | `/var/webroot/sites/export-products.strateg.ua` (paths inside the container) |
 | `<net>` | `strateg-export-agents-net` (internal Docker network, no internet and no host access) |
 
@@ -93,7 +93,7 @@ Each running slice gets one slot `<n>`. Nothing in a slot is shared with another
 
 ### Environment files
 
-Every setting of agent worktrees lives inside the project, never in the home directory or a session scratchpad: secrets in `<root>/.docker/dev/env/agents/` (git-ignored, and agents' Read and Edit rules deny `env/`), slice files in `<work>` under `<root>/.claude/worktrees/.work/`.
+Every setting of agent worktrees lives inside the project, never in the home directory or a session scratchpad: secrets in `<root>/.docker/dev/env/agents/` (git-ignored, and agents' Read and Edit rules deny `env/`), slice files in `<work>` under `<root>/playground/worktrees/`.
 
 | File | Content | Owner |
 |---|---|---|
@@ -198,29 +198,34 @@ Files are relative to the worktree root and named one by one, deleted files too.
 ### Orchestrator setup
 
 ```bash
-# Per slice, before the implementer starts. The developer runs the worktree script with !.
-.docker/dev/bin/worktree-up.sh <id>          # .claude/worktrees/<id> on task/<id> from main
+# Per slice, before the implementer starts. Every line is its own bare call.
+<root>/.docker/dev/bin/worktree-up.sh <id>   # .claude/worktrees/<id> on task/<id> from main
 mkdir -p <work>/storage/framework/cache/data <work>/storage/framework/views \
   <work>/storage/framework/sessions <work>/storage/framework/testing \
   <work>/storage/logs <work>/storage/app/public <work>/storage/app/private
 # Write <work>/test.env and <work>/run.env for slot <n> (template above, fresh APP_KEY).
-# Slot database, unless it already exists from an earlier round; the developer runs it with ! (CREATE DATABASE fails in the gateway transaction):
-#   docker exec dev-strateg-export-products-postgresql sh -c 'psql -U "$POSTGRES_USER" -d postgres -c "CREATE DATABASE spme_agent_<n> TEMPLATE spme_agent_template OWNER spme_agent"'
+# Slot database, unless it already exists from an earlier round:
+agent db-confirm strateg-export-products "CREATE DATABASE spme_agent_<n> TEMPLATE spme_agent_template OWNER spme_agent"
 
 # After ACCEPT, one branch at a time, each step alone (shared section 9).
 git merge --no-ff task/<id>
-.docker/dev/bin/worktree-down.sh <id>        # the developer runs it with !; worktree and branch
-agent delete <work>                          # asks; the developer confirms
+# After the post-merge checks passed:
+docker ps --filter label=spme.worktree=<id>  # must list no container; otherwise wait or report it
+agent worktree-remove <id>
+git branch -d task/<id>
+agent clean-scratch playground/worktrees/<id>
 ```
 
-Worktree scripts ([ADR 0008](adr/2026/12/0008-worktree-scripts.md)). `git worktree add` and `remove` fail inside the Claude Code sandbox, so the developer runs `worktree-up.sh` and `worktree-down.sh` with `!` from the main checkout, for example `! .docker/dev/bin/worktree-up.sh strateg-export-products-abc.1`. Nobody creates a worktree of this project by hand or in another folder.
+Worktree scripts ([ADR 0008](adr/2026/12/0008-worktree-scripts.md)). `git worktree add` and `remove` fail inside the Claude Code sandbox. The orchestrator therefore creates a worktree with `worktree-up.sh`, which the developer excluded from the sandbox by its absolute path like `worktree-run.sh`, and removes it with `agent worktree-remove`. Nobody creates a worktree of this project by hand or in another folder.
+
+None of these steps needs a question to the developer ([ADR 0025](adr/2026/12/0025-silent-slice-worktrees.md)). When `agent worktree-remove` refuses (uncommitted files, an unmerged branch, a branch without own commits), the orchestrator does not look for another way: it puts the reason and `! .docker/dev/bin/worktree-down.sh <id>` or the printed command in its report and goes on.
 
 | Script | What it does | Refuses |
 |---|---|---|
 | `worktree-up.sh <id> [base]` | Creates `.claude/worktrees/<id>` on a new branch `task/<id>` from `base` (default `main`) | An id that is not a Beads id (lowercase letters, digits, dots, dashes), an existing `.claude/worktrees/<id>`, a missing base branch, `.claude/worktrees` that is or goes through a link |
 | `worktree-run.sh <id> <n> <test\|run> <command>` | Runs one PHP command in the agent container of the slice (Agent container above); agents and the orchestrator call it themselves | An unregistered worktree, a slot other than `1`–`7`, a missing env file, storage folder or network, an env file of another slot, a link in place of the app folder, storage or env file |
 | `worktree-commit.sh <id> <message> <file>...` | Commits the named files on `task/<id>`; the implementer and the tester call it themselves | An unregistered worktree, another branch, a folder, a path outside the worktree, a message without `Co-Authored-By` |
-| `worktree-down.sh <id>` | Stops leftover agent containers labelled `spme.worktree=<id>`, removes the worktree, deletes `task/<id>` with `git branch -d` | An unregistered worktree, a branch not merged into `main`, a worktree with uncommitted or untracked files (git) |
+| `worktree-down.sh <id>` | The developer's fallback, run with `!`. Stops leftover agent containers labelled `spme.worktree=<id>`, removes the worktree, deletes `task/<id>` with `git branch -d` | An unregistered worktree, a branch not merged into `main`, a worktree with uncommitted or untracked files (git) |
 
 A slot database that a finished slice changed is recreated before the slot is reused. Agents and the orchestrator never run `DROP DATABASE` (project rule): the orchestrator gives the developer the exact drop commands. The Redis databases of the slot are cleared by the developer the same way.
 
@@ -228,7 +233,7 @@ Before the first slice starts, the orchestrator runs the whole suite on `main` (
 
 ### Post-merge checks on `main`
 
-A worktree of the merged `main` with slot `7` (`worktree-up.sh <parent-id>-check`, its slot files, then `worktree-run.sh`): the whole suite, and Pint `--test` and PHPStan on the changed PHP files. Admin UI slices also get a browser check on `dev.strateg-export-products.com` (`AGENTS.md` 11.1) once the `cron` and `php-fpm` containers run the merged code.
+A worktree of the merged `main` with slot `7` (`worktree-up.sh <parent-id>-check`, its slot files, then `worktree-run.sh`; its branch has no own commits, so `agent worktree-remove` refuses it and the developer removes it with `worktree-down.sh`): the whole suite, and Pint `--test` and PHPStan on the changed PHP files. Admin UI slices also get a browser check on `dev.strateg-export-products.com` (`AGENTS.md` 11.1) once the `cron` and `php-fpm` containers run the merged code.
 
 ## Brief lines (in addition to the shared template)
 
@@ -243,7 +248,7 @@ Risk area: <area from the table above> | none
 
 ## Orchestrator duties (in addition to the shared list)
 
-- Assigning slots, writing the slot env files, giving the developer the command that creates the slot database from `spme_agent_template`, and asking the developer to drop and clear slots before reuse.
+- Assigning slots, writing the slot env files, creating the slot database from `spme_agent_template`, and asking the developer to drop and clear slots before reuse.
 - Keeping `spme_agent_template` safe: every `spme_shops` row points to `dev.strateg.ua` or is disabled, and no real API keys are stored in it.
 - The `dev.strateg.ua` database dump before a round with exchange checks.
 - The baseline suite run on `main` before the first slice, recorded in the parent issue notes, and quoted in the brief of a slice without an implementer (nobody else gives the reviewer a before-run).
