@@ -102,14 +102,14 @@
     "semantic_hash": ""
   },
   "app-code/app/app/Filament/Resources/Catalog/Attributes/Pages/CreateAttribute.php": {
-    "mtime": 1798191472.9864328,
-    "seen": 1798191494.106428,
+    "mtime": 1798191517.6425338,
+    "seen": 1798191560.5610917,
     "ast_hash": "da1c801784428dc303364b31e2cec7d8",
     "semantic_hash": ""
   },
   "app-code/app/app/Filament/Resources/Catalog/Attributes/Pages/EditAttribute.php": {
-    "mtime": 1798191472.986502,
-    "seen": 1798191494.1064286,
+    "mtime": 1798191517.6426036,
+    "seen": 1798191560.5610926,
     "ast_hash": "36e64e088051667ce8cabfed7b7834e6",
     "semantic_hash": ""
   },
@@ -120,14 +120,14 @@
     "semantic_hash": ""
   },
   "app-code/app/app/Filament/Resources/Catalog/Attributes/Schemas/AttributeForm.php": {
-    "mtime": 1798191472.9865787,
-    "seen": 1798191494.1064305,
+    "mtime": 1798191517.6426673,
+    "seen": 1798191560.5610938,
     "ast_hash": "20ba2542fe1defa974eb9f900c0c28d3",
     "semantic_hash": ""
   },
   "app-code/app/app/Filament/Resources/Catalog/Attributes/Tables/AttributesTable.php": {
-    "mtime": 1798191472.986659,
-    "seen": 1798191494.1064312,
+    "mtime": 1798191517.6427395,
+    "seen": 1798191560.561095,
     "ast_hash": "32a7be9e4107961802ede555abbcd52a",
     "semantic_hash": ""
   },
@@ -156,14 +156,14 @@
     "semantic_hash": ""
   },
   "app-code/app/app/Filament/Resources/Catalog/Brands/Schemas/BrandForm.php": {
-    "mtime": 1798191472.9867918,
-    "seen": 1798191494.1064358,
+    "mtime": 1798191517.642803,
+    "seen": 1798191560.561099,
     "ast_hash": "57e9aae77387f44bb891fe910f14fe7a",
     "semantic_hash": ""
   },
   "app-code/app/app/Filament/Resources/Catalog/Brands/Tables/BrandsTable.php": {
-    "mtime": 1798191472.9868877,
-    "seen": 1798191494.1064365,
+    "mtime": 1798191517.642868,
+    "seen": 1798191560.5610998,
     "ast_hash": "474e6f9458b54dee907ecc3c4a82dede",
     "semantic_hash": ""
   },
@@ -186,20 +186,20 @@
     "semantic_hash": ""
   },
   "app-code/app/app/Filament/Resources/Catalog/Categories/Pages/ListCategories.php": {
-    "mtime": 1798191472.9870267,
-    "seen": 1798191494.1064389,
+    "mtime": 1798191517.642936,
+    "seen": 1798191560.5611029,
     "ast_hash": "70e448081137374e6d58769cc0592156",
     "semantic_hash": ""
   },
   "app-code/app/app/Filament/Resources/Catalog/Categories/Schemas/CategoryForm.php": {
-    "mtime": 1798191472.9871209,
-    "seen": 1798191494.1064394,
+    "mtime": 1798191517.6430016,
+    "seen": 1798191560.5611036,
     "ast_hash": "745e90bd86a9c005dc52dc5d92ad60b1",
     "semantic_hash": ""
   },
   "app-code/app/app/Filament/Resources/Catalog/Categories/Tables/CategoriesTable.php": {
-    "mtime": 1798191472.9872348,
-    "seen": 1798191494.1064403,
+    "mtime": 1798191517.6430845,
+    "seen": 1798191560.561104,
     "ast_hash": "d159d1042173e462bfedfbd689ac9a0b",
     "semantic_hash": ""
   },
@@ -228,14 +228,14 @@
     "semantic_hash": ""
   },
   "app-code/app/app/Filament/Resources/Catalog/Manufacturers/Schemas/ManufacturerForm.php": {
-    "mtime": 1798191472.987376,
-    "seen": 1798191494.1064432,
+    "mtime": 1798191517.6431458,
+    "seen": 1798191560.5611079,
     "ast_hash": "e3258514b230969fdcfa5257bbd6f82d",
     "semantic_hash": ""
   },
   "app-code/app/app/Filament/Resources/Catalog/Manufacturers/Tables/ManufacturersTable.php": {
-    "mtime": 1798191472.9874506,
-    "seen": 1798191494.1064441,
+    "mtime": 1798191517.6431458,
+    "seen": 1798191560.5611088,
     "ast_hash": "e89e0c6e9d21060d40ab15dc8b224eee",
     "semantic_hash": ""
   },
@@ -2382,9 +2382,9 @@
     "semantic_hash": ""
   },
   "app-code/app/tests/Feature/Filament/CatalogReferenceResourcesTest.php": {
-    "mtime": 1798191472.9855194,
-    "seen": 1798191494.10661,
-    "ast_hash": "fc6bdd033013ad659186e5c80ce9e6a5",
+    "mtime": 1798191558.5840993,
+    "seen": 1798191560.5613034,
+    "ast_hash": "7fb307cebd17bf15a9cf883c6f5cd9b7",
     "semantic_hash": ""
   }
 }
