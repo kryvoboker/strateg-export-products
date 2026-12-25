@@ -91,13 +91,13 @@ class ProductUpdateBatchesTable
                     ->color('gray')
                     ->disabled(fn (ProductUpdateBatch $record): bool => $record->isProcessing())
                     ->tooltip(fn (ProductUpdateBatch $record): ?string => $record->isProcessing()
-                        ? __('admin/product_updates/batches.messages.processing_row_locked')
+                        ? string_value(__('admin/product_updates/batches.messages.processing_row_locked'))
                         : null)
                     ->url(fn (ProductUpdateBatch $record): ?string => $record->isProcessing()
                         ? null
                         : ProductUpdateBatchResource::getUrl('view', ['record' => $record])),
             ])
-            ->recordUrl(fn (ProductUpdateBatch $record): ?string => ProductUpdateBatchResource::getUrl('view', ['record' => $record]))
+            ->recordUrl(fn (ProductUpdateBatch $record): string => ProductUpdateBatchResource::getUrl('view', ['record' => $record]))
             ->toolbarActions([
                 BulkActionGroup::make([
                     BulkAction::make('updateProductsToShops')
@@ -121,12 +121,7 @@ class ProductUpdateBatchesTable
                                 ->helperText(__('admin/product_updates/batches.messages.bulk_update_select_shops')),
                         ])
                         ->action(function (Collection $records, array $data): void {
-                            $shop_ids = collect($data['shop_ids'] ?? [])
-                                ->map(static fn ($shop_id): int => (int) $shop_id)
-                                ->filter(static fn (int $shop_id): bool => $shop_id > 0)
-                                ->unique()
-                                ->values()
-                                ->all();
+                            $shop_ids = normalize_positive_int_list(array_value($data['shop_ids'] ?? []));
 
                             if ($shop_ids === []) {
                                 Notification::make()

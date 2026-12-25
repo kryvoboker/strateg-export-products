@@ -84,7 +84,7 @@ class ProductDeletesTable
                         ? null
                         : ProductDeleteResource::getUrl('view', ['record' => $record])),
             ])
-            ->recordUrl(fn (ProductDeleteBatch $record): ?string => ProductDeleteResource::getUrl('view', ['record' => $record]))
+            ->recordUrl(fn (ProductDeleteBatch $record): string => ProductDeleteResource::getUrl('view', ['record' => $record]))
             ->toolbarActions([
                 BulkActionGroup::make([
                     BulkAction::make('deleteProductsFromShops')

@@ -61,18 +61,18 @@ class ProductDeleteItemsRelationManager extends RelationManager
                     ->sortable(),
                 TextColumn::make('product.product_name')
                     ->label('Назва товару')
-                    ->state(static fn (ProductDeleteItem $record): string => (string) ($record->product?->product_name ?? '#' . (int) ($record->product_id ?? 0)))
+                    ->state(static fn (ProductDeleteItem $record): string => (string) ($record->product->product_name ?? '#' . (int) ($record->product_id ?? 0)))
                     ->wrap(),
                 TextColumn::make('product.model')
                     ->label('Model')
-                    ->state(static fn (ProductDeleteItem $record): string => (string) ($record->product?->model ?? ''))
+                    ->state(static fn (ProductDeleteItem $record): string => (string) ($record->product->model ?? ''))
                     ->toggleable(),
                 TextColumn::make('product.sku')
                     ->label('SKU')
-                    ->state(static fn (ProductDeleteItem $record): string => (string) ($record->product?->sku ?? '')),
+                    ->state(static fn (ProductDeleteItem $record): string => (string) ($record->product->sku ?? '')),
                 TextColumn::make('product.ean')
                     ->label('EAN')
-                    ->state(static fn (ProductDeleteItem $record): string => (string) ($record->product?->ean ?? ''))
+                    ->state(static fn (ProductDeleteItem $record): string => (string) ($record->product->ean ?? ''))
                     ->toggleable(),
                 TextColumn::make('external_product_id')
                     ->label('External product id')
@@ -204,10 +204,10 @@ class ProductDeleteItemsRelationManager extends RelationManager
             ->recordUrl(null);
     }
 
-    private function getTypedOwnerRecord(): ProductDeleteBatch
+    public function getOwnerRecord(): ProductDeleteBatch
     {
         /** @var ProductDeleteBatch $record */
-        $record = $this->getOwnerRecord();
+        $record = parent::getOwnerRecord();
 
         return $record;
     }

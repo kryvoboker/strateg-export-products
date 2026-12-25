@@ -27,6 +27,7 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Collection;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 
@@ -70,26 +71,26 @@ class ProductUpdateItemsRelationManager extends RelationManager
                     ->sortable(),
                 TextColumn::make('product.product_name')
                     ->label('Назва товару')
-                    ->state(static fn (ProductUpdateItem $record): string => (string) ($record->product?->product_name ?? '#' . (int) ($record->product_id ?? 0)))
+                    ->state(static fn (ProductUpdateItem $record): string => (string) ($record->product->product_name ?? '#' . (int) ($record->product_id ?? 0)))
                     ->wrap(),
                 TextColumn::make('product.model')
                     ->label('Model')
-                    ->state(static fn (ProductUpdateItem $record): string => (string) ($record->product?->model ?? ''))
+                    ->state(static fn (ProductUpdateItem $record): string => (string) ($record->product->model ?? ''))
                     ->toggleable(),
                 TextColumn::make('product.sku')
                     ->label('SKU')
-                    ->state(static fn (ProductUpdateItem $record): string => (string) ($record->product?->sku ?? '')),
+                    ->state(static fn (ProductUpdateItem $record): string => (string) ($record->product->sku ?? '')),
                 TextColumn::make('product.ean')
                     ->label('EAN')
-                    ->state(static fn (ProductUpdateItem $record): string => (string) ($record->product?->ean ?? ''))
+                    ->state(static fn (ProductUpdateItem $record): string => (string) ($record->product->ean ?? ''))
                     ->toggleable(),
                 TextColumn::make('manufacturer_name')
                     ->label('Manufacturer')
-                    ->state(static fn (ProductUpdateItem $record): string => (string) ($record->product?->productToManufacturerBrand?->manufacturer?->manufacturer_name ?? ''))
+                    ->state(static fn (ProductUpdateItem $record): string => (string) ($record->product?->productToManufacturerBrand?->manufacturer->manufacturer_name ?? ''))
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('brand_name')
                     ->label('Brand')
-                    ->state(static fn (ProductUpdateItem $record): string => (string) ($record->product?->productToManufacturerBrand?->brand?->brand_name ?? ''))
+                    ->state(static fn (ProductUpdateItem $record): string => (string) ($record->product?->productToManufacturerBrand?->brand->brand_name ?? ''))
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('external_product_id')
                     ->label('External product id')
@@ -159,7 +160,7 @@ class ProductUpdateItemsRelationManager extends RelationManager
                     ->query(fn (Builder $query, array $data): Builder => self::applyBatchSearchFieldsQuery(
                         $query,
                         $data,
-                        (int) $this->getTypedOwnerRecord()->id,
+                        (int) $this->getOwnerRecord()->id,
                     )),
                 SelectFilter::make('status')
                     ->label(__('admin/product_imports/batches.columns.item_status'))
@@ -269,12 +270,7 @@ class ProductUpdateItemsRelationManager extends RelationManager
                     ])
                     ->action(function (ProductUpdateItem $record, array $data): void {
                         $product_id = (int) ($record->product_id ?? 0);
-                        $shop_ids   = collect($data['shop_ids'] ?? [])
-                            ->map(static fn ($shop_id): int => (int) $shop_id)
-                            ->filter(static fn (int $shop_id): bool => $shop_id > 0)
-                            ->unique()
-                            ->values()
-                            ->all();
+                        $shop_ids   = normalize_positive_int_list(array_value($data['shop_ids'] ?? []));
 
                         if ($product_id <= 0 || $shop_ids === []) {
                             Notification::make()
@@ -317,13 +313,8 @@ class ProductUpdateItemsRelationManager extends RelationManager
                                 ->preload()
                                 ->helperText(__('admin/product_updates/batches.messages.bulk_update_select_shops')),
                         ])
-                        ->action(function ($records, array $data): void {
-                            $shop_ids = collect($data['shop_ids'] ?? [])
-                                ->map(static fn ($shop_id): int => (int) $shop_id)
-                                ->filter(static fn (int $shop_id): bool => $shop_id > 0)
-                                ->unique()
-                                ->values()
-                                ->all();
+                        ->action(function (Collection $records, array $data): void {
+                            $shop_ids = normalize_positive_int_list(array_value($data['shop_ids'] ?? []));
 
                             if ($shop_ids === []) {
                                 Notification::make()
@@ -335,7 +326,7 @@ class ProductUpdateItemsRelationManager extends RelationManager
                             }
 
                             $summary = app(ProductUpdateQueueService::class)->queueForUpdateItems(
-                                collect($records),
+                                $records,
                                 $shop_ids,
                                 is_numeric(auth()->id()) ? (int) auth()->id() : null,
                             );
@@ -352,8 +343,8 @@ class ProductUpdateItemsRelationManager extends RelationManager
                         ->requiresConfirmation()
                         ->deselectRecordsAfterCompletion()
                         ->modalHeading(__('admin/product_updates/batches.actions.retry_failed_updates'))
-                        ->action(function ($records): void {
-                            $summary = app(ProductUpdateQueueService::class)->retryFailedForUpdateItems(collect($records));
+                        ->action(function (Collection $records): void {
+                            $summary = app(ProductUpdateQueueService::class)->retryFailedForUpdateItems($records);
 
                             Notification::make()
                                 ->title(__('admin/product_updates/batches.messages.bulk_retry_queued'))
@@ -380,20 +371,11 @@ class ProductUpdateItemsRelationManager extends RelationManager
                                 ->searchable()
                                 ->preload(),
                         ])
-                        ->action(function ($records, array $data): void {
-                            $shop_ids = collect($data['shop_ids'] ?? [])
-                                ->map(static fn ($shop_id): int => (int) $shop_id)
-                                ->filter(static fn (int $shop_id): bool => $shop_id > 0)
-                                ->unique()
-                                ->values()
-                                ->all();
-                            $product_ids = collect($records)
-                                ->filter(static fn ($record): bool => $record instanceof ProductUpdateItem)
-                                ->map(static fn (ProductUpdateItem $record): int => (int) ($record->product_id ?? 0))
-                                ->filter(static fn (int $product_id): bool => $product_id > 0)
-                                ->unique()
-                                ->values()
-                                ->all();
+                        ->action(function (Collection $records, array $data): void {
+                            $shop_ids    = normalize_positive_int_list(array_value($data['shop_ids'] ?? []));
+                            $product_ids = normalize_positive_int_list(
+                                $records->whereInstanceOf(ProductUpdateItem::class)->pluck('product_id')->all(),
+                            );
 
                             if ($shop_ids === [] || $product_ids === []) {
                                 Notification::make()
@@ -426,7 +408,9 @@ class ProductUpdateItemsRelationManager extends RelationManager
     }
 
     /**
+     * @param  Builder<Model>  $query
      * @param  array<string, mixed>  $data
+     * @return Builder<Model>
      */
     public static function applyBatchSearchFieldsQuery(Builder $query, array $data, int $batch_id): Builder
     {
@@ -625,10 +609,10 @@ class ProductUpdateItemsRelationManager extends RelationManager
         return ProductShop::resolveDeletableShopOptions($product_id);
     }
 
-    private function getTypedOwnerRecord(): ProductUpdateBatch
+    public function getOwnerRecord(): ProductUpdateBatch
     {
         /** @var ProductUpdateBatch $record */
-        $record = $this->getOwnerRecord();
+        $record = parent::getOwnerRecord();
 
         return $record;
     }
