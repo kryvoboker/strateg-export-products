@@ -19,7 +19,7 @@ use Throwable;
 /**
  * Finds or creates the categories, attributes, manufacturers and brands a document names.
  *
- * Keeps the found manufacturers and brands: use one instance for one run of the batch job.
+ * Keeps the found manufacturers and brands: use one instance for one run of the batch job, and a new one after a rollback.
  */
 class ProductUpdateCatalogEntityResolver
 {

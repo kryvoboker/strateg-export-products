@@ -35,6 +35,7 @@ Durable decision history. Path pattern: `docs/adr/<YYYY>/<MM>/<NNNN>-<short-titl
 | [0027](2026/12/0027-keep-rows-without-language-on-save.md)        | 2026-12-25 | Accepted | Saving an unbound product keeps its rows without a language |
 | [0028](2026/12/0028-show-data-without-language-in-default-tab.md) | 2026-12-25 | Accepted | Data without a language is shown in the default language of the chosen shop |
 | [0029](2026/12/0029-file-row-acts-on-named-shop.md)               | 2026-12-25 | Accepted | A file row with `Product Id` and `Shop Id` acts only on that shop or fails |
+| [0030](2026/12/0030-isolate-failed-file-rows.md)                  | 2026-12-25 | Accepted | A failed file row leaves no changes and does not fail the other rows |
 
 ## See Also
 

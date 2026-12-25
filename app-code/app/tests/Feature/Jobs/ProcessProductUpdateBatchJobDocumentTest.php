@@ -12,11 +12,13 @@ use App\Models\Products\Imports\ProductImportItem;
 use App\Models\Products\Product;
 use App\Models\Products\ProductBackups;
 use App\Models\Products\ProductShop;
+use App\Models\Products\ProductSpecial;
 use App\Models\Products\Updates\ProductUpdateBatch;
 use App\Models\Products\Updates\ProductUpdateItem;
 use App\Models\Shops\Shop;
 use App\Models\Users\User;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
@@ -26,6 +28,7 @@ use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Revolution\Google\Sheets\Facades\Sheets;
+use RuntimeException;
 use Tests\Concerns\RunsApplicationMigrations;
 use Tests\TestCase;
 
@@ -348,6 +351,8 @@ class ProcessProductUpdateBatchJobDocumentTest extends TestCase
     {
         yield 'no keys' => [['SKU' => 'S'], 'Missing unique values in Product row. Required at least one: product_id, external_product_id, model, ean.'];
         yield 'unknown external id' => [['External Product Id' => '999'], 'Product not found by external_product_id'];
+        yield 'text in the external id' => [['External Product Id' => 'abc'], 'external_product_id must be a positive whole number'];
+        yield 'zero external id' => [['External Product Id' => '0'], 'external_product_id must be a positive whole number'];
         yield 'unknown ean' => [['Model' => 'MODEL', 'EAN' => 'NONE'], 'Product not found by ean'];
         yield 'keys of different products' => [['Model' => 'MODEL', 'EAN' => 'EAN-2'], 'Product not found by combined unique values'];
         yield 'two products' => [['Model' => 'MODEL-2'], 'Multiple products found by: model'];
@@ -433,6 +438,76 @@ class ProcessProductUpdateBatchJobDocumentTest extends TestCase
         self::assertDatabaseHas('products', ['id' => $unbound_product->id, 'sku' => 'OLD-SKU']);
         self::assertDatabaseHas('products', ['id' => $neighbor->id, 'sku' => 'NEW-SKU']);
         self::assertSame($neighbor->id, (int) ProductBackups::query()->sole()->backupable_id);
+    }
+
+    public function test_an_external_id_next_to_a_product_id_is_not_checked(): void
+    {
+        $batch = $this->runDocument(ProductUpdateBatchesSourceTypeEnum::EXCEL_FILE->value, [
+            'Product' => [['Product Id', 'External Product Id', 'SKU'], [$this->product->id, 'abc', 'NEW-SKU']],
+        ]);
+
+        self::assertSame('completed', $batch->status);
+        self::assertDatabaseHas('products', ['id' => $this->product->id, 'sku' => 'NEW-SKU']);
+    }
+
+    /**
+     * The special is applied after the product, manufacturer and brand, so its error comes in the middle of the row.
+     */
+    #[DataProvider('rowErrorProvider')]
+    public function test_a_row_that_fails_halfway_leaves_no_changes_and_the_other_rows_are_applied(string $error_message): void
+    {
+        $first  = $this->createBoundProduct('MODEL-2', 'EAN-2', 444);
+        $last   = $this->createBoundProduct('MODEL-3', 'EAN-3', 555);
+        $failed = $this->product;
+        ProductSpecial::creating(static function (ProductSpecial $special) use ($failed, $error_message): void {
+            if ($special->product_id === $failed->id) {
+                throw new RuntimeException($error_message);
+            }
+        });
+
+        $special = [5, '2026-01-01', '2026-12-31'];
+        $batch   = $this->runDocument(ProductUpdateBatchesSourceTypeEnum::EXCEL_FILE->value, [
+            'Product' => [
+                ['Product Id', 'SKU', 'Manufacturer', 'Brand'],
+                [$first->id, 'NEW-SKU', null, null],
+                [$failed->id, 'NEW-SKU', 'Maker', 'Label'],
+                [$last->id, 'NEW-SKU', 'Maker', 'Label'],
+            ],
+            'Special' => [['Price', 'Date Start', 'Date End'], $special, $special, $special],
+        ]);
+
+        self::assertSame('partial_failed', $batch->status);
+        self::assertSame(0, DB::transactionLevel());
+        self::assertSame(
+            [[$first->id, null], [null, $error_message], [$last->id, null]],
+            ProductUpdateItem::query()->orderBy('id')->get()
+                ->map(static fn (ProductUpdateItem $item): array => [$item->product_id, $item->error_message])->all(),
+        );
+        self::assertDatabaseHas('products', ['id' => $failed->id, 'sku' => 'OLD-SKU']);
+        self::assertDatabaseMissing('product_to_manufacturer_brand', ['product_id' => $failed->id]);
+        self::assertDatabaseHas('products', ['id' => $first->id, 'sku' => 'NEW-SKU']);
+        self::assertDatabaseHas('products', ['id' => $last->id, 'sku' => 'NEW-SKU']);
+        self::assertSame(
+            [$first->id, $last->id],
+            ProductBackups::query()->orderBy('backupable_id')->pluck('backupable_id')->map(integer_value(...))->all(),
+        );
+
+        // The last row must not take the IDs the failed row created and lost.
+        $binding = Schema::getConnection()->table('product_to_manufacturer_brand')->where('product_id', $last->id)->sole();
+        self::assertDatabaseCount('manufacturers', 1);
+        self::assertDatabaseCount('brands', 1);
+        self::assertDatabaseHas('manufacturer_descriptions', ['manufacturer_id' => $binding->manufacturer_id, 'name' => 'Maker']);
+        self::assertDatabaseHas('brand_descriptions', ['brand_id' => $binding->brand_id, 'name' => 'Label']);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function rowErrorProvider(): iterable
+    {
+        yield 'any error' => ['Special is broken'];
+        // Laravel recognizes a concurrency error by this text and handles it in its own way.
+        yield 'deadlock' => ['deadlock detected'];
     }
 
     #[DataProvider('invalidShopProvider')]

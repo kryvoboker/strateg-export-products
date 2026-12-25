@@ -269,57 +269,16 @@ class ProcessProductDeleteBatchJob implements ShouldQueue
         $product_resolver = app(ProductUpdateProductResolver::class);
 
         foreach ($product_rows as $row_number => $product_row) {
+            // Not a nested DB::transaction(): after a deadlock it does not roll back to the savepoint, and PostgreSQL then refuses every later query.
+            DB::beginTransaction();
+
             try {
-                $unique_values = $this->extractUniqueValuesFromProductRow($product_row);
-                if ($this->isAllUniqueValuesEmpty($unique_values)) {
-                    $this->createFailedDeleteItem(
-                        $product_delete_batch_id,
-                        (int) $row_number,
-                        $product_row,
-                        'Missing unique values in Product row. Required at least one: product_id, external_product_id, model, ean.'
-                    );
+                $this->prepareDeleteRow($product_delete_batch_id, (int) $row_number, $product_row, $product_resolver);
 
-                    continue;
-                }
-
-                [$resolved_product_id, $resolved_shop_id, $resolve_error_message] = $product_resolver->resolveProductByUniqueValues($unique_values);
-                if ($resolved_product_id <= 0) {
-                    $this->createFailedDeleteItem(
-                        $product_delete_batch_id,
-                        (int) $row_number,
-                        $product_row,
-                        $resolve_error_message ?: 'Product was not found by unique values'
-                    );
-
-                    continue;
-                }
-
-                $resolved_external_product_id = 0;
-                if ($resolved_shop_id > 0) {
-                    $resolved_external_product_id = (int) (ProductShop::query()
-                        ->where('product_id', $resolved_product_id)
-                        ->where('shop_id', $resolved_shop_id)
-                        ->orderByDesc('id')
-                        ->value('external_product_id') ?? 0);
-                }
-
-                ProductDeleteItem::query()->create([
-                    'product_delete_batch_id' => $product_delete_batch_id,
-                    'product_id'              => $resolved_product_id,
-                    'payload'                 => [
-                        'operation' => 'prepare_delete',
-                        'source_meta' => [
-                            'row_number' => (int) $row_number,
-                        ],
-                        'resolved_shop_id'           => $resolved_shop_id > 0 ? $resolved_shop_id : null,
-                        'resolved_external_product_id' => $resolved_external_product_id > 0 ? $resolved_external_product_id : null,
-                        'unique_values'              => $unique_values,
-                    ],
-                    'status'        => ProductDeleteItemsStatusEnum::NEW->value,
-                    'error_message' => null,
-                    'processed_at'  => null,
-                ]);
+                DB::commit();
             } catch (Throwable $exception) {
+                DB::rollBack();
+
                 $this->createFailedDeleteItem(
                     $product_delete_batch_id,
                     (int) $row_number,
@@ -336,6 +295,66 @@ class ProcessProductDeleteBatchJob implements ShouldQueue
                 ]);
             }
         }
+    }
+
+    /**
+     * @param  array<string, string>  $product_row
+     */
+    private function prepareDeleteRow(
+        int $product_delete_batch_id,
+        int $row_number,
+        array $product_row,
+        ProductUpdateProductResolver $product_resolver,
+    ): void {
+        $unique_values = $this->extractUniqueValuesFromProductRow($product_row);
+        if ($this->isAllUniqueValuesEmpty($unique_values)) {
+            $this->createFailedDeleteItem(
+                $product_delete_batch_id,
+                $row_number,
+                $product_row,
+                'Missing unique values in Product row. Required at least one: product_id, external_product_id, model, ean.'
+            );
+
+            return;
+        }
+
+        [$resolved_product_id, $resolved_shop_id, $resolve_error_message] = $product_resolver->resolveProductByUniqueValues($unique_values);
+        if ($resolved_product_id <= 0) {
+            $this->createFailedDeleteItem(
+                $product_delete_batch_id,
+                $row_number,
+                $product_row,
+                $resolve_error_message ?: 'Product was not found by unique values'
+            );
+
+            return;
+        }
+
+        $resolved_external_product_id = 0;
+        if ($resolved_shop_id > 0) {
+            $resolved_external_product_id = (int) (ProductShop::query()
+                ->where('product_id', $resolved_product_id)
+                ->where('shop_id', $resolved_shop_id)
+                ->orderByDesc('id')
+                ->value('external_product_id') ?? 0);
+        }
+
+        ProductDeleteItem::query()->create([
+            'product_delete_batch_id' => $product_delete_batch_id,
+            'product_id'              => $resolved_product_id,
+            'payload'                 => [
+                'operation' => 'prepare_delete',
+                'source_meta' => [
+                    'row_number' => $row_number,
+                ],
+                'resolved_shop_id'           => $resolved_shop_id > 0 ? $resolved_shop_id : null,
+                'resolved_external_product_id' => $resolved_external_product_id > 0 ? $resolved_external_product_id : null,
+                'unique_values'              => $unique_values,
+            ],
+            'status'        => ProductDeleteItemsStatusEnum::NEW->value,
+            'error_message' => null,
+            'processed_at'  => null,
+        ]);
     }
 
     /**

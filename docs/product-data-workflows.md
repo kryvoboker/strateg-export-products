@@ -64,6 +64,8 @@ Product Updates accepts Excel or Google Sheets documents. Its `Product` sheet id
 
 `Shop Id` next to `Product Id` names the shop of the row, in update and delete files ([ADR 0029](adr/2026/12/0029-file-row-acts-on-named-shop.md)). The row fails and changes nothing when the product is not bound to that shop or the value is not a positive whole number. With an empty `Shop Id` or `x` the row takes the shop of the latest binding. An update row for a product without a binding must leave `Shop Id` empty.
 
+A row that fails, in an update or delete file, is recorded with its own error, leaves no local changes and no backup, and does not stop the other rows ([ADR 0030](adr/2026/12/0030-isolate-failed-file-rows.md)). An `External Product Id` used for the lookup must be a positive whole number, otherwise the row fails.
+
 The update preparation job:
 
 1. Reads each worksheet and normalizes headers and cell values.

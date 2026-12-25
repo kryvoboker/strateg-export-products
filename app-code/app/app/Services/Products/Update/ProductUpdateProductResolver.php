@@ -76,6 +76,10 @@ class ProductUpdateProductResolver
         $model               = Str::trim((string) ($unique_values['model'] ?? ''));
         $ean                 = Str::trim((string) ($unique_values['ean'] ?? ''));
 
+        if ($external_product_id !== '' && (! ctype_digit($external_product_id) || (int) $external_product_id <= 0)) {
+            return [0, 0, 'external_product_id must be a positive whole number'];
+        }
+
         $candidate_sets = [];
 
         if ($external_product_id !== '') {

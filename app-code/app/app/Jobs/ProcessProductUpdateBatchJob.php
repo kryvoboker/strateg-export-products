@@ -119,40 +119,27 @@ class ProcessProductUpdateBatchJob implements ShouldQueue
         $local_applier    = app(ProductUpdateLocalApplier::class);
 
         foreach ($product_rows as $row_number => $product_row) {
+            // Not a nested DB::transaction(): after a deadlock it does not roll back to the savepoint, and PostgreSQL then refuses every later query.
+            DB::beginTransaction();
+
             try {
-                $unique_values = $product_resolver->extractUniqueValuesFromProductRow($product_row);
+                $this->prepareUpdateRow(
+                    $product_update_batch_id,
+                    (int) $row_number,
+                    $product_row,
+                    $normalized_document,
+                    $product_resolver,
+                    $backup_snapshot,
+                    $local_applier,
+                );
 
-                $resolved_product = $this->resolveRowProduct($product_update_batch_id, (int) $row_number, $product_row, $unique_values, $product_resolver);
-                if ($resolved_product === null) {
-                    continue;
-                }
-
-                [$resolved_product_id, $resolved_shop_id] = $resolved_product;
-
-                $backup_snapshot->save($resolved_product_id, $resolved_shop_id);
-
-                $row_instructions = ProductUpdateSheet::buildRowInstructions((int) $row_number, $normalized_document);
-
-                $touched_rows = $local_applier->apply($resolved_product_id, $resolved_shop_id, $row_instructions);
-
-                ProductUpdateItem::query()->create([
-                    'product_update_batch_id' => $product_update_batch_id,
-                    'product_id'              => $resolved_product_id,
-                    'payload'                 => [
-                        'operation'   => 'prepare_update',
-                        'source_meta' => [
-                            'row_number' => (int) $row_number,
-                        ],
-                        'resolved_shop_id'    => $resolved_shop_id > 0 ? $resolved_shop_id : null,
-                        'unique_values'       => $unique_values,
-                        'update_instructions' => $row_instructions,
-                        'touched_rows'        => $touched_rows,
-                    ],
-                    'status'        => ProductUpdateItemsStatusEnum::SUCCESSED->value,
-                    'error_message' => null,
-                    'processed_at'  => now(),
-                ]);
+                DB::commit();
             } catch (Throwable $exception) {
+                DB::rollBack();
+
+                // The old one remembers the IDs of brands and manufacturers that the rollback removed.
+                $local_applier = app(ProductUpdateLocalApplier::class);
+
                 $this->createFailedUpdateItem(
                     $product_update_batch_id,
                     (int) $row_number,
@@ -169,6 +156,53 @@ class ProcessProductUpdateBatchJob implements ShouldQueue
                 ]);
             }
         }
+    }
+
+    /**
+     * @param  array<string,string>  $product_row
+     * @param  array<string, array{headers:array<string,int>,rows:array<int,array<string,string>>}>  $normalized_document
+     */
+    private function prepareUpdateRow(
+        int $product_update_batch_id,
+        int $row_number,
+        array $product_row,
+        array $normalized_document,
+        ProductUpdateProductResolver $product_resolver,
+        ProductUpdateBackupSnapshot $backup_snapshot,
+        ProductUpdateLocalApplier $local_applier,
+    ): void {
+        $unique_values = $product_resolver->extractUniqueValuesFromProductRow($product_row);
+
+        $resolved_product = $this->resolveRowProduct($product_update_batch_id, $row_number, $product_row, $unique_values, $product_resolver);
+        if ($resolved_product === null) {
+            return;
+        }
+
+        [$resolved_product_id, $resolved_shop_id] = $resolved_product;
+
+        $backup_snapshot->save($resolved_product_id, $resolved_shop_id);
+
+        $row_instructions = ProductUpdateSheet::buildRowInstructions($row_number, $normalized_document);
+
+        $touched_rows = $local_applier->apply($resolved_product_id, $resolved_shop_id, $row_instructions);
+
+        ProductUpdateItem::query()->create([
+            'product_update_batch_id' => $product_update_batch_id,
+            'product_id'              => $resolved_product_id,
+            'payload'                 => [
+                'operation'   => 'prepare_update',
+                'source_meta' => [
+                    'row_number' => $row_number,
+                ],
+                'resolved_shop_id'    => $resolved_shop_id > 0 ? $resolved_shop_id : null,
+                'unique_values'       => $unique_values,
+                'update_instructions' => $row_instructions,
+                'touched_rows'        => $touched_rows,
+            ],
+            'status'        => ProductUpdateItemsStatusEnum::SUCCESSED->value,
+            'error_message' => null,
+            'processed_at'  => now(),
+        ]);
     }
 
     /**

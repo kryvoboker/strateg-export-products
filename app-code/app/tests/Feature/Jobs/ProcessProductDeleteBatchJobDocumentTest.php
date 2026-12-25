@@ -14,12 +14,14 @@ use App\Models\Products\Product;
 use App\Models\Products\ProductShop;
 use App\Models\Shops\Shop;
 use App\Models\Users\User;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 use Tests\Concerns\RunsApplicationMigrations;
 use Tests\TestCase;
 
@@ -108,6 +110,8 @@ class ProcessProductDeleteBatchJobDocumentTest extends TestCase
         yield 'no keys' => [['SKU' => 'S'], 'Missing unique values in Product row. Required at least one: product_id, external_product_id, model, ean.'];
         yield 'unknown product id' => [['Product Id' => '999'], 'Product not found by product_id'];
         yield 'unknown external id' => [['External Product Id' => '999'], 'Product not found by external_product_id'];
+        yield 'text in the external id' => [['External Product Id' => 'abc'], 'external_product_id must be a positive whole number'];
+        yield 'zero external id' => [['External Product Id' => '0'], 'external_product_id must be a positive whole number'];
         yield 'unknown model' => [['Model' => 'NONE'], 'Product not found by model'];
         yield 'unknown ean' => [['Model' => 'MODEL', 'EAN' => 'NONE'], 'Product not found by ean'];
         yield 'keys of different products' => [['Model' => 'MODEL', 'EAN' => 'EAN-2'], 'Product not found by combined unique values'];
@@ -176,6 +180,36 @@ class ProcessProductDeleteBatchJobDocumentTest extends TestCase
         self::assertSame('Product is not bound to shop_id ' . $other_shop_id, $items[0]->error_message);
         self::assertNull($items[1]->product_id);
         self::assertSame('Product is not bound to shop_id ' . $this->shop_id, $items[1]->error_message);
+        $this->assertPreparedItem($items[2], $this->shop_id, 333);
+    }
+
+    public function test_an_external_id_next_to_a_product_id_is_not_checked(): void
+    {
+        $batch = $this->runDocument([['Product Id', 'External Product Id'], [$this->product->id, 'abc']]);
+
+        self::assertSame('completed', $batch->status);
+        $this->assertPreparedItem(ProductDeleteItem::query()->sole(), $this->shop_id, 333);
+    }
+
+    public function test_a_row_with_an_exception_fails_with_its_own_error_and_the_other_rows_are_prepared(): void
+    {
+        $broken_product = $this->createProduct('MODEL-2', 'EAN-2');
+        // After the insert, so the item of the failed row must be undone.
+        ProductDeleteItem::created(static function (ProductDeleteItem $item) use ($broken_product): void {
+            if ($item->product_id === $broken_product->id) {
+                throw new RuntimeException('Item is broken');
+            }
+        });
+
+        $batch = $this->runDocument([['Product Id'], [$this->product->id], [$broken_product->id], [$this->product->id]]);
+
+        self::assertSame('partial_failed', $batch->status);
+        self::assertSame(0, DB::transactionLevel());
+        $items = ProductDeleteItem::query()->orderBy('id')->get();
+        self::assertCount(3, $items);
+        $this->assertPreparedItem($items[0], $this->shop_id, 333);
+        self::assertNull($items[1]->product_id);
+        self::assertSame('Item is broken', $items[1]->error_message);
         $this->assertPreparedItem($items[2], $this->shop_id, 333);
     }
 
