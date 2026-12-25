@@ -60,7 +60,9 @@ An export item is eligible only when:
 
 ## Update products
 
-Product Updates accepts Excel or Google Sheets documents. Its `Product` sheet identifies each row by at least one of `Product Id`, `External Product Id`, `Model`, or `EAN`. When a lookup uses `External Product Id`, `Model`, or `EAN`, `Shop Id` is required. Multiple supplied identifiers must resolve to the same product.
+Product Updates accepts Excel or Google Sheets documents. Its `Product` sheet identifies each row by at least one of `Product Id`, `External Product Id`, `Model`, or `EAN`. When a lookup uses `External Product Id`, `Model`, or `EAN`, `Shop Id` is required. Multiple supplied identifiers must resolve to the same product. `Product Id` is the exception: next to it the other identifiers are not compared.
+
+`Shop Id` next to `Product Id` names the shop of the row, in update and delete files ([ADR 0029](adr/2026/12/0029-file-row-acts-on-named-shop.md)). The row fails and changes nothing when the product is not bound to that shop or the value is not a positive whole number. With an empty `Shop Id` or `x` the row takes the shop of the latest binding. An update row for a product without a binding must leave `Shop Id` empty.
 
 The update preparation job:
 
@@ -80,7 +82,7 @@ The catalog edit page and both catalog update actions use the same update queue 
 
 ## Delete products from a shop
 
-Product Deletes accepts Excel or Google Sheets documents. The `Product` sheet resolves a target by `Product Id`, or by a combination of `Shop Id` and one or more of `External Product Id`, `Model`, or `EAN`. Several lookup values are intersected and must resolve to one product. An ambiguous, unresolved or empty row becomes a failed delete item that keeps its source row and error message.
+Product Deletes accepts Excel or Google Sheets documents. The `Product` sheet resolves a target by `Product Id`, with an optional `Shop Id` that must be a shop of the product (see [Update products](#update-products)), or by a combination of `Shop Id` and one or more of `External Product Id`, `Model`, or `EAN`. Several lookup values are intersected and must resolve to one product. An ambiguous, unresolved or empty row becomes a failed delete item that keeps its source row and error message.
 
 Delete preparation creates `ProductDeleteItem` records. The operator then queues individual or bulk deletion. The item job first requests a remote backup, then calls the remote delete endpoint. A delete is shop-specific and does not remove the local product row. Failed items can be retried from the relation manager.
 

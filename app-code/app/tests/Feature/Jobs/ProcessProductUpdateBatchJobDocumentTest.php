@@ -353,6 +353,111 @@ class ProcessProductUpdateBatchJobDocumentTest extends TestCase
         yield 'two products' => [['Model' => 'MODEL-2'], 'Multiple products found by: model'];
     }
 
+    public function test_a_product_id_with_a_shop_takes_the_named_binding(): void
+    {
+        $this->bindToNewShop($this->product);
+
+        $batch = $this->runDocument(ProductUpdateBatchesSourceTypeEnum::EXCEL_FILE->value, [
+            'Product' => [['Product Id', 'Shop Id', 'SKU'], [$this->product->id, $this->shop_id, 'NEW-SKU']],
+        ]);
+
+        self::assertSame('completed', $batch->status);
+        $item = ProductUpdateItem::query()->sole();
+        self::assertSame($this->product->id, $item->product_id);
+        self::assertSame($this->shop_id, $item->getPayloadValue('resolved_shop_id'));
+        self::assertDatabaseHas('products', ['id' => $this->product->id, 'sku' => 'NEW-SKU']);
+    }
+
+    #[DataProvider('emptyShopProvider')]
+    public function test_a_product_id_without_a_shop_takes_the_latest_binding(?string $shop_id): void
+    {
+        $latest_shop_id = $this->bindToNewShop($this->product);
+
+        $batch = $this->runDocument(ProductUpdateBatchesSourceTypeEnum::EXCEL_FILE->value, [
+            'Product' => [['Product Id', 'Shop Id', 'SKU'], [$this->product->id, $shop_id, 'NEW-SKU']],
+        ]);
+
+        self::assertSame('completed', $batch->status);
+        self::assertSame($latest_shop_id, ProductUpdateItem::query()->sole()->getPayloadValue('resolved_shop_id'));
+        self::assertDatabaseHas('products', ['id' => $this->product->id, 'sku' => 'NEW-SKU']);
+    }
+
+    /**
+     * @return iterable<string, array{string|null}>
+     */
+    public static function emptyShopProvider(): iterable
+    {
+        yield 'empty' => [null];
+        yield 'marker x' => ['x'];
+    }
+
+    public function test_a_product_without_a_binding_is_updated_by_its_id_alone(): void
+    {
+        ProductShop::query()->where('product_id', $this->product->id)->delete();
+
+        $batch = $this->runDocument(ProductUpdateBatchesSourceTypeEnum::EXCEL_FILE->value, [
+            'Product' => [['Product Id', 'SKU'], [$this->product->id, 'NEW-SKU']],
+        ]);
+
+        self::assertSame('completed', $batch->status);
+        self::assertNull(ProductUpdateItem::query()->sole()->getPayloadValue('resolved_shop_id'));
+        self::assertDatabaseHas('products', ['id' => $this->product->id, 'sku' => 'NEW-SKU']);
+    }
+
+    public function test_a_row_with_a_shop_the_product_is_not_bound_to_fails_and_the_next_row_is_processed(): void
+    {
+        $neighbor        = $this->createBoundProduct('MODEL-2', 'EAN-2', 444);
+        $other_shop_id   = $this->bindToNewShop($neighbor);
+        $unbound_product = $this->createBoundProduct('MODEL-3', 'EAN-3', 555);
+        ProductShop::query()->where('product_id', $unbound_product->id)->delete();
+
+        $batch = $this->runDocument(ProductUpdateBatchesSourceTypeEnum::EXCEL_FILE->value, [
+            'Product' => [
+                ['Product Id', 'Shop Id', 'SKU'],
+                [$this->product->id, $other_shop_id, 'NEW-SKU'],
+                [$unbound_product->id, $this->shop_id, 'NEW-SKU'],
+                [$neighbor->id, $other_shop_id, 'NEW-SKU'],
+            ],
+        ]);
+
+        self::assertSame('partial_failed', $batch->status);
+        $items = ProductUpdateItem::query()->orderBy('id')->get();
+        self::assertCount(3, $items);
+        self::assertNull($items[0]->product_id);
+        self::assertSame('Product is not bound to shop_id ' . $other_shop_id, $items[0]->error_message);
+        self::assertNull($items[1]->product_id);
+        self::assertSame('Product is not bound to shop_id ' . $this->shop_id, $items[1]->error_message);
+        self::assertSame($neighbor->id, $items[2]->product_id);
+
+        self::assertDatabaseHas('products', ['id' => $this->product->id, 'sku' => 'OLD-SKU']);
+        self::assertDatabaseHas('products', ['id' => $unbound_product->id, 'sku' => 'OLD-SKU']);
+        self::assertDatabaseHas('products', ['id' => $neighbor->id, 'sku' => 'NEW-SKU']);
+        self::assertSame($neighbor->id, (int) ProductBackups::query()->sole()->backupable_id);
+    }
+
+    #[DataProvider('invalidShopProvider')]
+    public function test_a_product_id_with_an_invalid_shop_fails(int|string $shop_id): void
+    {
+        $batch = $this->runDocument(ProductUpdateBatchesSourceTypeEnum::EXCEL_FILE->value, [
+            'Product' => [['Product Id', 'Shop Id', 'SKU'], [$this->product->id, $shop_id, 'NEW-SKU']],
+        ]);
+
+        self::assertSame('failed', $batch->status);
+        self::assertSame('shop_id must be a positive whole number', ProductUpdateItem::query()->sole()->error_message);
+        self::assertDatabaseHas('products', ['id' => $this->product->id, 'sku' => 'OLD-SKU']);
+    }
+
+    /**
+     * @return iterable<string, array{int|string}>
+     */
+    public static function invalidShopProvider(): iterable
+    {
+        yield 'text' => ['abc'];
+        yield 'zero' => [0];
+        yield 'negative' => [-1];
+        yield 'fraction' => ['1.5'];
+    }
+
     /**
      * @param array<string, list<list<bool|float|int|RichText|string|null>>> $sheets sheet => rows, the first one with the headers
      */
@@ -427,5 +532,23 @@ class ProcessProductUpdateBatchJobDocumentTest extends TestCase
         ]);
 
         return $product;
+    }
+
+    private function bindToNewShop(Product $product): int
+    {
+        $shop_id = Shop::query()->create([
+            'name'      => 'Other shop',
+            'type'      => 'opencart 4',
+            'base_url'  => 'https://other-shop.example.test',
+            'is_active' => true,
+        ])->id;
+        ProductShop::query()->create([
+            'product_import_batch_id' => ProductImportBatch::query()->create(['user_id' => $this->user_id, 'status' => 'completed'])->id,
+            'product_id'              => $product->id,
+            'shop_id'                 => $shop_id,
+            'external_product_id'     => 777,
+        ]);
+
+        return $shop_id;
     }
 }

@@ -184,7 +184,7 @@ Parts of a document update (`Services/Products/Update/`):
 |---|---|
 | `ProductUpdateDocumentReader` | Read the Excel file or Google sheet into sheets, headers and rows |
 | `ProductUpdateSheet` | Known sheets and headers, header keys, the instruction in a cell (`set`, `delete`, `no_change`), value types |
-| `ProductUpdateProductResolver` | Find the product of a row by its unique values |
+| `ProductUpdateProductResolver` | Find the product and shop of a row by its unique values; delete files use it too |
 | `ProductUpdateBackupSnapshot` | Save the local product before the change; restore reads this snapshot |
 | `ProductUpdateLocalApplier` | Apply the instructions of a row to the local product and return the touched rows |
 | `ProductUpdateCatalogEntityResolver` | Find or create the named categories, attributes, manufacturers and brands; it keeps found manufacturers and brands, so never register it as a singleton |

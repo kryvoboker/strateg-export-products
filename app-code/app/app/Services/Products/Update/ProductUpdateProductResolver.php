@@ -10,7 +10,7 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Str;
 
 /**
- * Finds the product of a document row by its unique values.
+ * Finds the product and shop of an update or delete document row by its unique values.
  */
 class ProductUpdateProductResolver
 {
@@ -61,11 +61,11 @@ class ProductUpdateProductResolver
     public function resolveProductByUniqueValues(array $unique_values): array
     {
         $product_id = Str::trim((string) ($unique_values['product_id'] ?? ''));
+        $shop_id    = Str::trim((string) ($unique_values['shop_id'] ?? ''));
         if ($product_id !== '' && ctype_digit($product_id)) {
-            return $this->resolveByProductId((int) $product_id);
+            return $this->resolveByProductId((int) $product_id, $shop_id);
         }
 
-        $shop_id = Str::trim((string) ($unique_values['shop_id'] ?? ''));
         if ($shop_id === '' || ! ctype_digit($shop_id) || (int) $shop_id <= 0) {
             return [0, 0, 'shop_id is required when resolving by external_product_id, model or ean'];
         }
@@ -102,22 +102,34 @@ class ProductUpdateProductResolver
     }
 
     /**
+     * A named shop must be a shop of the product; without one the latest binding gives the shop.
+     *
      * @return array{0:int,1:int,2:string}
      */
-    private function resolveByProductId(int $product_id): array
+    private function resolveByProductId(int $product_id, string $shop_id): array
     {
-        $product_exists = Product::query()->whereKey($product_id)->exists();
+        if (! Product::query()->whereKey($product_id)->exists()) {
+            return [0, 0, 'Product not found by product_id'];
+        }
 
-        if ($product_exists === true) {
-            $resolved_shop_id = integer_value(ProductShop::query()
+        if ($shop_id === '') {
+            $latest_shop_id = integer_value(ProductShop::query()
                 ->where('product_id', $product_id)
                 ->orderByDesc('id')
                 ->value('shop_id'));
 
-            return [$product_id, $resolved_shop_id, ''];
+            return [$product_id, $latest_shop_id, ''];
         }
 
-        return [0, 0, 'Product not found by product_id'];
+        if (! ctype_digit($shop_id) || (int) $shop_id <= 0) {
+            return [0, 0, 'shop_id must be a positive whole number'];
+        }
+
+        if (! ProductShop::isProductBoundToShop($product_id, (int) $shop_id)) {
+            return [0, 0, 'Product is not bound to shop_id ' . $shop_id];
+        }
+
+        return [$product_id, (int) $shop_id, ''];
     }
 
     /**
