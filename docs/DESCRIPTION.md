@@ -36,7 +36,7 @@ Import, export, update, delete and restore rules are in [Product Data Workflows]
 - If a member of the same product family is already bound to the target shop, binding is skipped and that member is reused.
 - If the product is bound to another shop, a duplicated product may be created for the new shop. `family_ulid` links the per-shop copies.
 - After binding, shop-scoped categories, attributes, manufacturer, brand, descriptions, attribute texts, and SEO URLs are synchronized for all active shop languages.
-- Before a product is bound, edit forms resolve readable labels in the order: requested `shop_language_id` → `NULL` language row from import → any other readable row → raw `#id` only when no readable row exists. Attribute rows with `shop_language_id = NULL` are shown through a virtual pre-bind tab instead of the empty-state message. Saving an unbound product keeps its rows without a language ([ADR 0027](adr/2026/12/0027-keep-rows-without-language-on-save.md)).
+- Before a product is bound, edit forms resolve readable labels in the order: requested `shop_language_id` → `NULL` language row from import → any other readable row → raw `#id` only when no readable row exists. Attribute rows with `shop_language_id = NULL` are shown through a virtual pre-bind tab instead of the empty-state message. Saving an unbound product keeps its rows without a language ([ADR 0027](adr/2026/12/0027-keep-rows-without-language-on-save.md)). When a shop is chosen or already known, the form shows this data in the tab of the shop's default language ([ADR 0028](adr/2026/12/0028-show-data-without-language-in-default-tab.md)).
 - The catalog product edit page and the import-item edit modal hydrate their state from the same service.
 
 ### Translation And SEO

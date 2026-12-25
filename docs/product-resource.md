@@ -20,6 +20,8 @@ Use filters and search for name, SKU, model, EAN, external product ID, quantity,
 
 Product description and SEO URL fields in the catalog editor and product import-item editor are built from the selected shop's active languages, ordered by language ID. Language metadata is cached as scalar ID, name, and code values; inactive languages are excluded from these generated fields.
 
+Choosing a shop selects its default language and fills the empty fields of that language with the imported data that has no language: description, attributes and SEO URL. Check them before saving. While no shop is chosen, the description and SEO URL cannot be edited and are kept as they are ([ADR 0028](adr/2026/12/0028-show-data-without-language-in-default-tab.md)).
+
 ## API Update Settings
 
 The API Update Settings tab provides Skip, Delete, and Update modes for each field. These modes become update_instructions for API updates. The catalog has the same choice: the row action and the bulk action "update in stores" open a form with all fields. Only the chosen fields change in the store; when none is chosen, nothing is queued ([ADR 0020](adr/2026/12/0020-point-product-updates.md)).

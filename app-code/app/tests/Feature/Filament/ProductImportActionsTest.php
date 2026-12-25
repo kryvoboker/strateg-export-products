@@ -12,6 +12,7 @@ use App\Filament\Resources\ProductImports\Pages\ListProductImportBatches;
 use App\Filament\Resources\ProductImports\Pages\ViewProductImportBatch;
 use App\Filament\Resources\ProductImports\ProductImportBatchResource;
 use App\Filament\Resources\ProductImports\RelationManagers\ProductImportItemsRelationManager;
+use App\Models\Attributes\Attribute;
 use App\Models\Products\Imports\ProductImportBatch;
 use App\Models\Products\Imports\ProductImportItem;
 use App\Models\Products\Product;
@@ -129,6 +130,50 @@ class ProductImportActionsTest extends TestCase
 
         self::assertSame(25.0, (float) $product->refresh()->price);
         self::assertSame('cable', SeoUrl::query()->where('seoable_id', $product->id)->sole()->keyword);
+    }
+
+    public function test_choosing_a_shop_for_an_import_item_keeps_the_data_without_a_language(): void
+    {
+        $default = $this->makeLanguage('Ukrainian', 'uk', true);
+        $batch   = $this->makeBatch();
+        $item    = $this->makeItem($batch, 'EDIT');
+        $product = Product::query()->findOrFail($item->product_id);
+        $product->descriptions()->create(['name' => 'Cable', 'description' => 'A long cable']);
+        $attribute = Attribute::query()->create(['sort_order' => 1, 'is_active' => true]);
+        $attribute->descriptions()->create(['name' => 'Cable length']);
+        $product->productToAttributes()->create(['attribute_id' => $attribute->id, 'text' => '3 m']);
+        $product->seoUrl()->create(['query_key' => '', 'query_value' => (string) $product->id, 'keyword' => 'cable', 'sort_order' => 1]);
+
+        $this->items($batch)
+            ->mountAction(TestAction::make('editProduct')->table($item))
+            ->set('mountedActions.0.data.bind_shop_id', $this->first_shop->id)
+            ->callMountedAction()
+            ->assertHasNoFormErrors();
+
+        self::assertTrue(ProductShop::query()->where('product_id', $product->id)->where('shop_id', $this->first_shop->id)->exists());
+        $this->assertDatabaseHas('product_descriptions', [
+            'product_id'       => $product->id,
+            'shop_language_id' => $default->id,
+            'name'             => 'Cable',
+            'description'      => 'A long cable',
+        ]);
+        self::assertSame(
+            [['attribute_id' => $attribute->id, 'shop_language_id' => $default->id, 'text' => '3 m']],
+            $product->productToAttributes()->get(['attribute_id', 'shop_language_id', 'text'])->toArray(),
+        );
+        $this->assertDatabaseHas('seo_urls', ['seoable_id' => $product->id, 'shop_language_id' => $default->id, 'keyword' => 'cable']);
+    }
+
+    public function test_choosing_a_shop_for_an_import_item_selects_its_default_language(): void
+    {
+        $default = $this->makeLanguage('Ukrainian', 'uk', true);
+        $this->makeLanguage('English', 'en');
+        $batch = $this->makeBatch();
+
+        $this->items($batch)
+            ->mountAction(TestAction::make('editProduct')->table($this->makeItem($batch, 'EDIT')))
+            ->set('mountedActions.0.data.bind_shop_id', $this->first_shop->id)
+            ->assertSet('mountedActions.0.data.bind_shop_language_id', $default->id);
     }
 
     public function test_the_product_of_an_import_item_is_deleted_from_the_selected_shop_only(): void
@@ -313,6 +358,17 @@ class ProductImportActionsTest extends TestCase
             'type'      => 'opencart 4',
             'base_url'  => 'https://' . Str::lower($name) . '.example.test',
             'is_active' => true,
+        ]);
+    }
+
+    private function makeLanguage(string $name, string $code, bool $is_default = false): ShopLanguage
+    {
+        return ShopLanguage::query()->create([
+            'shop_id'    => $this->first_shop->id,
+            'name'       => $name,
+            'code'       => $code,
+            'is_active'  => true,
+            'is_default' => $is_default,
         ]);
     }
 

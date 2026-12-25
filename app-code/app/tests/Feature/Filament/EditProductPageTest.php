@@ -149,6 +149,161 @@ class EditProductPageTest extends TestCase
         );
     }
 
+    public function test_choosing_a_shop_moves_the_data_without_a_language_to_its_default_language(): void
+    {
+        $language = $this->createShopLanguage();
+        $product  = $this->createImportedProduct();
+
+        Livewire::test(EditProduct::class, ['record' => $product->getKey()])
+            ->set('data.bind_shop_id', $language->shop_id)
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertImportedDataHasLanguage($product, $language->id);
+        self::assertSame(1, Attribute::query()->count());
+        self::assertFalse(ProductShop::query()->where('product_id', $product->id)->exists());
+    }
+
+    public function test_saving_an_unbound_product_twice_keeps_its_data_without_a_language(): void
+    {
+        $this->createShopLanguage();
+        $product = $this->createImportedProduct();
+
+        for ($save = 1; $save <= 2; $save++) {
+            Livewire::test(EditProduct::class, ['record' => $product->getKey()])
+                ->call('save')
+                ->assertHasNoFormErrors();
+        }
+
+        $this->assertImportedDataHasLanguage($product, null);
+    }
+
+    public function test_opening_a_product_with_a_shop_from_its_seo_url_keeps_the_data_without_a_language(): void
+    {
+        $language = $this->createShopLanguage();
+        $product  = $this->createImportedProduct();
+        SeoUrl::query()->where('seoable_id', $product->id)->update(['shop_language_id' => $language->id]);
+
+        for ($save = 1; $save <= 2; $save++) {
+            Livewire::test(EditProduct::class, ['record' => $product->getKey()])
+                ->assertSet('data.bind_shop_id', $language->shop_id)
+                ->call('save')
+                ->assertHasNoFormErrors();
+        }
+
+        $this->assertImportedDataHasLanguage($product, $language->id);
+    }
+
+    public function test_saving_again_after_a_shop_was_chosen_keeps_the_data(): void
+    {
+        $language = $this->createShopLanguage();
+        $product  = $this->createImportedProduct();
+
+        Livewire::test(EditProduct::class, ['record' => $product->getKey()])
+            ->set('data.bind_shop_id', $language->shop_id)
+            ->call('save');
+        Livewire::test(EditProduct::class, ['record' => $product->getKey()])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertImportedDataHasLanguage($product, $language->id);
+    }
+
+    public function test_the_default_language_is_selected_when_it_is_not_the_first_by_name(): void
+    {
+        $default = $this->createShopLanguage();
+        ShopLanguage::query()->create(['shop_id' => $default->shop_id, 'name' => 'English', 'code' => 'en', 'is_active' => true, 'is_default' => false]);
+        $product = $this->createImportedProduct();
+
+        Livewire::test(EditProduct::class, ['record' => $product->getKey()])
+            ->set('data.bind_shop_id', $default->shop_id)
+            ->assertSet('data.bind_shop_language_id', $default->id)
+            ->assertSet("data.descriptions_by_language.{$default->id}.name", 'Cable')
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertDatabaseHas('product_descriptions', ['product_id' => $product->id, 'shop_language_id' => $default->id, 'name' => 'Cable']);
+        self::assertSame([['Cable length', $default->id, '3 m']], $this->attributeRows($product));
+    }
+
+    public function test_choosing_another_shop_before_saving_moves_the_data_to_that_shop_only(): void
+    {
+        $first   = $this->createShopLanguage();
+        $second  = $this->createShopLanguage();
+        $product = $this->createImportedProduct();
+
+        Livewire::test(EditProduct::class, ['record' => $product->getKey()])
+            ->set('data.bind_shop_id', $first->shop_id)
+            ->set('data.bind_shop_id', $second->shop_id)
+            ->assertSet('data.bind_shop_language_id', $second->id)
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertImportedDataHasLanguage($product, $second->id);
+    }
+
+    public function test_a_description_cleared_after_a_shop_was_chosen_is_saved_empty(): void
+    {
+        $language = $this->createShopLanguage();
+        $product  = $this->createImportedProduct();
+
+        Livewire::test(EditProduct::class, ['record' => $product->getKey()])
+            ->set('data.bind_shop_id', $language->shop_id)
+            ->set("data.descriptions_by_language.{$language->id}.description", null)
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        self::assertSame(
+            [['name' => 'Cable', 'description' => null]],
+            $product->descriptions()->get(['name', 'description'])->toArray(),
+        );
+    }
+
+    public function test_choosing_a_shop_without_active_languages_keeps_the_data_without_a_language(): void
+    {
+        $language = $this->createShopLanguage();
+        ShopLanguage::query()->whereKey($language->id)->update(['is_active' => false]);
+        $product = $this->createImportedProduct();
+
+        Livewire::test(EditProduct::class, ['record' => $product->getKey()])
+            ->set('data.bind_shop_id', $language->shop_id)
+            ->assertSet('data.bind_shop_language_id', null)
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertImportedDataHasLanguage($product, null);
+    }
+
+    private function createImportedProduct(): Product
+    {
+        $product = $this->createProduct();
+        $product->descriptions()->create(['name' => 'Cable', 'description' => 'A long cable']);
+        $this->addAttribute($product, 'Cable length', '3 m');
+        SeoUrl::query()->create([
+            'seoable_type' => Product::class,
+            'seoable_id'   => $product->id,
+            'query_key'    => '',
+            'query_value'  => (string) $product->id,
+            'keyword'      => 'cable',
+            'sort_order'   => 1,
+        ]);
+
+        return $product;
+    }
+
+    private function assertImportedDataHasLanguage(Product $product, ?int $shop_language_id): void
+    {
+        self::assertSame(
+            [['name' => 'Cable', 'description' => 'A long cable', 'shop_language_id' => $shop_language_id]],
+            $product->descriptions()->get(['name', 'description', 'shop_language_id'])->toArray(),
+        );
+        self::assertSame([['Cable length', $shop_language_id, '3 m']], $this->attributeRows($product));
+        self::assertSame(
+            [['keyword' => 'cable', 'shop_language_id' => $shop_language_id]],
+            SeoUrl::query()->where('seoable_id', $product->id)->get(['keyword', 'shop_language_id'])->toArray(),
+        );
+    }
+
     private function createProduct(): Product
     {
         $batch = ProductImportBatch::query()->create([

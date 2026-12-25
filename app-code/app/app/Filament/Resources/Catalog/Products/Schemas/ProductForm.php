@@ -8,6 +8,7 @@ use App\Models\Products\Product;
 use App\Models\Products\ProductShop;
 use App\Models\Shops\Shop;
 use App\Models\Shops\ShopLanguage;
+use App\Services\Products\ProductEditStateBuilderService;
 use App\Services\Products\ProductResourceOptionsService;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Placeholder;
@@ -45,11 +46,21 @@ class ProductForm
                                         $selected_language_id = (int) ($get('bind_shop_language_id') ?? 0);
                                         $set('external_product_id', self::resolveExternalProductIdForProductAndShop($product_id, $shop_id));
 
+                                        $state_builder = app(ProductEditStateBuilderService::class);
+                                        $tabs          = [];
+                                        foreach (ProductEditStateBuilderService::LANGUAGE_TAB_KEYS as $key) {
+                                            $tabs[$key] = $get($key);
+                                        }
+
+                                        foreach ($state_builder->fillDefaultLanguageTabs($tabs, $shop_id) as $key => $tab_values) {
+                                            $set($key, $tab_values);
+                                        }
+
                                         if ($selected_language_id > 0 && array_key_exists($selected_language_id, $language_options)) {
                                             return;
                                         }
 
-                                        $set('bind_shop_language_id', array_key_first($language_options));
+                                        $set('bind_shop_language_id', $state_builder->resolveDefaultLanguageId($shop_id) ?: null);
                                     })
                                     ->searchable()
                                     ->helperText(__('admin/product_imports/batches.product_edit.helpers.bind_shop_id')),

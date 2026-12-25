@@ -333,15 +333,25 @@ class ProductImportItemsRelationManager extends RelationManager
                                             ))
                                             ->live()
                                             ->afterStateUpdated(function ($state, callable $set, callable $get): void {
-                                                $shop_id              = ($state ?? 0);
+                                                $shop_id              = (int) ($state ?? 0);
                                                 $language_options     = $this->getShopLanguageOptions($shop_id);
                                                 $selected_language_id = (int) ($get('bind_shop_language_id') ?? 0);
+
+                                                $state_builder = app(ProductEditStateBuilderService::class);
+                                                $tabs          = [];
+                                                foreach (ProductEditStateBuilderService::LANGUAGE_TAB_KEYS as $key) {
+                                                    $tabs[$key] = $get($key);
+                                                }
+
+                                                foreach ($state_builder->fillDefaultLanguageTabs($tabs, $shop_id) as $key => $tab_values) {
+                                                    $set($key, $tab_values);
+                                                }
 
                                                 if ($selected_language_id > 0 && array_key_exists($selected_language_id, $language_options)) {
                                                     return;
                                                 }
 
-                                                $set('bind_shop_language_id', array_key_first($language_options));
+                                                $set('bind_shop_language_id', $state_builder->resolveDefaultLanguageId($shop_id) ?: null);
                                             })
                                             ->searchable()
                                             ->helperText(__('admin/product_imports/batches.product_edit.helpers.bind_shop_id')),

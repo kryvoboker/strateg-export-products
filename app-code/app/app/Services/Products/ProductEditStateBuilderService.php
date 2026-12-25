@@ -14,9 +14,18 @@ use App\Models\Products\ProductSpecial;
 use App\Models\Products\ProductToAttribute;
 use App\Models\Seo\SeoUrl;
 use App\Models\Shops\ShopLanguage;
+use Illuminate\Support\Str;
 
 class ProductEditStateBuilderService
 {
+    /** State keys whose values are grouped by shop language; key 0 holds the data without a language. */
+    public const array LANGUAGE_TAB_KEYS = [
+        'descriptions_by_language',
+        'attributes_selected_by_language',
+        'attributes_custom_by_language',
+        'seo_urls_by_language',
+    ];
+
     /**
      * Build one authoritative edit-state payload for product editing surfaces.
      *
@@ -119,24 +128,7 @@ class ProductEditStateBuilderService
 
         $seo_urls_by_language = [];
         foreach ($seo_urls as $seo_url) {
-            $shop_language_id = (int) ($seo_url->shop_language_id ?? 0);
-            if ($shop_language_id <= 0) {
-                $shop_language_id = $current_shop_language_id;
-            }
-
-            if ($shop_language_id <= 0) {
-                $shop_language_id = (int) (ShopLanguage::query()
-                    ->where('is_active', true)
-                    ->orderByDesc('is_default')
-                    ->orderBy('id')
-                    ->value('id') ?? 0);
-            }
-
-            if ($shop_language_id <= 0) {
-                continue;
-            }
-
-            $seo_urls_by_language[$shop_language_id][] = [
+            $seo_urls_by_language[(int) ($seo_url->shop_language_id ?? 0)][] = [
                 'query_key'   => $seo_url->query_key,
                 'query_value' => $seo_url->query_value,
                 'keyword'     => $seo_url->keyword,
@@ -222,6 +214,8 @@ class ProductEditStateBuilderService
                 ])->values()->all(),
         ];
 
+        $state = [...$state, ...$this->fillDefaultLanguageTabs($state, $current_shop_id)];
+
         if ($include_named_categories) {
             $state['categories'] = $product->categories
                 ->map(function (Category $category) use ($product_resource_options_service, $current_shop_language_id): array {
@@ -240,6 +234,138 @@ class ProductEditStateBuilderService
         }
 
         return $state;
+    }
+
+    /**
+     * The language a form selects for a shop: its active default language, else its first active one.
+     */
+    public function resolveDefaultLanguageId(int $shop_id): int
+    {
+        if ($shop_id <= 0) {
+            return 0;
+        }
+
+        return integer_value(ShopLanguage::query()
+            ->where('shop_id', $shop_id)
+            ->where('is_active', true)
+            ->orderByDesc('is_default')
+            ->orderBy('name')
+            ->value('id'));
+    }
+
+    /**
+     * Copy the data without a language (key 0) into the empty places of the shop's default language tab.
+     *
+     * No field shows key 0 while a shop is known, so without this copy a save would drop that data.
+     * Key 0 stays in the state: it is the source again when another shop is chosen.
+     *
+     * @param  array<string, mixed>  $state
+     * @return array<string, array<array-key, mixed>>
+     */
+    public function fillDefaultLanguageTabs(array $state, int $shop_id): array
+    {
+        $tabs = [];
+        foreach (self::LANGUAGE_TAB_KEYS as $key) {
+            $tabs[$key] = $this->arrayValue($state[$key] ?? null);
+        }
+
+        $language_id = $this->resolveDefaultLanguageId($shop_id);
+        if ($language_id <= 0) {
+            return $tabs;
+        }
+
+        $fillers = [
+            'descriptions_by_language'        => $this->fillBlankFields(...),
+            'attributes_selected_by_language' => $this->appendMissingIds(...),
+            'attributes_custom_by_language'   => $this->appendMissingAttributeRows(...),
+            'seo_urls_by_language'            => $this->fillSeoRows(...),
+        ];
+
+        foreach ($fillers as $key => $filler) {
+            $source = $this->arrayValue($tabs[$key][0] ?? null);
+            if ($source !== []) {
+                $tabs[$key][$language_id] = $filler($this->arrayValue($tabs[$key][$language_id] ?? null), $source);
+            }
+        }
+
+        return $tabs;
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $target
+     * @param  array<array-key, mixed>  $source
+     * @return array<array-key, mixed>
+     */
+    private function fillBlankFields(array $target, array $source): array
+    {
+        foreach ($source as $field => $value) {
+            if ($this->isBlank($target[$field] ?? null)) {
+                $target[$field] = $value;
+            }
+        }
+
+        return $target;
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $target
+     * @param  array<array-key, mixed>  $source
+     * @return list<int>
+     */
+    private function appendMissingIds(array $target, array $source): array
+    {
+        return normalize_positive_int_list([...$target, ...$source]);
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $target
+     * @param  array<array-key, mixed>  $source
+     * @return array<array-key, mixed>
+     */
+    private function appendMissingAttributeRows(array $target, array $source): array
+    {
+        $present_names = array_flip(array_map($this->attributeRowName(...), array_values($target)));
+
+        return [
+            ...$target,
+            ...array_filter($source, fn (mixed $row): bool => ! array_key_exists($this->attributeRowName($row), $present_names)),
+        ];
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $target
+     * @param  array<array-key, mixed>  $source
+     * @return array<array-key, mixed>
+     */
+    private function fillSeoRows(array $target, array $source): array
+    {
+        foreach ($target as $row) {
+            if (! $this->isBlank($this->arrayValue($row)['keyword'] ?? null)) {
+                return $target;
+            }
+        }
+
+        return $source;
+    }
+
+    private function attributeRowName(mixed $row): string
+    {
+        $name = $this->arrayValue($row)['attribute_name'] ?? null;
+
+        return is_string($name) ? Str::lower(Str::trim($name)) : '';
+    }
+
+    private function isBlank(mixed $value): bool
+    {
+        return $value === null || (is_string($value) && Str::trim($value) === '');
+    }
+
+    /**
+     * @return array<array-key, mixed>
+     */
+    private function arrayValue(mixed $value): array
+    {
+        return is_array($value) ? $value : [];
     }
 
     /**

@@ -33,6 +33,7 @@ Durable decision history. Path pattern: `docs/adr/<YYYY>/<MM>/<NNNN>-<short-titl
 | [0025](2026/12/0025-silent-slice-worktrees.md)                     | 2026-12-25 | Accepted | Slice folders in `playground/worktrees/`; agents manage slices without questions |
 | [0026](2026/12/0026-false-cell-in-is-active.md)                    | 2026-12-25 | Accepted | A boolean `FALSE` in `Is Active` deactivates the product |
 | [0027](2026/12/0027-keep-rows-without-language-on-save.md)        | 2026-12-25 | Accepted | Saving an unbound product keeps its rows without a language |
+| [0028](2026/12/0028-show-data-without-language-in-default-tab.md) | 2026-12-25 | Accepted | Data without a language is shown in the default language of the chosen shop |
 
 ## See Also
 
