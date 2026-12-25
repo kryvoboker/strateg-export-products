@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Jobs;
 
-use App\Jobs\ProcessProductUpdateBatchJob;
 use App\Models\Products\Product;
+use App\Services\Products\Update\ProductUpdateCatalogEntityResolver;
+use App\Services\Products\Update\ProductUpdateLocalApplier;
 use App\Services\Products\Update\ProductUpdateSheet;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
-use ReflectionMethod;
 use Tests\TestCase;
 
 class ProcessProductUpdateBatchJobLocalCreateOnMissingTest extends TestCase
@@ -50,71 +50,43 @@ class ProcessProductUpdateBatchJobLocalCreateOnMissingTest extends TestCase
             'updated_at' => now(),
         ]);
 
-        $job = new ProcessProductUpdateBatchJob(1);
+        $applier = new ProductUpdateLocalApplier(new ProductUpdateCatalogEntityResolver());
 
-        $this->invokePrivateMethod($job, 'applyLocalProductDescriptionUpdates', [
-            (int) $product->id,
-            [
+        $applier->apply((int) $product->id, 10, [
+            'Description' => ['fields' => [
                 'name' => ['action' => 'set', 'value' => 'Updated Name'],
-            ],
-        ]);
-
-        $this->invokePrivateMethod($job, 'applyLocalImageUpdates', [
-            (int) $product->id,
-            [
+            ]],
+            'Image' => ['fields' => [
                 'image'      => ['action' => 'set', 'value' => '/img/a.jpg'],
                 'sort_order' => ['action' => 'set', 'value' => '2'],
-            ],
-        ]);
-
-        $this->invokePrivateMethod($job, 'applyLocalCategoryUpdates', [
-            (int) $product->id,
-            10,
-            [
+            ]],
+            'Product Category' => ['fields' => [
                 'category_name' => ['action' => 'set', 'value' => 'Root > Child'],
-            ],
-        ]);
-
-        $this->invokePrivateMethod($job, 'applyLocalAttributeUpdates', [
-            (int) $product->id,
-            10,
-            [
+            ]],
+            'Product Attribute' => ['fields' => [
                 'attribute_name' => ['action' => 'set', 'value' => 'Color'],
                 'attribute_text' => ['action' => 'set', 'value' => 'Red'],
-            ],
-        ]);
-
-        $this->invokePrivateMethod($job, 'applyLocalSeoUrlUpdates', [
-            (int) $product->id,
-            10,
-            [
+            ]],
+            'Seo Url' => ['fields' => [
                 'query_value' => ['action' => 'set', 'value' => (string) $product->id],
                 'keyword'     => ['action' => 'set', 'value' => 'product-url'],
                 'sort_order'  => ['action' => 'set', 'value' => '1'],
-            ],
-        ]);
-
-        $this->invokePrivateMethod($job, 'applyLocalSpecialUpdates', [
-            (int) $product->id,
-            [
+            ]],
+            'Special' => ['fields' => [
                 'user_group_id' => ['action' => 'set', 'value' => '1'],
                 'price'         => ['action' => 'set', 'value' => '5.50'],
                 'priority'      => ['action' => 'set', 'value' => '1'],
                 'date_start'    => ['action' => 'set', 'value' => '2026-02-18 00:00:00'],
                 'date_end'      => ['action' => 'set', 'value' => '2026-12-31 23:59:59'],
-            ],
-        ]);
-
-        $this->invokePrivateMethod($job, 'applyLocalDiscountUpdates', [
-            (int) $product->id,
-            [
+            ]],
+            'Discount' => ['fields' => [
                 'user_group_id' => ['action' => 'set', 'value' => '1'],
                 'quantity'      => ['action' => 'set', 'value' => '2'],
                 'price'         => ['action' => 'set', 'value' => '4.50'],
                 'priority'      => ['action' => 'set', 'value' => '1'],
                 'date_start'    => ['action' => 'set', 'value' => '2026-02-18 00:00:00'],
                 'date_end'      => ['action' => 'set', 'value' => '2026-12-31 23:59:59'],
-            ],
+            ]],
         ]);
 
         self::assertDatabaseHas('product_descriptions', [
@@ -300,71 +272,43 @@ class ProcessProductUpdateBatchJobLocalCreateOnMissingTest extends TestCase
             'updated_at'    => now(),
         ]);
 
-        $job = new ProcessProductUpdateBatchJob(1);
+        $applier = new ProductUpdateLocalApplier(new ProductUpdateCatalogEntityResolver());
 
-        $this->invokePrivateMethod($job, 'applyLocalProductDescriptionUpdates', [
-            (int) $product->id,
-            [
+        $applier->apply((int) $product->id, 10, [
+            'Description' => ['fields' => [
                 'name' => ['action' => 'no_change', 'value' => null],
-            ],
-        ]);
-
-        $this->invokePrivateMethod($job, 'applyLocalImageUpdates', [
-            (int) $product->id,
-            [
+            ]],
+            'Image' => ['fields' => [
                 'image'      => ['action' => 'delete', 'value' => null],
                 'sort_order' => ['action' => 'no_change', 'value' => null],
-            ],
-        ]);
-
-        $this->invokePrivateMethod($job, 'applyLocalCategoryUpdates', [
-            (int) $product->id,
-            10,
-            [
+            ]],
+            'Product Category' => ['fields' => [
                 'category_name' => ['action' => 'delete', 'value' => null],
-            ],
-        ]);
-
-        $this->invokePrivateMethod($job, 'applyLocalAttributeUpdates', [
-            (int) $product->id,
-            10,
-            [
+            ]],
+            'Product Attribute' => ['fields' => [
                 'attribute_name' => ['action' => 'set', 'value' => 'Material'],
                 'attribute_text' => ['action' => 'delete', 'value' => null],
-            ],
-        ]);
-
-        $this->invokePrivateMethod($job, 'applyLocalSeoUrlUpdates', [
-            (int) $product->id,
-            10,
-            [
+            ]],
+            'Seo Url' => ['fields' => [
                 'query_value' => ['action' => 'no_change', 'value' => null],
                 'keyword'     => ['action' => 'delete', 'value' => null],
                 'sort_order'  => ['action' => 'no_change', 'value' => null],
-            ],
-        ]);
-
-        $this->invokePrivateMethod($job, 'applyLocalSpecialUpdates', [
-            (int) $product->id,
-            [
+            ]],
+            'Special' => ['fields' => [
                 'user_group_id' => ['action' => 'delete', 'value' => null],
                 'price'         => ['action' => 'delete', 'value' => null],
                 'priority'      => ['action' => 'delete', 'value' => null],
                 'date_start'    => ['action' => 'delete', 'value' => null],
                 'date_end'      => ['action' => 'delete', 'value' => null],
-            ],
-        ]);
-
-        $this->invokePrivateMethod($job, 'applyLocalDiscountUpdates', [
-            (int) $product->id,
-            [
+            ]],
+            'Discount' => ['fields' => [
                 'user_group_id' => ['action' => 'delete', 'value' => null],
                 'quantity'      => ['action' => 'delete', 'value' => null],
                 'price'         => ['action' => 'delete', 'value' => null],
                 'priority'      => ['action' => 'delete', 'value' => null],
                 'date_start'    => ['action' => 'delete', 'value' => null],
                 'date_end'      => ['action' => 'delete', 'value' => null],
-            ],
+            ]],
         ]);
 
         self::assertDatabaseHas('product_descriptions', [
@@ -408,27 +352,22 @@ class ProcessProductUpdateBatchJobLocalCreateOnMissingTest extends TestCase
             'updated_at'       => now(),
         ]);
 
-        $job = new ProcessProductUpdateBatchJob(1);
+        $applier = new ProductUpdateLocalApplier(new ProductUpdateCatalogEntityResolver());
 
         $empty_instruction  = ProductUpdateSheet::buildFieldInstruction('');
         $delete_instruction = ProductUpdateSheet::buildFieldInstruction('x');
         $set_instruction    = ProductUpdateSheet::buildFieldInstruction('SKU-NEW');
 
-        $this->invokePrivateMethod($job, 'applyLocalProductUpdates', [
-            (int) $product->id,
-            [
+        $applier->apply((int) $product->id, 0, [
+            'Product' => ['fields' => [
                 'model' => $empty_instruction,
                 'ean'   => $delete_instruction,
                 'sku'   => $set_instruction,
-            ],
-        ]);
-
-        $this->invokePrivateMethod($job, 'applyLocalProductDescriptionUpdates', [
-            (int) $product->id,
-            [
+            ]],
+            'Description' => ['fields' => [
                 'name'        => $empty_instruction,
                 'description' => $delete_instruction,
-            ],
+            ]],
         ]);
 
         $product->refresh();
@@ -469,60 +408,28 @@ class ProcessProductUpdateBatchJobLocalCreateOnMissingTest extends TestCase
             ],
         ]);
 
-        $job = new ProcessProductUpdateBatchJob(1);
+        $resolver = new ProductUpdateCatalogEntityResolver();
 
-        $attribute_shop_10 = (int) $this->invokePrivateMethod($job, 'resolveOrCreateAttributeIdByName', [
-            'Color',
-            1,
-            10,
-        ]);
-        $attribute_shop_20 = (int) $this->invokePrivateMethod($job, 'resolveOrCreateAttributeIdByName', [
-            'Color',
-            2,
-            20,
-        ]);
+        $attribute_shop_10 = $resolver->resolveOrCreateAttributeIdByName('Color', 1, 10);
+        $attribute_shop_20 = $resolver->resolveOrCreateAttributeIdByName('Color', 2, 20);
 
         self::assertNotSame($attribute_shop_10, $attribute_shop_20);
         self::assertSame(2, Schema::getConnection()->table('attributes')->count());
 
-        $manufacturer_shop_10 = (int) $this->invokePrivateMethod($job, 'resolveOrCreateManufacturerIdByName', [
-            'Strateg Manufacturer',
-            1,
-            10,
-        ]);
-        $manufacturer_shop_20 = (int) $this->invokePrivateMethod($job, 'resolveOrCreateManufacturerIdByName', [
-            'Strateg Manufacturer',
-            2,
-            20,
-        ]);
+        $manufacturer_shop_10 = $resolver->resolveOrCreateManufacturerIdByName('Strateg Manufacturer', 1, 10);
+        $manufacturer_shop_20 = $resolver->resolveOrCreateManufacturerIdByName('Strateg Manufacturer', 2, 20);
 
         self::assertNotSame($manufacturer_shop_10, $manufacturer_shop_20);
         self::assertSame(2, Schema::getConnection()->table('manufacturers')->count());
 
-        $brand_shop_10 = (int) $this->invokePrivateMethod($job, 'resolveOrCreateBrandIdByName', [
-            'Strateg Brand',
-            1,
-            10,
-        ]);
-        $brand_shop_20 = (int) $this->invokePrivateMethod($job, 'resolveOrCreateBrandIdByName', [
-            'Strateg Brand',
-            2,
-            20,
-        ]);
+        $brand_shop_10 = $resolver->resolveOrCreateBrandIdByName('Strateg Brand', 1, 10);
+        $brand_shop_20 = $resolver->resolveOrCreateBrandIdByName('Strateg Brand', 2, 20);
 
         self::assertNotSame($brand_shop_10, $brand_shop_20);
         self::assertSame(2, Schema::getConnection()->table('brands')->count());
 
-        $leaf_shop_10 = (int) $this->invokePrivateMethod($job, 'resolveOrCreateCategoryIdByPath', [
-            ['Root', 'Child'],
-            1,
-            10,
-        ]);
-        $leaf_shop_20 = (int) $this->invokePrivateMethod($job, 'resolveOrCreateCategoryIdByPath', [
-            ['Root', 'Child'],
-            2,
-            20,
-        ]);
+        $leaf_shop_10 = $resolver->resolveOrCreateCategoryIdByPath(['Root', 'Child'], 1, 10);
+        $leaf_shop_20 = $resolver->resolveOrCreateCategoryIdByPath(['Root', 'Child'], 2, 20);
 
         self::assertNotSame($leaf_shop_10, $leaf_shop_20);
         self::assertSame(4, Schema::getConnection()->table('categories')->count());
@@ -542,17 +449,6 @@ class ProcessProductUpdateBatchJobLocalCreateOnMissingTest extends TestCase
         self::assertSame(20, (int) (Schema::getConnection()->table('manufacturers')->where('id', $manufacturer_shop_20)->value('shop_id') ?? 0));
         self::assertSame(10, (int) (Schema::getConnection()->table('brands')->where('id', $brand_shop_10)->value('shop_id') ?? 0));
         self::assertSame(20, (int) (Schema::getConnection()->table('brands')->where('id', $brand_shop_20)->value('shop_id') ?? 0));
-    }
-
-    /**
-     * @param  array<int, mixed>  $arguments
-     */
-    private function invokePrivateMethod(object $target, string $method_name, array $arguments = []): mixed
-    {
-        $method = new ReflectionMethod($target, $method_name);
-        $method->setAccessible(true);
-
-        return $method->invokeArgs($target, $arguments);
     }
 
     private function recreateSchema(): void
