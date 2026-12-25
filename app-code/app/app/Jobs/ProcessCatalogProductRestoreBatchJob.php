@@ -11,6 +11,7 @@ use App\Models\Products\ProductBackups;
 use App\Models\Products\ProductShop;
 use App\Models\Products\Updates\ProductUpdateBatch;
 use App\Models\Products\Updates\ProductUpdateItem;
+use App\Services\Products\ProductRestoreBatchStatusService;
 use App\Supports\Services\Products\ProductBackupRestoreService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -188,8 +189,11 @@ class ProcessCatalogProductRestoreBatchJob implements ShouldQueue
                         'processed_at'  => null,
                     ]);
 
-                    ProcessCatalogProductRestoreItemJob::dispatch((int) $restore_item->id);
-                    $summary['queued']++;
+                    if ($this->queueRestoreItem($restore_item, $product_id, $shop_id)) {
+                        $summary['queued']++;
+                    } else {
+                        $summary['errors']++;
+                    }
                 } catch (QueryException $exception) {
                     $sql_state = (string) ($exception->errorInfo[0] ?? '');
 
@@ -208,7 +212,7 @@ class ProcessCatalogProductRestoreBatchJob implements ShouldQueue
 
                     $summary['errors']++;
                 } catch (Throwable $exception) {
-                    Log::channel('stack')->error('Failed to queue restore item in catalog restore batch', [
+                    Log::channel('stack')->error('Failed to prepare restore item in catalog restore batch', [
                         'batch_id'   => (int) $batch->id,
                         'product_id' => $product_id,
                         'shop_id'    => $shop_id,
@@ -222,30 +226,43 @@ class ProcessCatalogProductRestoreBatchJob implements ShouldQueue
             }
         }
 
-        $total_items = ProductUpdateItem::query()
-            ->where('product_update_batch_id', (int) $batch->id)
-            ->where('payload->operation', 'restore')
-            ->count();
-
-        $batch->update([
-            'status'          => $total_items > 0 ? ProductUpdateBatchesStatusEnum::PROCESSING->value : ProductUpdateBatchesStatusEnum::FAILED->value,
-            'total_items'     => $total_items,
-            'processed_items' => 0,
-            'failed_items'    => 0,
-            'started_at'      => now(),
-            'finished_at'     => $total_items > 0 ? null : now(),
-            'options'         => [
-                ...($batch->options ?? []),
-                'restore_state'         => $total_items > 0 ? 'processing' : 'finished',
-                'restore_total_items'   => $total_items,
-                'restore_success_items' => 0,
-                'restore_failed_items'  => 0,
-                'restore_finished_at'   => $total_items > 0 ? null : now()->toDateTimeString(),
-                'restore_summary'       => $summary,
-            ],
-        ]);
+        app(ProductRestoreBatchStatusService::class)->recalculate((int) $batch->id, ['restore_summary' => $summary]);
 
         Log::channel('daily')->info('Catalog products restore batch prepared', $summary);
+    }
+
+    /**
+     * An item without a queued job would stay in progress and block its batch, so it fails here. With the sync queue
+     * the job has already run and may have set the result, which stays.
+     */
+    private function queueRestoreItem(ProductUpdateItem $restore_item, int $product_id, int $shop_id): bool
+    {
+        try {
+            ProcessCatalogProductRestoreItemJob::dispatch((int) $restore_item->id);
+
+            return true;
+        } catch (Throwable $exception) {
+            Log::channel('stack')->error('Failed to queue restore item in catalog restore batch', [
+                'batch_id'   => $this->product_update_batch_id,
+                'item_id'    => (int) $restore_item->id,
+                'product_id' => $product_id,
+                'shop_id'    => $shop_id,
+                'error_msg'  => $exception->getMessage(),
+                'file'       => $exception->getFile(),
+                'line'       => $exception->getLine(),
+            ]);
+
+            ProductUpdateItem::query()
+                ->whereKey($restore_item->id)
+                ->where('status', ProductUpdateItemsStatusEnum::PROCESSING->value)
+                ->update([
+                    'status'        => ProductUpdateItemsStatusEnum::FAILED->value,
+                    'error_message' => 'Restore could not be queued',
+                    'processed_at'  => now(),
+                ]);
+
+            return false;
+        }
     }
 
     private function createFailedRestoreItem(ProductUpdateBatch $batch, int $product_id, int $shop_id, string $error_message): void

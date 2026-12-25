@@ -37,6 +37,7 @@ Durable decision history. Path pattern: `docs/adr/<YYYY>/<MM>/<NNNN>-<short-titl
 | [0029](2026/12/0029-file-row-acts-on-named-shop.md)               | 2026-12-25 | Accepted | A file row with `Product Id` and `Shop Id` acts only on that shop or fails |
 | [0030](2026/12/0030-isolate-failed-file-rows.md)                  | 2026-12-25 | Accepted | A failed file row leaves no changes and does not fail the other rows |
 | [0031](2026/12/0031-own-services-per-worktree.md)               | 2026-12-25 | Accepted | Every worktree has its own PostgreSQL, Redis, files and browser address |
+| [0032](2026/12/0032-restore-batch-result-from-items.md)         | 2026-12-25 | Accepted | One service sets the result of a restore batch from its items |
 
 ## See Also
 

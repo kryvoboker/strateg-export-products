@@ -269,10 +269,12 @@ class ModelReadMethodsTest extends TestCase
             ['product_update_batch_id' => 1, 'status' => 'processing', 'payload' => '{"operation":"update"}'],
             ['product_update_batch_id' => 1, 'status' => 'failed', 'payload' => '{"operation":"update"}'],
             ['product_update_batch_id' => 1, 'status' => 'failed', 'payload' => '{"operation":"other"}'],
+            ['product_update_batch_id' => 1, 'status' => 'successed', 'payload' => '{"operation":"restore"}'],
         ]);
 
         self::assertSame(['total' => 3, 'processing' => 1, 'deleted' => 2, 'failed' => 0], ProductDeleteItem::resolveStatusCountersByBatchId(1));
         self::assertSame(['total' => 2, 'processing' => 1, 'successed' => 0, 'failed' => 1], ProductUpdateItem::resolveStatusCountersByBatchId(1));
+        self::assertSame(['total' => 1, 'processing' => 0, 'successed' => 1, 'failed' => 0], ProductUpdateItem::resolveStatusCountersByBatchId(1, 'restore'));
     }
 
     /**

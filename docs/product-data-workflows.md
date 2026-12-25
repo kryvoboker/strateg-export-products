@@ -101,6 +101,8 @@ Restore is available only when a valid, unused backup exists for the relevant pr
 
 A remote restore returns the snapshot of the shop unchanged ([ADR 0021](adr/2026/12/0021-restore-sends-shop-snapshot.md)). The product in the shop gets everything the snapshot has, **including the old price and stock**. The local product does not change. When the shop reports a conflict, for example a model that another product uses now, the item fails with that message and the backup stays available.
 
+The result of a remote restore batch follows from its items ([ADR 0032](adr/2026/12/0032-restore-batch-result-from-items.md)): completed when all succeeded, failed when none succeeded or there are no items, partly failed otherwise. Items that cannot be restored, for example without a backup, or cannot be queued fail during the preparation and count at once.
+
 ## Status and audit behavior
 
 | Layer                      | Typical states                                                           | Stored in         |

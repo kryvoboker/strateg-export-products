@@ -131,7 +131,7 @@ class ProductUpdateItem extends Model
      *     failed:int
      * }
      */
-    public static function resolveStatusCountersByBatchId(int $product_update_batch_id): array
+    public static function resolveStatusCountersByBatchId(int $product_update_batch_id, string $operation = 'update'): array
     {
         if ($product_update_batch_id <= 0) {
             return [
@@ -146,7 +146,7 @@ class ProductUpdateItem extends Model
         $status_rows = static::query()
             ->selectRaw('status, COUNT(*) AS status_total')
             ->where('product_update_batch_id', $product_update_batch_id)
-            ->where('payload->operation', 'update')
+            ->where('payload->operation', $operation)
             ->groupBy('status')
             ->get();
 

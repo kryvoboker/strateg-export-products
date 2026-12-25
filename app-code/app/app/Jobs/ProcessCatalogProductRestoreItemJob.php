@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Jobs;
 
 use App\Enums\Product\Export\ProductExportItemsStatusEnum;
-use App\Enums\Product\Update\ProductUpdateBatchesStatusEnum;
 use App\Enums\Product\Update\ProductUpdateItemsStatusEnum;
 use App\Jobs\Traits\InteractsWithShopApi;
 use App\Models\Products\Exports\ProductExportItem;
@@ -15,6 +14,7 @@ use App\Models\Products\Updates\ProductUpdateBatch;
 use App\Models\Products\Updates\ProductUpdateItem;
 use App\Models\Shops\Shop;
 use App\Services\Products\Payload\ProductPayloadBuilderService;
+use App\Services\Products\ProductRestoreBatchStatusService;
 use App\Supports\Services\Products\ProductBackupRestoreService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -203,7 +203,7 @@ class ProcessCatalogProductRestoreItemJob implements ShouldQueue
                 ]);
             }
         } finally {
-            $this->syncBatchStatusByRestoreItems((int) $product_update_item->product_update_batch_id);
+            app(ProductRestoreBatchStatusService::class)->recalculate((int) $product_update_item->product_update_batch_id);
         }
     }
 
@@ -375,58 +375,6 @@ class ProcessCatalogProductRestoreItemJob implements ShouldQueue
             'Restore API',
             fn (string $auth_api_token): Response => $this->sendOpenCartRequestWithAuthApiToken($restore_url, $auth_api_token, $request_payload, $timeout),
         );
-    }
-
-    private function syncBatchStatusByRestoreItems(int $batch_id): void
-    {
-        if ($batch_id <= 0) {
-            return;
-        }
-
-        $batch = ProductUpdateBatch::query()->find($batch_id);
-        if (! $batch instanceof ProductUpdateBatch) {
-            return;
-        }
-
-        $status_rows = ProductUpdateItem::query()
-            ->selectRaw('status, COUNT(*) AS status_total')
-            ->where('product_update_batch_id', $batch_id)
-            ->where('payload->operation', 'restore')
-            ->groupBy('status')
-            ->get();
-
-        $total_items = (int) $status_rows->sum('status_total');
-
-        if ($total_items <= 0) {
-            return;
-        }
-
-        $processing_count = (int) ($status_rows->firstWhere('status', ProductUpdateItemsStatusEnum::PROCESSING->value)->status_total ?? 0);
-        $failed_count     = (int) ($status_rows->firstWhere('status', ProductUpdateItemsStatusEnum::FAILED->value)->status_total ?? 0);
-        $success_count    = (int) ($status_rows->firstWhere('status', ProductUpdateItemsStatusEnum::SUCCESSED->value)->status_total ?? 0);
-
-        $final_status = match (true) {
-            $processing_count > 0                     => ProductUpdateBatchesStatusEnum::PROCESSING->value,
-            $failed_count > 0 && $success_count > 0   => ProductUpdateBatchesStatusEnum::PARTIAL_FAILED->value,
-            $failed_count > 0 && $success_count === 0 => ProductUpdateBatchesStatusEnum::FAILED->value,
-            default                                   => ProductUpdateBatchesStatusEnum::COMPLETED->value,
-        };
-
-        $batch->update([
-            'status'          => $final_status,
-            'total_items'     => $total_items,
-            'processed_items' => max($success_count + $failed_count, 0),
-            'failed_items'    => max($failed_count, 0),
-            'finished_at'     => $processing_count > 0 ? null : now(),
-            'options'         => [
-                ...($batch->options ?? []),
-                'restore_state'         => $processing_count > 0 ? 'processing' : 'finished',
-                'restore_total_items'   => $total_items,
-                'restore_success_items' => $success_count,
-                'restore_failed_items'  => $failed_count,
-                'restore_finished_at'   => $processing_count > 0 ? null : now()->toDateTimeString(),
-            ],
-        ]);
     }
 
     private function isOpenCartShop(Shop $shop): bool

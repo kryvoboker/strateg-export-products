@@ -172,6 +172,7 @@ The complete function and method inventory is maintained in [Supports Reference]
   - `ProductDeleteQueueService`
   - `ProcessProductRestoreBatchJob`
   - `ProcessCatalogProductRestoreBatchJob`
+  - `ProductRestoreBatchStatusService` (the only place that sets the result of a remote restore batch)
   - `ProductBackupRestoreService`
 - Responsibility:
   - build operation items from documents or selections
@@ -300,6 +301,7 @@ Start with:
 - `ProductBackupPayloadRestoreService`
 - `ProcessProductRestoreBatchJob`
 - `ProcessCatalogProductRestoreBatchJob`
+- `ProductRestoreBatchStatusService` (status and counters of a remote restore batch)
 - `spme_product_backups`
 
 Questions:

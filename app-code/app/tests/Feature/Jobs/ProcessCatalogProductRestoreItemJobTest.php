@@ -284,6 +284,25 @@ class ProcessCatalogProductRestoreItemJobTest extends TestCase
         self::assertFalse((bool) $backup->refresh()->is_used);
     }
 
+    public function test_the_last_item_finishes_a_batch_with_an_earlier_failure_as_partly_failed(): void
+    {
+        Http::fake(['shop.example.test/api/restore' => Http::response(['product_id' => 555])]);
+
+        [$update_item, , $batch] = $this->createSnapshotRestore('{"tables":{}}');
+        ProductUpdateItem::query()->create([
+            'product_update_batch_id' => (int) $batch->id,
+            'payload'                 => ['operation' => 'restore'],
+            'status'                  => ProductUpdateItemsStatusEnum::FAILED->value,
+        ]);
+
+        (new ProcessCatalogProductRestoreItemJob((int) $update_item->id))->handle(app(ProductBackupRestoreService::class));
+
+        $batch->refresh();
+        self::assertSame(ProductUpdateBatchesStatusEnum::PARTIAL_FAILED->value, $batch->status);
+        self::assertSame([2, 2, 1], [(int) $batch->total_items, (int) $batch->processed_items, (int) $batch->failed_items]);
+        self::assertNotNull($batch->finished_at);
+    }
+
     /**
      * @return array{ProductUpdateItem, ProductBackups, ProductUpdateBatch}
      */
