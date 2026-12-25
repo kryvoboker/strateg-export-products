@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Commits the named files of the slice worktree .worktrees/<id> on its branch
+# Commits the named files of the slice worktree .claude/worktrees/<id> on its branch
 # task/<id> (ADR 0012, docs/orchestration.md "Commits"). Agents need it because
 # .git/worktrees is read-only inside the Claude Code sandbox.
 # The script runs outside the sandbox on files an agent can edit, so it ignores
@@ -19,7 +19,7 @@ ID="$1"; MESSAGE="$2"; shift 2
 grep -q '^Co-Authored-By: ..* <..*>$' <<<"$MESSAGE" \
   || fail "the message needs a line 'Co-Authored-By: <your model> <address>'"
 
-WT="$ROOT/.worktrees/$ID"
+WT="$ROOT/.claude/worktrees/$ID"
 META="$ROOT/.git/worktrees/$ID"
 [ -d "$WT" ] && [ "$(readlink -f "$WT")" = "$WT" ] || fail "no worktree $WT"
 [ -f "$META/gitdir" ] && [ "$(cat "$META/gitdir")" = "$WT/.git" ] \

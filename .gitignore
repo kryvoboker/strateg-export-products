@@ -11,7 +11,7 @@
 login-credentials.md
 # Local Redis config with passwords; only redis.conf.example is tracked
 /.docker/dev/redis/redis.conf
-# Slice worktrees of subagent orchestration (ADR 0008); nowhere else
-/.worktrees/
+# Agent worktrees and their slice folders (ADR 0024); nowhere else
+/.claude/worktrees/
 # Derived graphify cache; `graphify update .` rebuilds it
 /graphify-out/cache/

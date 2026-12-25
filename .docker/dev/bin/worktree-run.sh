@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs one PHP command in the one-off agent container of the slice worktree
-# .worktrees/<id> (ADR 0011, docs/orchestration.md "Agent container"). The
+# .claude/worktrees/<id> (ADR 0011, docs/orchestration.md "Agent container"). The
 # container is on the internal agent network and carries the label
 # spme.worktree=<id>, so worktree-down.sh stops a leftover one. Its name is
 # spme-agent-<slot>: a slot runs one command at a time.
@@ -21,8 +21,8 @@ ID="$1"; SLOT="$2"; MODE="$3"; shift 3
 [[ "$SLOT" =~ ^[1-7]$ ]] || fail "slot must be 1 to 7"
 [[ "$MODE" == test || "$MODE" == run ]] || fail "$USAGE"
 
-WT="$ROOT/.worktrees/$ID"
-WORK="$ROOT/.worktrees/.work/$ID"
+WT="$ROOT/.claude/worktrees/$ID"
+WORK="$ROOT/.claude/worktrees/.work/$ID"
 AGENTS_ENV="$ROOT/.docker/dev/env/agents"
 APP=/var/webroot/sites/export-products.strateg.ua
 NET=strateg-export-agents-net

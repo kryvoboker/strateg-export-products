@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Creates the slice worktree .worktrees/<id> on branch task/<id> from <base>
-# (default: main) for subagent orchestration (ADR 0008, docs/orchestration.md).
-# Every worktree of this project lives in <root>/.worktrees/ and nowhere else.
+# Creates the slice worktree .claude/worktrees/<id> on branch task/<id> from <base>
+# (default: main) for subagent orchestration (ADR 0008, ADR 0024, docs/orchestration.md).
+# Every worktree of this project lives in <root>/.claude/worktrees/ and nowhere else.
 # git worktree add fails inside the Claude Code sandbox: the developer runs this
 # script with "!" or excludes it from the sandbox.
 # Usage: worktree-up.sh <id> [base-branch]
@@ -11,9 +11,9 @@ ID="${1:?usage: worktree-up.sh <id> [base-branch]}"
 BASE="${2:-main}"
 [[ "$ID" =~ ^[a-z0-9][a-z0-9.-]*$ && "$ID" != *..* ]] \
   || { echo "id must be lowercase letters, digits, dots and dashes (a Beads id)" >&2; exit 2; }
-DIR="$ROOT/.worktrees"
+DIR="$ROOT/.claude/worktrees"
 WT="$DIR/$ID"
-[ ! -L "$DIR" ] || { echo "$DIR must be a directory, not a link" >&2; exit 2; }
+[ "$(readlink -m "$DIR")" = "$DIR" ] || { echo "$DIR must not be or go through a link" >&2; exit 2; }
 [ ! -e "$WT" ] || { echo "$WT already exists" >&2; exit 2; }
 cd "$ROOT"
 git rev-parse --verify --quiet "refs/heads/$BASE" >/dev/null \

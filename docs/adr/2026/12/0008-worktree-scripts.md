@@ -3,7 +3,7 @@
 # 0008. Worktree Scripts
 
 - **Date:** 2026-12-21
-- **Status:** Accepted
+- **Status:** Accepted; the worktree location is superseded by [ADR 0024](0024-worktrees-in-claude-directory.md)
 - **Decided by:** the developer, 2026-12-21 (every worktree strictly in `.worktrees/`; scripts after the pattern of another project's `.docker/dev/bin/`; create and remove scripts now, the run script later)
 - **Related work:** Beads `strateg-export-products-6vt.8` (epic `strateg-export-products-6vt`), follow-up `strateg-export-products-6vt.9`; [ADR 0005](0005-subagent-orchestration-bindings.md)
 

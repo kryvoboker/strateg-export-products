@@ -13,7 +13,7 @@ Durable decision history. Path pattern: `docs/adr/<YYYY>/<MM>/<NNNN>-<short-titl
 | [0005](2026/12/0005-subagent-orchestration-bindings.md)             | 2026-12-14 | Accepted | Subagent orchestration bindings and per-slot agent environment |
 | [0006](2026/12/0006-isolated-phpunit-environment.md)                | 2026-12-14 | Accepted | PHPUnit runs in a forced in-memory environment behind a fail-fast guard |
 | [0007](2026/12/0007-redis-cache-and-lock-store.md)                  | 2026-12-14 | Accepted | Redis as the dev cache and lock store, without persistence |
-| [0008](2026/12/0008-worktree-scripts.md)                            | 2026-12-21 | Accepted | Worktree scripts; every worktree in `.worktrees/` |
+| [0008](2026/12/0008-worktree-scripts.md)                            | 2026-12-21 | Accepted; location superseded by 0024 | Worktree scripts; every worktree in `.worktrees/` |
 | [0009](2026/12/0009-mailpit-dev-mail.md)                            | 2026-12-21 | Accepted | Mailpit as the dev mail catcher, no relay, no persistence |
 | [0010](2026/12/0010-agent-network.md)                               | 2026-12-23 | Accepted | Internal agent network without internet or host access |
 | [0011](2026/12/0011-agent-container-script.md)                      | 2026-12-23 | Accepted | `worktree-run.sh`: one PHP command in the slot agent container |
@@ -29,6 +29,7 @@ Durable decision history. Path pattern: `docs/adr/<YYYY>/<MM>/<NNNN>-<short-titl
 | [0021](2026/12/0021-restore-sends-shop-snapshot.md)                 | 2026-12-23 | Accepted | A restore sends the shop's own snapshot text and checksum, not the local product |
 | [0022](2026/12/0022-several-backups-per-product-and-shop.md)        | 2026-12-24 | Accepted | A product keeps several backups per shop; the model limit replaces the unique index |
 | [0023](2026/12/0023-single-owner-per-topic.md)                      | 2026-12-24 | Accepted | One owning document per topic; self-contained skills |
+| [0024](2026/12/0024-worktrees-in-claude-directory.md)              | 2026-12-25 | Accepted | Every agent worktree in `.claude/worktrees/` |
 
 ## See Also
 
