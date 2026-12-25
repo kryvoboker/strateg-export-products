@@ -3,7 +3,7 @@
 # 0025. Slice Worktrees Without Questions
 
 - **Date:** 2026-12-25
-- **Status:** Accepted
+- **Status:** Accepted; the slice folder and slot databases are superseded by [ADR 0031](0031-own-services-per-worktree.md)
 - **Decided by:** the developer, 2026-12-25 (agents work without asking; temporary files belong in `playground/`)
 - **Supersedes:** the slice folder location in [ADR 0024](0024-worktrees-in-claude-directory.md), and the rule of [ADR 0008](0008-worktree-scripts.md) that the developer runs the create and remove scripts
 - **Related work:** Beads `strateg-export-products-44f`

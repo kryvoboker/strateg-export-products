@@ -25,6 +25,8 @@ Run inside the PHP container:
 
     docker compose -f .docker/dev/docker-compose.yml exec -T dev-strateg-export-products-php-fpm php artisan test --compact
 
+In an agent worktree use `worktree-run.sh <name> test ...` instead ([Setup](setup/README.md#worktrees)): the container above runs the code of the main checkout.
+
 Narrow the run with `--filter=<TestName>` or a file path. Run the smallest relevant test first.
 
 ## Static Analysis

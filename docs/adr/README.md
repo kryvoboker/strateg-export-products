@@ -10,13 +10,13 @@ Durable decision history. Path pattern: `docs/adr/<YYYY>/<MM>/<NNNN>-<short-titl
 | [0002](2026/10/0002-cache-only-shop-language-data.md)                 | 2026-10-27 | Accepted | Cache shop-language option rows as scalar arrays |
 | [0003](2026/10/0003-recover-stale-product-export-status.md)            | 2026-10-28 | Accepted | Recover stale product export states without automatic retries |
 | [0004](2026/12/0004-local-agent-files-and-root-playground.md)        | 2026-12-11 | Accepted | Local-only agent files, root playground, no AI Factory paths |
-| [0005](2026/12/0005-subagent-orchestration-bindings.md)             | 2026-12-14 | Accepted | Subagent orchestration bindings and per-slot agent environment |
+| [0005](2026/12/0005-subagent-orchestration-bindings.md)             | 2026-12-14 | Accepted; slots superseded by 0031 | Subagent orchestration bindings and per-slot agent environment |
 | [0006](2026/12/0006-isolated-phpunit-environment.md)                | 2026-12-14 | Accepted | PHPUnit runs in a forced in-memory environment behind a fail-fast guard |
 | [0007](2026/12/0007-redis-cache-and-lock-store.md)                  | 2026-12-14 | Accepted | Redis as the dev cache and lock store, without persistence |
 | [0008](2026/12/0008-worktree-scripts.md)                            | 2026-12-21 | Accepted; location superseded by 0024 | Worktree scripts; every worktree in `.worktrees/` |
 | [0009](2026/12/0009-mailpit-dev-mail.md)                            | 2026-12-21 | Accepted | Mailpit as the dev mail catcher, no relay, no persistence |
 | [0010](2026/12/0010-agent-network.md)                               | 2026-12-23 | Accepted | Internal agent network without internet or host access |
-| [0011](2026/12/0011-agent-container-script.md)                      | 2026-12-23 | Accepted | `worktree-run.sh`: one PHP command in the slot agent container |
+| [0011](2026/12/0011-agent-container-script.md)                      | 2026-12-23 | Accepted; slots superseded by 0031 | `worktree-run.sh`: one PHP command in the slot agent container |
 | [0012](2026/12/0012-agent-commit-script.md)                         | 2026-12-23 | Accepted | `worktree-commit.sh`: agents commit named files on the slice branch |
 | [0013](2026/12/0013-block-sdk-clients-in-tests.md)                  | 2026-12-23 | Accepted | `Tests\TestCase` blocks unfaked OpenAI, Google Sheets and Telegram calls |
 | [0014](2026/12/0014-private-batch-error-files.md)                   | 2026-12-23 | Accepted | Private batch error files, downloaded in the admin panel |
@@ -30,12 +30,13 @@ Durable decision history. Path pattern: `docs/adr/<YYYY>/<MM>/<NNNN>-<short-titl
 | [0022](2026/12/0022-several-backups-per-product-and-shop.md)        | 2026-12-24 | Accepted | A product keeps several backups per shop; the model limit replaces the unique index |
 | [0023](2026/12/0023-single-owner-per-topic.md)                      | 2026-12-24 | Accepted | One owning document per topic; self-contained skills |
 | [0024](2026/12/0024-worktrees-in-claude-directory.md)              | 2026-12-25 | Accepted; slice folder superseded by 0025 | Every agent worktree in `.claude/worktrees/` |
-| [0025](2026/12/0025-silent-slice-worktrees.md)                     | 2026-12-25 | Accepted | Slice folders in `playground/worktrees/`; agents manage slices without questions |
+| [0025](2026/12/0025-silent-slice-worktrees.md)                     | 2026-12-25 | Accepted; slice folder superseded by 0031 | Slice folders in `playground/worktrees/`; agents manage slices without questions |
 | [0026](2026/12/0026-false-cell-in-is-active.md)                    | 2026-12-25 | Accepted | A boolean `FALSE` in `Is Active` deactivates the product |
 | [0027](2026/12/0027-keep-rows-without-language-on-save.md)        | 2026-12-25 | Accepted | Saving an unbound product keeps its rows without a language |
 | [0028](2026/12/0028-show-data-without-language-in-default-tab.md) | 2026-12-25 | Accepted | Data without a language is shown in the default language of the chosen shop |
 | [0029](2026/12/0029-file-row-acts-on-named-shop.md)               | 2026-12-25 | Accepted | A file row with `Product Id` and `Shop Id` acts only on that shop or fails |
 | [0030](2026/12/0030-isolate-failed-file-rows.md)                  | 2026-12-25 | Accepted | A failed file row leaves no changes and does not fail the other rows |
+| [0031](2026/12/0031-own-services-per-worktree.md)               | 2026-12-25 | Accepted | Every worktree has its own PostgreSQL, Redis, files and browser address |
 
 ## See Also
 

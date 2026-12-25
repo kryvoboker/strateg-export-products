@@ -1,57 +1,88 @@
 #!/usr/bin/env bash
-# Runs one PHP command in the one-off agent container of the slice worktree
-# .claude/worktrees/<id> (ADR 0011, docs/orchestration.md "Agent container"). The
-# container is on the internal agent network and carries the label
-# spme.worktree=<id>, so worktree-down.sh stops a leftover one. Its name is
-# spme-agent-<slot>: a slot runs one command at a time.
+# Runs PHP on the code of the worktree .claude/worktrees/<name> in a one-off
+# container (ADR 0011, ADR 0031, docs/setup/README.md "Worktrees"). It is on the
+# internal agent network and uses only the PostgreSQL and Redis of the worktree.
+# All containers carry the label spme.worktree=<name>.
 # The script runs outside the Claude Code sandbox: call it by its absolute path
 # in the main checkout, never the copy in a worktree.
-# Usage: worktree-run.sh <id> <slot 1-7> <test|run> <php arguments...>
-#   worktree-run.sh <id> 1 test vendor/bin/phpunit --filter=FooTest
-#   worktree-run.sh <id> 1 run artisan queue:work --stop-when-empty --tries=1
+# Usage: worktree-run.sh <name> <test|run> <php arguments...>
+#        worktree-run.sh <name> serve
+#   worktree-run.sh <name> test vendor/bin/phpunit --filter=FooTest
+#   worktree-run.sh <name> run artisan queue:work --stop-when-empty --tries=1
+#   serve: starts the site in the background and prints its address for a browser
 set -euo pipefail
-USAGE="usage: worktree-run.sh <id> <slot 1-7> <test|run> <php arguments...>"
-fail() { echo "$1" >&2; exit 2; }
+HERE=$(cd "$(dirname "$0")" && pwd)
+# shellcheck source=worktree-common.sh
+. "$HERE/worktree-common.sh"
+USAGE="usage: worktree-run.sh <name> <test|run> <php arguments...> | <name> serve"
+[ $# -ge 2 ] || fail "$USAGE"
+load_worktree "$1"
+MODE="$2"; shift 2
+case "$MODE" in
+  test) APP_ENV=testing; [ $# -ge 1 ] || fail "$USAGE" ;;
+  run) APP_ENV=local; [ $# -ge 1 ] || fail "$USAGE" ;;
+  serve) APP_ENV=local; [ $# -eq 0 ] || fail "$USAGE" ;;
+  *) fail "$USAGE" ;;
+esac
+require_worktree
+[ -e "$WT/app-code/app/vendor/CACHEDIR.TAG" ] && [ ! -L "$WT/app-code/app/vendor" ] \
+  || fail "the worktree is not prepared: run $ROOT/.docker/dev/bin/worktree-up.sh $NAME"
+docker version >/dev/null # its error says why Docker cannot be reached
+[ "$(container_state "$DB_HOST")" = "running healthy" ] && [ "$(container_state "$REDIS_HOST")" != gone ] \
+  || fail "the database or Redis does not run: run $ROOT/.docker/dev/bin/worktree-up.sh $NAME"
 
-[ $# -ge 4 ] || fail "$USAGE"
-ROOT=$(dirname "$(git -C "$(dirname "$0")" rev-parse --path-format=absolute --git-common-dir)")
-ID="$1"; SLOT="$2"; MODE="$3"; shift 3
-[[ "$ID" =~ ^[a-z0-9][a-z0-9.-]*$ && "$ID" != *..* ]] \
-  || fail "id must be lowercase letters, digits, dots and dashes (a Beads id)"
-[[ "$SLOT" =~ ^[1-7]$ ]] || fail "slot must be 1 to 7"
-[[ "$MODE" == test || "$MODE" == run ]] || fail "$USAGE"
+APP_URL=http://dev.strateg-export-products.com
+WEB="$PREFIX-web"
+PROXY="$PREFIX-proxy"
+SAFE=(--rm --user "$(id -u):$(id -g)" --label "$LABEL" --cap-drop ALL
+  --security-opt no-new-privileges:true)
 
-WT="$ROOT/.claude/worktrees/$ID"
-WORK="$ROOT/playground/worktrees/$ID"
-AGENTS_ENV="$ROOT/.docker/dev/env/agents"
-APP=/var/webroot/sites/export-products.strateg.ua
-NET=strateg-export-agents-net
+if [ "$MODE" = serve ]; then
+  [ "$(container_state "$PROXY")" = gone ] && [ "$(container_state "$WEB")" = gone ] \
+    || fail "the site already runs: docker port $PROXY; stop it with docker stop $PROXY $WEB"
+  # A container on the internal network cannot publish a port. This proxy only
+  # passes connections to the site, so PHP itself still has no way out.
+  docker run "${SAFE[@]}" -d --name "$PROXY" \
+    --network dev-strateg-export-products-net --network "$NET" -p 127.0.0.1::8080 \
+    --entrypoint nginx dev-strateg-export-products-nginx:1.0-alpine-slim -c /dev/null -g \
+    "daemon off; pid /tmp/nginx.pid; error_log stderr; events {} stream { resolver 127.0.0.11; server { listen 8080; set \$site $WEB:8000; proxy_pass \$site; } }" \
+    >/dev/null
+  APP_URL="http://$(docker port "$PROXY" 8080/tcp | head -n 1)"
+fi
 
-git -C "$ROOT" worktree list --porcelain | grep -qxF "worktree $WT" \
-  || fail "no registered worktree $WT"
-for file in "$AGENTS_ENV/agent-db.env" "$AGENTS_ENV/agent-redis-$SLOT.env" "$WORK/$MODE.env"; do
-  [ -f "$file" ] || fail "missing env file $file"
-done
-[ -d "$WORK/storage" ] || fail "missing storage folder $WORK/storage"
-# Agents write in these two folders: a link there would mount or read a path outside them.
-for path in "$WT/app-code/app" "$WORK/$MODE.env" "$WORK/storage"; do
-  [ "$(readlink -f "$path")" = "$path" ] || fail "$path must not be or go through a link"
-done
-grep -qxF "DB_DATABASE=spme_agent_$SLOT" "$WORK/$MODE.env" \
-  || fail "$WORK/$MODE.env is not for slot $SLOT (DB_DATABASE=spme_agent_$SLOT)"
-docker network inspect "$NET" >/dev/null 2>&1 \
-  || fail "network $NET is missing: create it as docs/setup/README.md says"
-# Mount point of the shared vendor/ (git-ignored); docker would create it as root.
-mkdir -p "$WT/app-code/app/vendor"
+# Settings of app-code/app/.env that change behaviour, without its secrets. The
+# worktree has no .env; the keys to the outside are blank in case one appears.
+APP_KEY="base64:$(printf %s "$NAME" | openssl dgst -sha256 -binary | base64)"
+SETTINGS=(
+  APP_ENV="$APP_ENV" APP_KEY="$APP_KEY" APP_DEBUG=true APP_URL="$APP_URL"
+  APP_LOCALE=uk "APP_ALLOWED_LOCALES=en,uk" APP_TIMEZONE=Europe/Kyiv
+  "ALLOWED_OPENCART_PROJECTS_TYPES=opencart 3,opencart 4"
+  FILESYSTEM_DISK=public LOG_STACK=daily SHEETS_PATH=sheets
+  DEFAULT_PRODUCT_NO_IMAGE_PATH=images/no-image.png
+  NEW_STORAGE_PATH="$APP/storage" NEW_PUBLIC_PATH="$APP/httpdocs"
+  DB_CONNECTION=pgsql DB_HOST="$DB_HOST" DB_PORT=5432 DB_PREFIX=spme_
+  DB_DATABASE=worktree DB_USERNAME=worktree DB_PASSWORD="$DB_HOST"
+  CACHE_STORE=redis REDIS_HOST="$REDIS_HOST" REDIS_PORT=6379 REDIS_PASSWORD="$REDIS_HOST"
+  QUEUE_CONNECTION=database SESSION_DRIVER=database
+  MAIL_MAILER=smtp MAIL_HOST=dev-strateg-export-products-mailpit MAIL_PORT=1025
+  MAIL_FROM_ADDRESS="$NAME@agents.test"
+  AI_TRANSLATION_ENABLED=false OPEN_AI_API_KEY= GOOGLE_DEVELOPER_KEY=
+  MONOLOG_TELEGRAM_BOT_API_KEY= LOG_SLACK_WEBHOOK_URL=
+)
+PHP=(docker run "${SAFE[@]}" --init --network "$NET" --entrypoint php)
+for setting in "${SETTINGS[@]}"; do PHP+=(-e "$setting"); done
+PHP+=(
+  -v "$ROOT/.docker/dev/php/php.ini:/usr/local/etc/php/php.ini:ro"
+  -v "$WT/app-code/app:$APP/app"
+  -v "$WT/app-code/httpdocs:$APP/httpdocs"
+  -v "$WT/app-code/storage:$APP/storage"
+)
+IMAGE=(dev-strateg-export-products-php-fpm:1.0 -d memory_limit=1G)
 
-exec docker run --rm --init --network "$NET" --name "spme-agent-$SLOT" \
-  --label "spme.worktree=$ID" --entrypoint php \
-  --env-file "$AGENTS_ENV/agent-db.env" \
-  --env-file "$AGENTS_ENV/agent-redis-$SLOT.env" \
-  --env-file "$WORK/$MODE.env" \
-  -v "$ROOT/.docker/dev/php/php.ini:/usr/local/etc/php/php.ini:ro" \
-  -v "$WT/app-code/app:$APP/app" \
-  -v "$ROOT/app-code/app/vendor:$APP/app/vendor:ro" \
-  -v "$ROOT/app-code/httpdocs:$APP/httpdocs:ro" \
-  -v "$WORK/storage:$APP/storage" \
-  dev-strateg-export-products-php-fpm:1.0 -d memory_limit=1G "$@"
+[ "$MODE" = serve ] || exec "${PHP[@]}" --name "$PREFIX-$MODE-$$" "${IMAGE[@]}" "$@"
+
+"${PHP[@]}" -d --name "$WEB" -e PHP_CLI_SERVER_WORKERS=4 -w "$APP/httpdocs" "${IMAGE[@]}" \
+  -S 0.0.0.0:8000 ../app/vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php \
+  >/dev/null || { docker stop "$PROXY" >/dev/null; exit 1; }
+echo "site: $APP_URL/opa-chirik"
+echo "stop: docker stop $PROXY $WEB"

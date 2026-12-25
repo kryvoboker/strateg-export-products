@@ -36,6 +36,28 @@ Run application commands inside the PHP container:
 
     docker compose -f .docker/dev/docker-compose.yml exec -T dev-strateg-export-products-php-fpm <command>
 
+## Worktrees
+
+Every agent task has its own git worktree in `.claude/worktrees/<name>`. The running containers mount the main checkout, so code of a worktree is run and tested only with these scripts ([ADR 0031](../adr/2026/12/0031-own-services-per-worktree.md)). Call them by the absolute path in the main checkout, as one bare command:
+
+    <root>/.docker/dev/bin/worktree-up.sh <name>
+    <root>/.docker/dev/bin/worktree-run.sh <name> test vendor/bin/phpunit --no-progress --colors=never
+    <root>/.docker/dev/bin/worktree-run.sh <name> run artisan migrate --force
+    <root>/.docker/dev/bin/worktree-run.sh <name> serve
+
+| Script | What it does |
+|---|---|
+| `worktree-up.sh <name>` | Copies `vendor/` and the built assets into the worktree and starts its services. Safe to repeat |
+| `worktree-db.sh <name>` | Starts only the services: PostgreSQL with a fresh copy of the development database, and Redis. `worktree-up.sh` calls it |
+| `worktree-run.sh <name> <test\|run> <command>` | Runs one `php` command on the code of the worktree. `test` sets `APP_ENV=testing`, `run` sets `APP_ENV=local` |
+| `worktree-run.sh <name> serve` | Starts the site and prints its address on a free port of `127.0.0.1` and the command that stops it |
+
+- **Isolation.** Database, Redis, queue and storage belong to the worktree; its login does not work on the development servers. The network has no internet. Mail goes to Mailpit, sent from `<name>@agents.test`. The local test shop `dev.strateg.ua` is reachable ([rules](../orchestration.md#rules-for-the-shared-test-shop)).
+- **Reset the data:** stop both containers and run `worktree-up.sh <name>` again.
+- **After a change of `composer.lock` or the built assets** in the main checkout, an existing worktree keeps its old copy.
+- **Clean up**, before `agent worktree-remove <name>`: `docker stop spme-wt-<name>-db spme-wt-<name>-redis` (a dot in the name becomes `_`), and the site when it runs. `docker ps --filter label=spme.worktree=<name>` shows what is left.
+- The scripts need Docker, so they run outside the Claude Code sandbox: the developer excludes them in `.claude/settings.local.json` by their absolute paths only.
+
 ## Tool Health Gate
 
 The shared agent rules (`~/.agents/AGENTS.md`) say when to run these checks and what to do when one fails; the work sequence, Beads and git rules are there too.

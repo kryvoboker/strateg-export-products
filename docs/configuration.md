@@ -48,7 +48,7 @@ The dev stack keeps cache entries and locks (shop session-token lock, product-fa
 | `REDIS_DB` | `0` | Locks (the `redis` store's lock connection is `default`) |
 | `REDIS_CACHE_DB` | `1` | Cache entries; `cache:clear` flushes only this database |
 
-Databases `2`–`15` belong to agent slots ([Orchestration](orchestration.md)). Redis keeps no data on disk: every restart empties it. Switching the store follows [Deployment](deployment.md#redis-cache-and-lock-store).
+Agent worktrees have their own Redis ([Setup](setup/README.md#worktrees)). Redis keeps no data on disk: every restart empties it. Switching the store follows [Deployment](deployment.md#redis-cache-and-lock-store).
 
 ## Mail
 

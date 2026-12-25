@@ -3,7 +3,7 @@
 # 0010. Internal Docker Network for Agent Containers
 
 - **Date:** 2026-12-23
-- **Status:** Accepted
+- **Status:** Accepted; the membership of PostgreSQL and Redis is superseded by [ADR 0031](0031-own-services-per-worktree.md)
 - **Decided by:** the developer (internal network without internet egress, ADR 0005, 2026-12-14); the `isolated` gateway mode was added during implementation, 2026-12-23
 - **Related work:** Beads `strateg-export-products-6vt.3` (epic `strateg-export-products-6vt`); [ADR 0005](0005-subagent-orchestration-bindings.md), [ADR 0009](0009-mailpit-dev-mail.md)
 

@@ -3,7 +3,7 @@
 # 0011. Agent Container Script
 
 - **Date:** 2026-12-23
-- **Status:** Accepted
+- **Status:** Accepted; the slots and slot env files are superseded by [ADR 0031](0031-own-services-per-worktree.md)
 - **Decided by:** the developer, 2026-12-21 (a run script after the pattern of another project's `.docker/dev/bin/`, as a follow-up of ADR 0008)
 - **Related work:** Beads `strateg-export-products-6vt.9` (epic `strateg-export-products-6vt`); [ADR 0005](0005-subagent-orchestration-bindings.md), [ADR 0008](0008-worktree-scripts.md), [ADR 0010](0010-agent-network.md)
 
