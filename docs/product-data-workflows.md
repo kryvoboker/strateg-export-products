@@ -138,7 +138,7 @@ A retry of failed exports follows one rule for batches, selected items and one i
 - An item with an unknown result is skipped, unless the user confirms in the dialog that the shop was checked. Inspect the item error and the shop first: a repeated export can overwrite changes made there.
 - The message shows how many items were found, queued and skipped for each reason. It is a warning when nothing was queued.
 
-An import row with mismatched attribute pairs fails on its own: the batch ends `partial_failed`, or `failed` when every row failed. Any other row exception stops the whole import.
+An import row that ends with an error fails on its own with its message, and the import goes on with the next row ([ADR 0036](adr/2026/12/0036-isolate-failed-import-rows.md)): the batch ends `partial_failed`, or `failed` when every row failed. A row with mismatched attribute pairs keeps its product without these attributes; after any other error nothing of the row is stored. An error of the whole source, such as a missing file or sheet, still fails the batch.
 
 Use the batch counters and item records as the operational source of truth. Check `options.last_error`, `options.error_log_path`, and the error log when a batch is partially or fully failed. A signed-in user downloads the error log in the admin panel, from the batch page or from the error log column of the batch list; it has no public address.
 

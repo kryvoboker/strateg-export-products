@@ -1036,9 +1036,10 @@ class ProcessProductImportBatchJob implements ShouldQueue
 
     /**
      * One transaction for the whole row, so a stop leaves no incomplete product.
-     * Returns false when the product is stored without its mismatched attributes.
+     * Returns false when the row failed: after an unexpected error nothing of it is stored,
+     * with mismatched attributes the product is stored without them.
      *
-     * @throws Throwable
+     * @throws Throwable when the failure itself cannot be saved
      */
     private function importItem(ProductImportItem $item): bool
     {
@@ -1069,12 +1070,24 @@ class ProcessProductImportBatchJob implements ShouldQueue
                 return true;
             });
         } catch (Throwable $exception) {
+            $this->forgetCatalogEntityIds();
             // The rolled back result is still in the model, and it would be saved again.
             $item->refresh();
             $this->markItemFailed($item, $exception);
 
-            throw $exception;
+            return false;
         }
+    }
+
+    /**
+     * A rollback also removes the entities that the row created, so a later row must not use their IDs.
+     */
+    private function forgetCatalogEntityIds(): void
+    {
+        $this->category_id_cache_by_path     = [];
+        $this->attribute_id_cache_by_path    = [];
+        $this->manufacturer_id_cache_by_name = [];
+        $this->brand_id_cache_by_name        = [];
     }
 
     private function markItemFailed(ProductImportItem $item, Throwable $exception): void

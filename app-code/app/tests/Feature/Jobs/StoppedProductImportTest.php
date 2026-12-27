@@ -6,9 +6,12 @@ namespace Tests\Feature\Jobs;
 
 use App\Enums\Product\Import\ProductImportBatchesSourceTypeEnum;
 use App\Jobs\ProcessProductImportBatchJob;
+use App\Models\Categories\CategoryProduct;
 use App\Models\Products\Imports\ProductImportBatch;
 use App\Models\Products\Imports\ProductImportItem;
 use App\Models\Products\Product;
+use App\Models\Products\ProductToAttribute;
+use App\Models\Products\ProductToManufacturerBrand;
 use App\Models\Shops\Shop;
 use App\Models\Users\User;
 use Illuminate\Database\Events\QueryExecuted;
@@ -17,6 +20,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use RuntimeException;
@@ -143,6 +147,61 @@ class StoppedProductImportTest extends TestCase
         self::assertNull($item->getPayloadValue('product.product_id'));
     }
 
+    public function test_an_unexpected_error_in_one_row_does_not_stop_the_other_rows(): void
+    {
+        $this->failRowsOfModels('MODEL-2');
+
+        $batch = $this->runImport(3);
+
+        self::assertSame(['successed', 'failed', 'successed'], $this->rowStatuses($batch));
+        self::assertSame(['MODEL-1', 'MODEL-3'], Product::query()->orderBy('id')->pluck('model')->all());
+        $failed_item = ProductImportItem::query()->where('status', 'failed')->sole();
+        self::assertSame('MODEL-2 is not saved', $failed_item->error_message);
+        self::assertNull($failed_item->product_id);
+        self::assertNotNull($failed_item->processed_at);
+
+        self::assertSame('partial_failed', $batch->status);
+        self::assertSame(3, (int) $batch->total_items);
+        self::assertSame(1, (int) $batch->failed_items);
+        self::assertSame('MODEL-2 is not saved', $batch->getOption('last_error'));
+        $content = (string) Storage::disk('local')->get((string) $batch->getErrorLogPath());
+        self::assertStringContainsString('failed_rows: 1', $content);
+        self::assertStringContainsString('row=3 source=' . self::SOURCE_PATH . ' message=MODEL-2 is not saved', $content);
+    }
+
+    public function test_an_unexpected_error_in_every_row_fails_each_row_with_its_own_message(): void
+    {
+        $this->failRowsOfModels('MODEL-1', 'MODEL-2', 'MODEL-3');
+
+        $batch = $this->runImport(3);
+
+        self::assertSame(['failed', 'failed', 'failed'], $this->rowStatuses($batch));
+        self::assertSame(
+            ['MODEL-1 is not saved', 'MODEL-2 is not saved', 'MODEL-3 is not saved'],
+            ProductImportItem::query()->orderBy('id')->pluck('error_message')->all(),
+        );
+        self::assertSame(0, Product::query()->count());
+        self::assertSame('failed', $batch->status);
+        self::assertSame(3, (int) $batch->failed_items);
+        $content = (string) Storage::disk('local')->get((string) $batch->getErrorLogPath());
+        self::assertStringContainsString('failed_rows: 3', $content);
+    }
+
+    public function test_a_row_after_a_failed_row_gets_the_new_catalog_entities_of_both(): void
+    {
+        $this->failRowsOfModels('MODEL-1');
+
+        $batch = $this->runImport(2, true);
+
+        self::assertSame(['failed', 'successed'], $this->rowStatuses($batch));
+        $product_id = Product::query()->sole()->id;
+        $links      = ProductToManufacturerBrand::query()->where('product_id', $product_id)->sole();
+        self::assertSame(['New category'], $this->descriptionNames('category', CategoryProduct::getUniqueCategoryIdsByProductId($product_id)));
+        self::assertSame(['New attribute'], $this->descriptionNames('attribute', ProductToAttribute::getUniqueAttributeIdsByProductId($product_id)));
+        self::assertSame(['New manufacturer'], $this->descriptionNames('manufacturer', [$links->manufacturer_id]));
+        self::assertSame(['New brand'], $this->descriptionNames('brand', [$links->brand_id]));
+    }
+
     public function test_a_row_is_stored_together_with_its_queued_binding(): void
     {
         config(['queue.default' => 'database']);
@@ -172,6 +231,38 @@ class StoppedProductImportTest extends TestCase
         self::assertSame('completed', $batch->status);
         self::assertSame(['successed', 'successed'], $this->rowStatuses($batch));
         self::assertSame(2, Product::query()->count());
+    }
+
+    /**
+     * The error comes last in the transaction of a row, after its product and catalog entities were created.
+     */
+    private function failRowsOfModels(string ...$models): void
+    {
+        ProductImportItem::updating(static function (ProductImportItem $item) use ($models): void {
+            $model = string_value($item->getPayloadValue('product.model'));
+
+            if ($item->status === 'successed' && in_array($model, $models, true)) {
+                throw new RuntimeException($model . ' is not saved');
+            }
+        });
+    }
+
+    /**
+     * Only names of entities that exist themselves.
+     *
+     * @param  array<mixed> $ids
+     * @return array<mixed>
+     */
+    private function descriptionNames(string $entity, array $ids): array
+    {
+        $table        = Str::plural($entity);
+        $descriptions = $entity . '_descriptions';
+
+        return DB::table($table)
+            ->join($descriptions, $descriptions . '.' . $entity . '_id', '=', $table . '.id')
+            ->whereIn($table . '.id', $ids)
+            ->pluck($descriptions . '.name')
+            ->all();
     }
 
     private function assertRowLeftNoProduct(): void
@@ -256,7 +347,7 @@ class StoppedProductImportTest extends TestCase
         return $batch;
     }
 
-    private function runImport(int $rows): ProductImportBatch
+    private function runImport(int $rows, bool $with_new_catalog_entities = false): ProductImportBatch
     {
         $shop_id = Shop::query()->create([
             'name'      => 'Shop',
@@ -265,13 +356,16 @@ class StoppedProductImportTest extends TestCase
             'is_active' => true,
         ])->id;
         $indexes = range(1, $rows);
+        // The same new entities in every row.
+        $entity_rows = $with_new_catalog_entities ? $rows : 0;
+        $links       = $with_new_catalog_entities ? ['New manufacturer', 'New brand'] : ['', ''];
 
         $this->saveSourceFile([
-            'Product'           => [['Model', 'Shop Id'], ...array_map(static fn (int $index): array => ['MODEL-' . $index, $shop_id], $indexes)],
+            'Product'           => [['Model', 'Shop Id', 'Manufacturer', 'Brand'], ...array_map(static fn (int $index): array => ['MODEL-' . $index, $shop_id, ...$links], $indexes)],
             'Description'       => [['Name'], ...array_map(static fn (int $index): array => ['Name ' . $index], $indexes)],
             'Image'             => [['Image'], ...array_map(static fn (int $index): array => ['image-' . $index . '.jpg'], $indexes)],
-            'Product Category'  => [['Category Name']],
-            'Product Attribute' => [['Attribute Name', 'Attribute Text']],
+            'Product Category'  => [['Category Name'], ...array_fill(0, $entity_rows, ['New category'])],
+            'Product Attribute' => [['Attribute Name', 'Attribute Text'], ...array_fill(0, $entity_rows, ['New attribute', 'Text'])],
             'Seo Url'           => [['Keyword']],
             'Special'           => [['Price']],
             'Discount'          => [['Price']],
