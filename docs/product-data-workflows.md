@@ -103,6 +103,11 @@ A remote restore returns the snapshot of the shop unchanged ([ADR 0021](adr/2026
 
 The result of a remote restore batch follows from its items ([ADR 0032](adr/2026/12/0032-restore-batch-result-from-items.md)): completed when all succeeded, failed when none succeeded or there are no items, partly failed otherwise. Items that cannot be restored, for example without a backup, or cannot be queued fail during the preparation and count at once.
 
+A restore that was stopped by the worker timeout or by the loss of its worker ends as failed ([ADR 0034](adr/2026/12/0034-finish-stopped-restores.md)):
+
+- A stopped item says that the result in the shop is unknown. It is not sent again by itself and its backup stays available. Check the product in the shop before a new restore.
+- When the preparation of a batch was stopped, every product that was not prepared gets a failed item with that message. Items that are already queued continue.
+
 ## Status and audit behavior
 
 | Layer                      | Typical states                                                           | Stored in         |

@@ -17,7 +17,9 @@ use App\Models\Shops\Shop;
 use App\Supports\Services\Products\ProductBackupRestoreService;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Queue\Events\JobQueued;
 use Illuminate\Queue\Events\JobQueueing;
+use Illuminate\Queue\TimeoutExceededException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
@@ -25,6 +27,7 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use PDOException;
+use RuntimeException;
 use Tests\TestCase;
 
 class ProcessCatalogProductRestoreBatchJobTest extends TestCase
@@ -313,6 +316,141 @@ class ProcessCatalogProductRestoreBatchJobTest extends TestCase
         (new ProcessCatalogProductRestoreItemJob(2))->handle(app(ProductBackupRestoreService::class));
 
         $this->assertBatchResult($batch, ProductUpdateBatchesStatusEnum::PARTIAL_FAILED, total: 2, processed: 2, failed: 1);
+    }
+
+    public function test_a_preparation_stopped_in_the_middle_reports_the_missing_products(): void
+    {
+        config(['queue.default' => 'database']);
+        Http::fake(['shop.example.test/api/restore' => Http::response(['status' => 'ok'])]);
+        $batch       = $this->createBatch();
+        $shop        = $this->createShop();
+        $product_ids = [
+            $this->createProduct($shop, 111, with_backup: true),
+            $this->createProduct($shop, 222, with_backup: true),
+            $this->createProduct($shop, 333, with_backup: true),
+        ];
+        $this->prepareBatch($batch, [$product_ids[0]], $shop);
+
+        // A selected product that no longer exists gets no item, as in a preparation that was not stopped.
+        $this->stopPreparation($batch, [...$product_ids, 404], [(int) $shop->id]);
+
+        $this->assertBatchResult($batch, ProductUpdateBatchesStatusEnum::PROCESSING, total: 3, processed: 2, failed: 2);
+        $stopped_items = ProductUpdateItem::query()->where('status', ProductUpdateItemsStatusEnum::FAILED->value)->orderBy('id')->get();
+        self::assertSame([$product_ids[1], $product_ids[2]], $stopped_items->pluck('product_id')->all());
+        foreach ($stopped_items as $item) {
+            self::assertStringContainsString('preparation was stopped', (string) $item->error_message);
+            self::assertNotNull($item->processed_at);
+            self::assertSame((int) $shop->id, $item->getPayloadValue('shop_id'));
+        }
+
+        (new ProcessCatalogProductRestoreItemJob(1))->handle(app(ProductBackupRestoreService::class));
+
+        $this->assertBatchResult($batch, ProductUpdateBatchesStatusEnum::PARTIAL_FAILED, total: 3, processed: 3, failed: 2);
+    }
+
+    public function test_a_preparation_stopped_before_the_first_item_fails_every_product_and_shop(): void
+    {
+        $batch       = $this->createBatch();
+        $shops       = [$this->createShop(), $this->createShop()];
+        $product_ids = [$this->createProduct($shops[0], 111), $this->createProduct($shops[0], 222)];
+
+        $this->stopPreparation($batch, $product_ids, [(int) $shops[0]->id, (int) $shops[1]->id]);
+
+        $this->assertBatchResult($batch, ProductUpdateBatchesStatusEnum::FAILED, total: 4, processed: 4, failed: 4);
+        self::assertCount(4, ProductUpdateItem::query()->get()->unique(
+            static fn (ProductUpdateItem $item): string => $item->product_id . ':' . json_encode($item->getPayloadValue('shop_id')),
+        ));
+    }
+
+    public function test_a_preparation_stopped_after_the_last_item_adds_nothing(): void
+    {
+        config(['queue.default' => 'sync']);
+        Http::fake(['shop.example.test/api/restore' => Http::response(['status' => 'ok'])]);
+        $batch       = $this->createBatch();
+        $shop        = $this->createShop();
+        $product_ids = [$this->createProduct($shop, 111, with_backup: true)];
+        $this->prepareBatch($batch, $product_ids, $shop);
+        $batch->update(['status' => ProductUpdateBatchesStatusEnum::PROCESSING->value, 'finished_at' => null]);
+
+        $this->stopPreparation($batch, $product_ids, [(int) $shop->id]);
+
+        $this->assertBatchResult($batch, ProductUpdateBatchesStatusEnum::COMPLETED, total: 1, processed: 1, failed: 0);
+    }
+
+    public function test_the_number_of_reads_after_a_stop_does_not_depend_on_the_number_of_products(): void
+    {
+        $shop        = $this->createShop();
+        $product_ids = array_map(fn (int $external_id): int => $this->createProduct($shop, $external_id), range(1, 5));
+
+        self::assertSame(
+            $this->countReadsAfterStop([$product_ids[0]], $shop),
+            $this->countReadsAfterStop($product_ids, $shop),
+        );
+    }
+
+    public function test_an_item_is_committed_only_together_with_its_job(): void
+    {
+        config(['queue.default' => 'database']);
+        $batch      = $this->createBatch();
+        $shop       = $this->createShop();
+        $product_id = $this->createProduct($shop, 111, with_backup: true);
+        // A stopped worker leaves what was committed, so the item and its job must share one open transaction.
+        $transaction_levels = [];
+        Event::listen([JobQueueing::class, JobQueued::class], static function () use (&$transaction_levels): void {
+            $transaction_levels[] = DB::transactionLevel();
+        });
+        ProductUpdateItem::created(static function () use (&$transaction_levels): void {
+            $transaction_levels[] = DB::transactionLevel();
+        });
+
+        $this->prepareBatch($batch, [$product_id], $shop);
+
+        self::assertSame([1, 1, 1], $transaction_levels);
+        self::assertSame(0, DB::transactionLevel());
+        self::assertSame(1, DB::table('jobs')->count());
+    }
+
+    public function test_an_item_that_cannot_be_created_is_not_reported_as_not_queued(): void
+    {
+        config(['queue.default' => 'database']);
+        ProductUpdateItem::creating(static fn () => throw new RuntimeException('Item is not saved'));
+        $batch = $this->createBatch();
+        $shop  = $this->createShop();
+
+        $this->prepareBatch($batch, [$this->createProduct($shop, 111, with_backup: true)], $shop);
+
+        self::assertSame(0, ProductUpdateItem::query()->count());
+        self::assertSame(1, $batch->refresh()->options['restore_summary']['errors'] ?? null);
+    }
+
+    /**
+     * @param  list<int>  $product_ids
+     * @param  list<int>  $shop_ids
+     */
+    private function stopPreparation(ProductUpdateBatch $batch, array $product_ids, array $shop_ids): void
+    {
+        (new ProcessCatalogProductRestoreBatchJob((int) $batch->id, $product_ids, $shop_ids, 1))
+            ->failed(new TimeoutExceededException('The job has timed out.'));
+    }
+
+    /**
+     * @param  list<int>  $product_ids
+     */
+    private function countReadsAfterStop(array $product_ids, Shop $shop): int
+    {
+        $batch = $this->createBatch();
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        $this->stopPreparation($batch, $product_ids, [(int) $shop->id]);
+
+        DB::disableQueryLog();
+        $this->assertBatchResult($batch, ProductUpdateBatchesStatusEnum::FAILED, count($product_ids), count($product_ids), count($product_ids));
+
+        return count(array_filter(
+            array_column(DB::getQueryLog(), 'query'),
+            static fn (string $query): bool => str_starts_with($query, 'select'),
+        ));
     }
 
     /**

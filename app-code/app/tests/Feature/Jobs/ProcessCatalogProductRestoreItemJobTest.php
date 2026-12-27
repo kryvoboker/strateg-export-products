@@ -19,8 +19,12 @@ use App\Models\Shops\ShopLanguage;
 use App\Supports\Services\Products\ProductBackupRestoreService;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Client\Request;
+use Illuminate\Queue\TimeoutExceededException;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
+use RuntimeException;
 use Tests\TestCase;
 
 class ProcessCatalogProductRestoreItemJobTest extends TestCase
@@ -303,6 +307,122 @@ class ProcessCatalogProductRestoreItemJobTest extends TestCase
         self::assertNotNull($batch->finished_at);
     }
 
+    public function test_an_item_stopped_by_the_timeout_fails_with_an_unknown_result(): void
+    {
+        [$update_item, $backup, $batch] = $this->createSnapshotRestore('{"tables":{}}');
+        $export_item                    = $this->createPairedExportItem($update_item);
+
+        (new ProcessCatalogProductRestoreItemJob((int) $update_item->id))->failed(new TimeoutExceededException('The job has timed out.'));
+
+        $this->assertStoppedRestore($update_item, $export_item, $backup, $batch);
+    }
+
+    public function test_an_abandoned_item_fails_without_a_second_request(): void
+    {
+        Http::fake();
+        [$update_item, $backup, $batch] = $this->createSnapshotRestore('{"tables":{}}');
+        $export_item                    = $this->createPairedExportItem($update_item);
+        $this->queueAbandonedJob($update_item);
+
+        $this->runWorker();
+
+        Http::assertNothingSent();
+        self::assertSame(0, DB::table('jobs')->count());
+        $this->assertStoppedRestore($update_item, $export_item, $backup, $batch);
+    }
+
+    public function test_an_abandoned_item_keeps_its_saved_result_and_finishes_the_batch(): void
+    {
+        Http::fake();
+        [$update_item, , $batch] = $this->createSnapshotRestore('{"tables":{}}');
+        $export_item             = $this->createPairedExportItem($update_item);
+        $update_item->update(['status' => ProductUpdateItemsStatusEnum::SUCCESSED->value]);
+        $export_item->update(['status' => ProductExportItemsStatusEnum::EXPORTED->value]);
+        $this->queueAbandonedJob($update_item);
+
+        $this->runWorker();
+
+        Http::assertNothingSent();
+        self::assertSame(ProductUpdateItemsStatusEnum::SUCCESSED->value, $update_item->refresh()->status);
+        self::assertNull($update_item->error_message);
+        self::assertSame(ProductExportItemsStatusEnum::EXPORTED->value, $export_item->refresh()->status);
+        self::assertSame(ProductUpdateBatchesStatusEnum::COMPLETED->value, $batch->refresh()->status);
+        self::assertNotNull($batch->finished_at);
+    }
+
+    public function test_a_result_that_cannot_be_saved_leaves_no_half_saved_success(): void
+    {
+        Http::fake(['shop.example.test/api/restore' => Http::response(['product_id' => 555])]);
+        ProductExportItem::updating(static function (ProductExportItem $item): void {
+            if ($item->status === ProductExportItemsStatusEnum::EXPORTED->value) {
+                throw new RuntimeException('Paired row is not saved');
+            }
+        });
+        [$update_item, $backup, $batch] = $this->createSnapshotRestore('{"tables":{}}');
+
+        (new ProcessCatalogProductRestoreItemJob((int) $update_item->id))->handle(app(ProductBackupRestoreService::class));
+
+        $update_item->refresh();
+        self::assertSame(ProductUpdateItemsStatusEnum::FAILED->value, $update_item->status);
+        self::assertSame('Paired row is not saved', $update_item->error_message);
+        self::assertNotNull($update_item->processed_at);
+        self::assertIsArray($update_item->payload);
+        self::assertArrayNotHasKey('response_status', $update_item->payload);
+        self::assertFalse((bool) $backup->refresh()->is_used);
+        $export_item = ProductExportItem::query()->sole();
+        self::assertSame(ProductExportItemsStatusEnum::FAILED->value, $export_item->status);
+        self::assertNotNull($export_item->processed_at);
+        self::assertIsArray($export_item->payload);
+        self::assertArrayNotHasKey('response_status', $export_item->payload);
+        self::assertSame(ProductUpdateBatchesStatusEnum::FAILED->value, $batch->refresh()->status);
+    }
+
+    private function assertStoppedRestore(
+        ProductUpdateItem $update_item,
+        ProductExportItem $export_item,
+        ProductBackups $backup,
+        ProductUpdateBatch $batch,
+    ): void {
+        self::assertSame(ProductUpdateItemsStatusEnum::FAILED->value, $update_item->refresh()->status);
+        self::assertStringContainsString('result in the shop is unknown', (string) $update_item->error_message);
+        self::assertNotNull($update_item->processed_at);
+        self::assertSame(ProductExportItemsStatusEnum::FAILED->value, $export_item->refresh()->status);
+        self::assertSame($update_item->error_message, $export_item->error_message);
+        self::assertNotNull($export_item->processed_at);
+        self::assertFalse((bool) $backup->refresh()->is_used);
+        self::assertSame(ProductUpdateBatchesStatusEnum::FAILED->value, $batch->refresh()->status);
+        self::assertNotNull($batch->finished_at);
+    }
+
+    /**
+     * The row that handle() creates before it sends the request.
+     */
+    private function createPairedExportItem(ProductUpdateItem $update_item): ProductExportItem
+    {
+        return ProductExportItem::query()->create([
+            'batchable_type' => ProductUpdateBatch::class,
+            'batchable_id'   => $update_item->product_update_batch_id,
+            'product_id'     => $update_item->product_id,
+            'payload'        => $update_item->payload,
+            'status'         => ProductExportItemsStatusEnum::PROCESSING->value,
+        ]);
+    }
+
+    /**
+     * A killed worker leaves its job reserved, with the attempt counted.
+     */
+    private function queueAbandonedJob(ProductUpdateItem $update_item): void
+    {
+        config(['queue.default' => 'database', 'queue.failed.driver' => 'null']);
+        ProcessCatalogProductRestoreItemJob::dispatch((int) $update_item->id);
+        DB::table('jobs')->update(['attempts' => 1, 'reserved_at' => now()->subHour()->getTimestamp()]);
+    }
+
+    private function runWorker(): void
+    {
+        Artisan::call('queue:work', ['--stop-when-empty' => true, '--tries' => 1, '--memory' => 1024]);
+    }
+
     /**
      * @return array{ProductUpdateItem, ProductBackups, ProductUpdateBatch}
      */
@@ -363,6 +483,7 @@ class ProcessCatalogProductRestoreItemJobTest extends TestCase
 
     private function recreateSchema(): void
     {
+        Schema::dropIfExists('jobs');
         Schema::dropIfExists('product_backups');
         Schema::dropIfExists('product_export_items');
         Schema::dropIfExists('product_update_items');
@@ -391,6 +512,16 @@ class ProcessCatalogProductRestoreItemJobTest extends TestCase
         Schema::dropIfExists('product_shop');
         Schema::dropIfExists('products');
         Schema::dropIfExists('shops');
+
+        Schema::create('jobs', static function (Blueprint $table): void {
+            $table->id();
+            $table->string('queue')->index();
+            $table->longText('payload');
+            $table->unsignedTinyInteger('attempts');
+            $table->unsignedInteger('reserved_at')->nullable();
+            $table->unsignedInteger('available_at');
+            $table->unsignedInteger('created_at');
+        });
 
         Schema::create('shops', static function (Blueprint $table): void {
             $table->id();

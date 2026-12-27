@@ -39,6 +39,7 @@ Durable decision history. Path pattern: `docs/adr/<YYYY>/<MM>/<NNNN>-<short-titl
 | [0031](2026/12/0031-own-services-per-worktree.md)               | 2026-12-25 | Accepted | Every worktree has its own PostgreSQL, Redis, files and browser address |
 | [0032](2026/12/0032-restore-batch-result-from-items.md)         | 2026-12-25 | Accepted | One service sets the result of a restore batch from its items |
 | [0033](2026/12/0033-guard-export-retry.md)                      | 2026-12-25 | Accepted | A retry skips unbound products and asks before it repeats an unknown result |
+| [0034](2026/12/0034-finish-stopped-restores.md)                | 2026-12-27 | Accepted | A restore stopped by a timeout or a killed worker ends as failed |
 
 ## See Also
 

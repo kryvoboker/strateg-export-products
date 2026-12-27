@@ -18,6 +18,7 @@ use App\Services\Products\ProductRestoreBatchStatusService;
 use App\Supports\Services\Products\ProductBackupRestoreService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
@@ -25,6 +26,7 @@ use Illuminate\Http\Client\Response;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -44,6 +46,8 @@ class ProcessCatalogProductRestoreItemJob implements ShouldQueue
      * For partial updates use ProcessProductUpdateItemJob.
      */
     private const string RESTORE_PAYLOAD_MODE = 'full';
+
+    private const string STOPPED_MESSAGE = 'The restore was stopped before its result was saved. The result in the shop is unknown; check the product in the shop.';
 
     public function __construct(public int $product_update_item_id)
     {
@@ -140,32 +144,17 @@ class ProcessCatalogProductRestoreItemJob implements ShouldQueue
                 throw new RuntimeException($this->buildFailedApiResponseMessage('Restore API', $response));
             }
 
-            $backup->markAsUsed();
-
             // The backup keeps the snapshot, so the two items do not store more copies of it.
             $logged_request_payload = Arr::except($request_payload, ['snapshot']);
 
-            $product_update_item->update([
-                'status'        => ProductUpdateItemsStatusEnum::SUCCESSED->value,
-                'error_message' => null,
-                'processed_at'  => now(),
-                'payload'       => [
-                    ...$payload,
-                    'operation'       => 'restore',
-                    'request_payload' => $logged_request_payload,
-                    'response_status' => $response->status(),
-                    'response_body'   => $this->truncateResponseBody($response->body()),
-                    'backup_id'       => (int) $backup->id,
-                ],
-            ]);
+            DB::transaction(function () use ($backup, $product_update_item, $product_export_item, $payload, $logged_request_payload, $response): void {
+                $backup->markAsUsed();
 
-            if ($product_export_item instanceof ProductExportItem) {
-                $product_export_item->update([
-                    'status'        => ProductExportItemsStatusEnum::EXPORTED->value,
+                $product_update_item->update([
+                    'status'        => ProductUpdateItemsStatusEnum::SUCCESSED->value,
                     'error_message' => null,
                     'processed_at'  => now(),
                     'payload'       => [
-                        ...(is_array($product_export_item->payload) ? $product_export_item->payload : []),
                         ...$payload,
                         'operation'       => 'restore',
                         'request_payload' => $logged_request_payload,
@@ -174,7 +163,24 @@ class ProcessCatalogProductRestoreItemJob implements ShouldQueue
                         'backup_id'       => (int) $backup->id,
                     ],
                 ]);
-            }
+
+                if ($product_export_item instanceof ProductExportItem) {
+                    $product_export_item->update([
+                        'status'        => ProductExportItemsStatusEnum::EXPORTED->value,
+                        'error_message' => null,
+                        'processed_at'  => now(),
+                        'payload'       => [
+                            ...(is_array($product_export_item->payload) ? $product_export_item->payload : []),
+                            ...$payload,
+                            'operation'       => 'restore',
+                            'request_payload' => $logged_request_payload,
+                            'response_status' => $response->status(),
+                            'response_body'   => $this->truncateResponseBody($response->body()),
+                            'backup_id'       => (int) $backup->id,
+                        ],
+                    ]);
+                }
+            });
         } catch (Throwable $exception) {
             Log::channel('stack')->error('Failed to restore product with id ' . $product_id . ' for shop with id ' . $shop_id, [
                 'error_msg'  => $exception->getMessage(),
@@ -184,27 +190,82 @@ class ProcessCatalogProductRestoreItemJob implements ShouldQueue
                 'shop_id'    => $shop_id,
             ]);
 
-            $product_update_item->update([
-                'status'        => ProductUpdateItemsStatusEnum::FAILED->value,
-                'error_message' => Str::limit(Str::trim($exception->getMessage()), 10000),
-                'processed_at'  => now(),
-            ]);
+            DB::transaction(static function () use ($product_update_item, $product_export_item, $payload, $exception): void {
+                // A rolled back success is still in the models, and they would not save what they think is stored.
+                $product_update_item->refresh();
+                $product_export_item?->refresh();
 
-            if ($product_export_item instanceof ProductExportItem) {
-                $product_export_item->update([
-                    'status'        => ProductExportItemsStatusEnum::FAILED->value,
+                $product_update_item->update([
+                    'status'        => ProductUpdateItemsStatusEnum::FAILED->value,
                     'error_message' => Str::limit(Str::trim($exception->getMessage()), 10000),
                     'processed_at'  => now(),
-                    'payload'       => [
-                        ...(is_array($product_export_item->payload) ? $product_export_item->payload : []),
-                        ...$payload,
-                        'operation' => 'restore',
-                    ],
                 ]);
-            }
+
+                if ($product_export_item instanceof ProductExportItem) {
+                    $product_export_item->update([
+                        'status'        => ProductExportItemsStatusEnum::FAILED->value,
+                        'error_message' => Str::limit(Str::trim($exception->getMessage()), 10000),
+                        'processed_at'  => now(),
+                        'payload'       => [
+                            ...(is_array($product_export_item->payload) ? $product_export_item->payload : []),
+                            ...$payload,
+                            'operation' => 'restore',
+                        ],
+                    ]);
+                }
+            });
         } finally {
             app(ProductRestoreBatchStatusService::class)->recalculate((int) $product_update_item->product_update_batch_id);
         }
+    }
+
+    /**
+     * The queue calls this after a timeout, and for the abandoned job of a killed worker instead of handle().
+     */
+    public function failed(?Throwable $exception): void
+    {
+        $product_update_item = ProductUpdateItem::query()->find($this->product_update_item_id);
+        if (! $product_update_item instanceof ProductUpdateItem) {
+            return;
+        }
+
+        $batch_id = integer_value($product_update_item->product_update_batch_id);
+        $result   = ['error_message' => self::STOPPED_MESSAGE, 'processed_at' => now()];
+
+        DB::transaction(function () use ($product_update_item, $batch_id, $result): void {
+            ProductUpdateItem::query()
+                ->whereKey($product_update_item->id)
+                ->where('status', ProductUpdateItemsStatusEnum::PROCESSING->value)
+                ->update(['status' => ProductUpdateItemsStatusEnum::FAILED->value, ...$result]);
+
+            $this->pairedExportItemQuery(
+                $batch_id,
+                integer_value($product_update_item->product_id),
+                integer_value($product_update_item->getPayloadValue('shop_id')),
+            )
+                ->where('status', ProductExportItemsStatusEnum::PROCESSING->value)
+                ->update(['status' => ProductExportItemsStatusEnum::FAILED->value, ...$result]);
+        });
+
+        // Also for a saved result: the worker can stop before it updates the batch.
+        app(ProductRestoreBatchStatusService::class)->recalculate($batch_id);
+
+        Log::channel('stack')->error('Restore job was stopped', [
+            'product_update_item_id' => $this->product_update_item_id,
+            'error_msg'              => $exception?->getMessage(),
+        ]);
+    }
+
+    /**
+     * @return Builder<ProductExportItem>
+     */
+    private function pairedExportItemQuery(int $batch_id, int $product_id, int $shop_id): Builder
+    {
+        return ProductExportItem::query()
+            ->forBatchable(ProductUpdateBatch::class, $batch_id)
+            ->where('product_id', $product_id)
+            ->where('payload->shop_id', $shop_id)
+            ->where('payload->operation', 'restore');
     }
 
     /**
@@ -221,11 +282,7 @@ class ProcessCatalogProductRestoreItemJob implements ShouldQueue
             return null;
         }
 
-        $existing_product_export_item = ProductExportItem::query()
-            ->forBatchable(ProductUpdateBatch::class, $batch_id)
-            ->where('product_id', $product_id)
-            ->where('payload->shop_id', $shop_id)
-            ->where('payload->operation', 'restore')
+        $existing_product_export_item = $this->pairedExportItemQuery($batch_id, $product_id, $shop_id)
             ->orderByDesc('id')
             ->first();
 

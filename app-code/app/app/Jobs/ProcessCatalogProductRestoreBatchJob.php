@@ -19,13 +19,17 @@ use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use stdClass;
 use Throwable;
 
 class ProcessCatalogProductRestoreBatchJob implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
+
+    private const string STOPPED_MESSAGE = 'The restore of this product was not started: the preparation was stopped';
 
     /**
      * @param  list<int>  $product_ids
@@ -45,19 +49,8 @@ class ProcessCatalogProductRestoreBatchJob implements ShouldQueue
             return;
         }
 
-        $product_ids = collect($this->product_ids)
-            ->map(static fn ($product_id): int => (int) $product_id)
-            ->filter(static fn (int $product_id): bool => $product_id > 0)
-            ->unique()
-            ->values()
-            ->all();
-
-        $shop_ids = collect($this->shop_ids)
-            ->map(static fn ($shop_id): int => (int) $shop_id)
-            ->filter(static fn (int $shop_id): bool => $shop_id > 0)
-            ->unique()
-            ->values()
-            ->all();
+        $product_ids = $this->positiveUniqueIds($this->product_ids);
+        $shop_ids    = $this->positiveUniqueIds($this->shop_ids);
 
         $summary = [
             'product_update_batch_id'     => (int) $batch->id,
@@ -171,7 +164,7 @@ class ProcessCatalogProductRestoreBatchJob implements ShouldQueue
                         continue;
                     }
 
-                    $restore_item = ProductUpdateItem::query()->create([
+                    $is_queued = $this->createQueuedRestoreItem([
                         'product_update_batch_id' => (int) $batch->id,
                         'product_id'              => $product_id,
                         'payload'                 => [
@@ -189,7 +182,7 @@ class ProcessCatalogProductRestoreBatchJob implements ShouldQueue
                         'processed_at'  => null,
                     ]);
 
-                    if ($this->queueRestoreItem($restore_item, $product_id, $shop_id)) {
+                    if ($is_queued) {
                         $summary['queued']++;
                     } else {
                         $summary['errors']++;
@@ -232,34 +225,112 @@ class ProcessCatalogProductRestoreBatchJob implements ShouldQueue
     }
 
     /**
-     * An item without a queued job would stay in progress and block its batch, so it fails here. With the sync queue
-     * the job has already run and may have set the result, which stays.
+     * The queue calls this after a timeout, and for the abandoned job of a killed worker instead of handle(). The
+     * result of the batch follows from its items, so every product that was not prepared gets a failed one.
      */
-    private function queueRestoreItem(ProductUpdateItem $restore_item, int $product_id, int $shop_id): bool
+    public function failed(?Throwable $exception): void
     {
+        $batch_id = $this->product_update_batch_id;
+        if (! ProductUpdateBatch::query()->whereKey($batch_id)->exists()) {
+            return;
+        }
+
+        // Written into the query as integers: a large selection would exceed the limit of bound parameters.
+        $product_ids = Product::query()
+            ->whereIntegerInRaw('id', $this->positiveUniqueIds($this->product_ids))
+            ->orderBy('id')
+            ->pluck('id')
+            ->map(integer_value(...));
+        $prepared = ProductUpdateItem::query()
+            ->toBase()
+            ->where('product_update_batch_id', $batch_id)
+            ->where('payload->operation', 'restore')
+            ->get(['product_id', 'payload->shop_id as shop_id'])
+            ->mapWithKeys(static fn (stdClass $item): array => [integer_value($item->product_id) . ':' . integer_value($item->shop_id) => true]);
+
+        $shop_ids      = $this->positiveUniqueIds($this->shop_ids);
+        $missing_items = [];
+        foreach ($product_ids as $product_id) {
+            foreach ($shop_ids as $shop_id) {
+                if ($prepared->has($product_id . ':' . $shop_id)) {
+                    continue;
+                }
+
+                $attributes      = $this->failedItemAttributes($product_id, $shop_id, self::STOPPED_MESSAGE);
+                $missing_items[] = [
+                    ...$attributes,
+                    'payload'    => json_encode($attributes['payload'], JSON_THROW_ON_ERROR),
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ];
+            }
+        }
+
+        DB::transaction(static function () use ($missing_items): void {
+            foreach (array_chunk($missing_items, 500) as $chunk) {
+                ProductUpdateItem::query()->insert($chunk);
+            }
+        });
+
+        app(ProductRestoreBatchStatusService::class)->recalculate($batch_id);
+
+        Log::channel('stack')->error('Preparation of a catalog restore batch was stopped', [
+            'batch_id'      => $batch_id,
+            'missing_items' => count($missing_items),
+            'error_msg'     => $exception?->getMessage(),
+        ]);
+    }
+
+    /**
+     * @param  array<mixed>  $ids
+     * @return list<int>
+     */
+    private function positiveUniqueIds(array $ids): array
+    {
+        return array_values(array_unique(array_filter(
+            array_map(integer_value(...), $ids),
+            static fn (int $id): bool => $id > 0,
+        )));
+    }
+
+    /**
+     * An item without a queued job would stay in progress and block its batch, so both are stored together. When the
+     * job cannot be queued, the item is stored as failed. This needs the queue in the database of the application.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    private function createQueuedRestoreItem(array $attributes): bool
+    {
+        $restore_item = null;
+
         try {
-            ProcessCatalogProductRestoreItemJob::dispatch((int) $restore_item->id);
+            DB::transaction(static function () use ($attributes, &$restore_item): void {
+                $restore_item = ProductUpdateItem::query()->create($attributes);
+                // @phpstan-ignore larastan.dispatchInTransactionAfterCommit (the job must be committed together with its item)
+                ProcessCatalogProductRestoreItemJob::dispatch((int) $restore_item->id)->beforeCommit();
+            });
 
             return true;
         } catch (Throwable $exception) {
+            if ($restore_item === null) {
+                throw $exception;
+            }
+
             Log::channel('stack')->error('Failed to queue restore item in catalog restore batch', [
                 'batch_id'   => $this->product_update_batch_id,
-                'item_id'    => (int) $restore_item->id,
-                'product_id' => $product_id,
-                'shop_id'    => $shop_id,
+                'product_id' => $restore_item->product_id,
+                'shop_id'    => $restore_item->getPayloadValue('shop_id'),
                 'error_msg'  => $exception->getMessage(),
                 'file'       => $exception->getFile(),
                 'line'       => $exception->getLine(),
             ]);
 
-            ProductUpdateItem::query()
-                ->whereKey($restore_item->id)
-                ->where('status', ProductUpdateItemsStatusEnum::PROCESSING->value)
-                ->update([
-                    'status'        => ProductUpdateItemsStatusEnum::FAILED->value,
-                    'error_message' => 'Restore could not be queued',
-                    'processed_at'  => now(),
-                ]);
+            ProductUpdateItem::query()->create([
+                ...$attributes,
+                'status'        => ProductUpdateItemsStatusEnum::FAILED->value,
+                'error_message' => 'Restore could not be queued',
+                'processed_at'  => now(),
+            ]);
 
             return false;
         }
@@ -274,8 +345,16 @@ class ProcessCatalogProductRestoreBatchJob implements ShouldQueue
             'error_msg'  => $error_message,
         ]);
 
-        ProductUpdateItem::query()->create([
-            'product_update_batch_id' => (int) $batch->id,
+        ProductUpdateItem::query()->create($this->failedItemAttributes($product_id, $shop_id, $error_message));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function failedItemAttributes(int $product_id, int $shop_id, string $error_message): array
+    {
+        return [
+            'product_update_batch_id' => $this->product_update_batch_id,
             'product_id'              => $product_id,
             'payload'                 => [
                 'operation'            => 'restore',
@@ -288,6 +367,6 @@ class ProcessCatalogProductRestoreBatchJob implements ShouldQueue
             'status'        => ProductUpdateItemsStatusEnum::FAILED->value,
             'error_message' => Str::limit(Str::trim($error_message), 10000),
             'processed_at'  => now(),
-        ]);
+        ];
     }
 }
