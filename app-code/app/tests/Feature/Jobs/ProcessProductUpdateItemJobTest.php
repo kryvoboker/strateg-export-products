@@ -24,16 +24,20 @@ use App\Models\Users\User;
 use Closure;
 use Illuminate\Http\Client\Request;
 use Illuminate\Log\Events\MessageLogged;
+use Illuminate\Queue\TimeoutExceededException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
+use Tests\Concerns\RunsAbandonedJobs;
 use Tests\Concerns\RunsApplicationMigrations;
 use Tests\TestCase;
 
 class ProcessProductUpdateItemJobTest extends TestCase
 {
+    use RunsAbandonedJobs;
     use RunsApplicationMigrations;
 
     private const int EXTERNAL_PRODUCT_ID = 333;
@@ -548,6 +552,100 @@ class ProcessProductUpdateItemJobTest extends TestCase
         self::assertNull($update_item->refresh()->error_message);
 
         return array_value($update_item->getPayloadValue('request_payload'));
+    }
+
+    public function test_an_item_stopped_by_the_timeout_fails_with_an_unknown_result(): void
+    {
+        [$update_item, $export_item] = $this->makeStartedUpdate();
+
+        (new ProcessProductUpdateItemJob($update_item->id))->failed(new TimeoutExceededException('The job has timed out.'));
+
+        $this->assertStoppedUpdate($update_item, $export_item);
+    }
+
+    public function test_an_abandoned_item_fails_without_a_second_request(): void
+    {
+        Http::fake();
+        [$update_item, $export_item] = $this->makeStartedUpdate();
+
+        $this->runAbandonedJob(new ProcessProductUpdateItemJob($update_item->id));
+
+        Http::assertNothingSent();
+        $this->assertStoppedUpdate($update_item, $export_item);
+    }
+
+    public function test_an_abandoned_item_keeps_its_saved_result_and_finishes_the_batch(): void
+    {
+        Http::fake();
+        [$update_item, $export_item] = $this->makeStartedUpdate();
+        $update_item->update(['status' => ProductUpdateItemsStatusEnum::SUCCESSED->value]);
+        $export_item->update(['status' => ProductExportItemsStatusEnum::EXPORTED->value]);
+
+        $this->runAbandonedJob(new ProcessProductUpdateItemJob($update_item->id));
+
+        Http::assertNothingSent();
+        self::assertSame(ProductUpdateItemsStatusEnum::SUCCESSED->value, $update_item->refresh()->status);
+        self::assertNull($update_item->error_message);
+        self::assertSame(ProductExportItemsStatusEnum::EXPORTED->value, $export_item->refresh()->status);
+        $batch = ProductUpdateBatch::query()->sole();
+        self::assertSame(ProductUpdateBatchesStatusEnum::COMPLETED->value, $batch->status);
+        self::assertNotNull($batch->finished_at);
+    }
+
+    public function test_a_result_that_cannot_be_saved_leaves_no_half_saved_success(): void
+    {
+        $this->fakeShop();
+        ProductExportItem::updating(static function (ProductExportItem $item): void {
+            if ($item->status === ProductExportItemsStatusEnum::EXPORTED->value) {
+                throw new RuntimeException('Paired row is not saved');
+            }
+        });
+        $update_item = $this->makeUpdateItem(['options' => self::apiOptions()]);
+
+        (new ProcessProductUpdateItemJob($update_item->id))->handle();
+
+        foreach ([$update_item->refresh(), ProductExportItem::query()->sole()] as $item) {
+            self::assertSame('failed', $item->status);
+            self::assertSame('Paired row is not saved', $item->error_message);
+            self::assertNotNull($item->processed_at);
+            self::assertArrayNotHasKey('response_status', normalize_array_payload($item->payload));
+        }
+        self::assertSame(ProductUpdateBatchesStatusEnum::FAILED->value, ProductUpdateBatch::query()->sole()->status);
+    }
+
+    private function assertStoppedUpdate(ProductUpdateItem $update_item, ProductExportItem $export_item): void
+    {
+        self::assertSame(ProductUpdateItemsStatusEnum::FAILED->value, $update_item->refresh()->status);
+        self::assertStringContainsString('result in the shop is unknown', (string) $update_item->error_message);
+        self::assertNotNull($update_item->processed_at);
+        self::assertSame(ProductExportItemsStatusEnum::FAILED->value, $export_item->refresh()->status);
+        self::assertSame($update_item->error_message, $export_item->error_message);
+        self::assertNotNull($export_item->processed_at);
+        $batch = ProductUpdateBatch::query()->sole();
+        self::assertSame(ProductUpdateBatchesStatusEnum::FAILED->value, $batch->status);
+        self::assertNotNull($batch->finished_at);
+    }
+
+    /**
+     * The rows that handle() leaves before it sends a request.
+     *
+     * @return array{ProductUpdateItem, ProductExportItem}
+     */
+    private function makeStartedUpdate(): array
+    {
+        $update_item = $this->makeUpdateItem([]);
+        $update_item->update([
+            'status'  => ProductUpdateItemsStatusEnum::PROCESSING->value,
+            'payload' => [...normalize_array_payload($update_item->payload), 'shop_id' => Shop::query()->sole()->id],
+        ]);
+
+        return [$update_item, ProductExportItem::query()->create([
+            'batchable_type' => ProductUpdateBatch::class,
+            'batchable_id'   => $update_item->product_update_batch_id,
+            'product_id'     => $update_item->product_id,
+            'payload'        => $update_item->payload,
+            'status'         => ProductExportItemsStatusEnum::PROCESSING->value,
+        ])];
     }
 
     private function fakeShop(): void

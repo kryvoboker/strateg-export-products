@@ -16,6 +16,7 @@ use App\Models\Products\Updates\ProductUpdateItem;
 use App\Services\Products\Payload\ProductUpdateScopeService;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class ProductUpdateQueueService
@@ -370,13 +371,16 @@ class ProductUpdateQueueService
 
         $queued = 0;
         foreach ($failed_update_items as $failed_update_item) {
-            $failed_update_item->update([
-                'status'        => ProductUpdateItemsStatusEnum::PROCESSING->value,
-                'error_message' => null,
-                'processed_at'  => null,
-            ]);
+            DB::transaction(static function () use ($failed_update_item): void {
+                $failed_update_item->update([
+                    'status'        => ProductUpdateItemsStatusEnum::PROCESSING->value,
+                    'error_message' => null,
+                    'processed_at'  => null,
+                ]);
 
-            ProcessProductUpdateItemJob::dispatch((int) $failed_update_item->id);
+                // @phpstan-ignore larastan.dispatchInTransactionAfterCommit (the job must be committed together with its item)
+                ProcessProductUpdateItemJob::dispatch((int) $failed_update_item->id)->beforeCommit();
+            });
             $queued++;
         }
 
@@ -433,13 +437,16 @@ class ProductUpdateQueueService
             ];
         }
 
-        $record->update([
-            'status'        => ProductUpdateItemsStatusEnum::PROCESSING->value,
-            'error_message' => null,
-            'processed_at'  => null,
-        ]);
+        DB::transaction(static function () use ($record): void {
+            $record->update([
+                'status'        => ProductUpdateItemsStatusEnum::PROCESSING->value,
+                'error_message' => null,
+                'processed_at'  => null,
+            ]);
 
-        ProcessProductUpdateItemJob::dispatch((int) $record->id);
+            // @phpstan-ignore larastan.dispatchInTransactionAfterCommit (the job must be committed together with its item)
+            ProcessProductUpdateItemJob::dispatch((int) $record->id)->beforeCommit();
+        });
 
         $batch_id = (int) ($record->product_update_batch_id ?? 0);
         if ($batch_id > 0) {
@@ -536,26 +543,29 @@ class ProductUpdateQueueService
                 $update_scope                         = ['mode' => ProductUpdateScopeService::MODE_ROWS, 'touched_rows' => $touched_rows];
             }
 
-            $update_item = ProductUpdateItem::query()->create([
-                'product_update_batch_id' => $batch_id,
-                'product_id'              => $product_id,
-                'payload'                 => [
-                    'operation'            => 'update',
-                    'shop_id'              => $shop_id,
-                    'requested_product_id' => $product_id,
-                    'target_product_id'    => $product_id,
-                    'external_product_id'  => $external_product_id,
-                    'requested_by_user_id' => $requested_by_user_id,
-                    'triggered_from'       => $triggered_from,
-                    'update_instructions'  => $update_instructions,
-                    'update_scope'         => $update_scope,
-                ],
-                'status'        => ProductUpdateItemsStatusEnum::PROCESSING->value,
-                'error_message' => null,
-                'processed_at'  => null,
-            ]);
+            DB::transaction(static function () use ($batch_id, $product_id, $shop_id, $external_product_id, $requested_by_user_id, $triggered_from, $update_instructions, $update_scope): void {
+                $update_item = ProductUpdateItem::query()->create([
+                    'product_update_batch_id' => $batch_id,
+                    'product_id'              => $product_id,
+                    'payload'                 => [
+                        'operation'            => 'update',
+                        'shop_id'              => $shop_id,
+                        'requested_product_id' => $product_id,
+                        'target_product_id'    => $product_id,
+                        'external_product_id'  => $external_product_id,
+                        'requested_by_user_id' => $requested_by_user_id,
+                        'triggered_from'       => $triggered_from,
+                        'update_instructions'  => $update_instructions,
+                        'update_scope'         => $update_scope,
+                    ],
+                    'status'        => ProductUpdateItemsStatusEnum::PROCESSING->value,
+                    'error_message' => null,
+                    'processed_at'  => null,
+                ]);
 
-            ProcessProductUpdateItemJob::dispatch((int) $update_item->id);
+                // @phpstan-ignore larastan.dispatchInTransactionAfterCommit (the job must be committed together with its item)
+                ProcessProductUpdateItemJob::dispatch((int) $update_item->id)->beforeCommit();
+            });
             $summary['updates_queued']++;
 
             $this->markBatchAsUpdating($batch_id);

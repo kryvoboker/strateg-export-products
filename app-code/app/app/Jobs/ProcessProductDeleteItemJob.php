@@ -35,6 +35,8 @@ class ProcessProductDeleteItemJob implements ShouldQueue
     use SerializesModels;
     use InteractsWithShopApi;
 
+    private const string STOPPED_MESSAGE = 'The delete was stopped before its result was saved. The result in the shop is unknown; check the product in the shop.';
+
     public function __construct(public int $product_delete_item_id)
     {
     }
@@ -179,6 +181,34 @@ class ProcessProductDeleteItemJob implements ShouldQueue
         } finally {
             $product_delete_queue_service->syncBatchStatusByItems((int) $product_delete_item->product_delete_batch_id);
         }
+    }
+
+    /**
+     * The queue calls this after a timeout, and for the abandoned job of a killed worker instead of handle().
+     */
+    public function failed(?Throwable $exception): void
+    {
+        $product_delete_item = ProductDeleteItem::query()->find($this->product_delete_item_id);
+        if (! $product_delete_item instanceof ProductDeleteItem) {
+            return;
+        }
+
+        ProductDeleteItem::query()
+            ->whereKey($product_delete_item->id)
+            ->where('status', ProductDeleteItemsStatusEnum::PROCESSING->value)
+            ->update([
+                'status'        => ProductDeleteItemsStatusEnum::FAILED->value,
+                'error_message' => self::STOPPED_MESSAGE,
+                'processed_at'  => now(),
+            ]);
+
+        // Also for a saved result: the worker can stop before it updates the batch.
+        app(ProductDeleteQueueService::class)->syncBatchStatusByItems((int) $product_delete_item->product_delete_batch_id);
+
+        Log::channel('stack')->error('Delete job was stopped', [
+            'product_delete_item_id' => $this->product_delete_item_id,
+            'error_msg'              => $exception?->getMessage(),
+        ]);
     }
 
     /**

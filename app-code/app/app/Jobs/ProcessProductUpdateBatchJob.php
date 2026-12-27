@@ -32,6 +32,8 @@ class ProcessProductUpdateBatchJob implements ShouldQueue
     use Queueable;
     use SerializesModels;
 
+    private const string STOPPED_MESSAGE = 'The preparation was stopped before it finished, and no products were changed. If the file is large, split it into smaller files.';
+
     public function __construct(public int $product_update_batch_id)
     {
     }
@@ -81,21 +83,54 @@ class ProcessProductUpdateBatchJob implements ShouldQueue
                 'exception'               => $exception,
             ]);
 
-            $product_update_batch->update([
-                'status'       => ProductUpdateBatchesStatusEnum::FAILED->value,
-                'failed_items' => max((int) ($product_update_batch->failed_items ?? 0), 1),
-                'finished_at'  => now(),
-                'options'      => [
-                    ...($product_update_batch->options ?? []),
-                    'prepare_finished_at' => now()->toDateTimeString(),
-                    ...app(ProductBatchErrorAuditService::class)->syncUpdateBatchAudit(
-                        $product_update_batch,
-                        [],
-                        $exception,
-                    ),
-                ],
-            ]);
+            $this->failPreparation($product_update_batch, $exception);
         }
+    }
+
+    /**
+     * The queue calls this after a timeout, and for the abandoned job of a killed worker instead of handle().
+     */
+    public function failed(?Throwable $exception): void
+    {
+        $product_update_batch = ProductUpdateBatch::query()->find($this->product_update_batch_id);
+
+        // The operator may already work with a prepared batch.
+        if (! $product_update_batch instanceof ProductUpdateBatch || filled($product_update_batch->getOption('prepare_finished_at'))) {
+            return;
+        }
+
+        Log::channel('stack')->error('Preparation of the product update batch was stopped', [
+            'product_update_batch_id' => $this->product_update_batch_id,
+            'error_msg'               => $exception?->getMessage(),
+        ]);
+
+        // All items are saved in one transaction, so they are either complete or missing.
+        if ($product_update_batch->items()->exists()) {
+            $this->syncBatchCountersAndStatus($product_update_batch);
+
+            return;
+        }
+
+        $this->failPreparation($product_update_batch, null, self::STOPPED_MESSAGE);
+    }
+
+    private function failPreparation(ProductUpdateBatch $product_update_batch, ?Throwable $exception, ?string $reason = null): void
+    {
+        $product_update_batch->update([
+            'status'       => ProductUpdateBatchesStatusEnum::FAILED->value,
+            'failed_items' => max((int) ($product_update_batch->failed_items ?? 0), 1),
+            'finished_at'  => now(),
+            'options'      => [
+                ...($product_update_batch->options ?? []),
+                'prepare_finished_at' => now()->toDateTimeString(),
+                ...app(ProductBatchErrorAuditService::class)->syncUpdateBatchAudit(
+                    $product_update_batch,
+                    [],
+                    $exception,
+                    $reason,
+                ),
+            ],
+        ]);
     }
 
     /**

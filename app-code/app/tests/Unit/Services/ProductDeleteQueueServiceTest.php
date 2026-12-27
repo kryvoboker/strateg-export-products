@@ -10,6 +10,9 @@ use App\Jobs\ProcessProductDeleteItemJob;
 use App\Models\Products\Deletes\ProductDeleteBatch;
 use App\Models\Products\Deletes\ProductDeleteItem;
 use App\Supports\Services\Products\ProductDeleteQueueService;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Database\Query\Grammars\SQLiteGrammar;
+use Illuminate\Database\QueryException;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Schema;
@@ -134,5 +137,66 @@ class ProductDeleteQueueServiceTest extends TestCase
         Queue::assertPushed(ProcessProductDeleteItemJob::class, static function (ProcessProductDeleteItemJob $job) use ($item): bool {
             return $job->product_delete_item_id === (int) $item->id;
         });
+    }
+
+    public function test_a_new_item_is_not_kept_when_its_job_cannot_be_queued(): void
+    {
+        $this->breakQueue();
+        $this->allowPostgresCasts();
+        Schema::getConnection()->table('product_shop')->insert(['product_id' => 501, 'shop_id' => 4, 'external_product_id' => 9401]);
+
+        $summary = app(ProductDeleteQueueService::class)->queueForProductIdsAndShopIds([501], [4], 'catalog_products');
+
+        self::assertSame(0, $summary['deletes_queued']);
+        self::assertSame(1, $summary['errors']);
+        self::assertSame(0, ProductDeleteItem::query()->count());
+    }
+
+    public function test_a_failed_item_stays_failed_when_its_job_cannot_be_queued(): void
+    {
+        $this->breakQueue();
+        $batch = ProductDeleteBatch::query()->create(['status' => ProductDeleteBatchesStatusEnum::FAILED->value]);
+        $item  = ProductDeleteItem::query()->create([
+            'product_delete_batch_id' => (int) $batch->id,
+            'product_id'              => 701,
+            'payload'                 => ['operation' => 'delete', 'shop_id' => 5],
+            'status'                  => ProductDeleteItemsStatusEnum::FAILED->value,
+            'error_message'           => 'Failed previously',
+            'processed_at'            => now(),
+        ]);
+
+        try {
+            app(ProductDeleteQueueService::class)->queueDeleteItem($item, true);
+            self::fail('The queue error must reach the caller');
+        } catch (QueryException) {
+            $item->refresh();
+        }
+
+        self::assertSame(ProductDeleteItemsStatusEnum::FAILED->value, $item->status);
+        self::assertSame('Failed previously', $item->error_message);
+        self::assertNotNull($item->processed_at);
+        self::assertSame(ProductDeleteBatchesStatusEnum::FAILED->value, $batch->refresh()->status);
+    }
+
+    /**
+     * The service casts JSON values with the PostgreSQL syntax, which SQLite does not know.
+     */
+    private function allowPostgresCasts(): void
+    {
+        $connection = Schema::getConnection();
+        $connection->setQueryGrammar(new class ($connection) extends SQLiteGrammar {
+            protected function whereRaw(Builder $query, $where): string
+            {
+                return str_replace('::int', '', parent::whereRaw($query, $where));
+            }
+        });
+    }
+
+    /**
+     * The database of this test has no table for the jobs.
+     */
+    private function breakQueue(): void
+    {
+        config(['queue.default' => 'database']);
     }
 }

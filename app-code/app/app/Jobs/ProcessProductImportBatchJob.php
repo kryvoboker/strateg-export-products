@@ -143,6 +143,12 @@ class ProcessProductImportBatchJob implements ShouldQueue
         ],
     ];
 
+    private const string STOPPED_MESSAGE = 'The import was stopped before it finished. The rows without a result were not imported.';
+
+    private const string STOPPED_BEFORE_ROWS_MESSAGE = 'The import was stopped before its rows were saved, and nothing was imported. If the file is large, split it into smaller files.';
+
+    private const string STOPPED_ROW_MESSAGE = 'The import was stopped before this row was imported.';
+
     /**
      * @var array<string, int>
      */
@@ -227,50 +233,111 @@ class ProcessProductImportBatchJob implements ShouldQueue
             $failed_rows += count($failed_items);
             $failed_details = [...$failed_details, ...$failed_items];
 
-            $batch_status = match (true) {
-                count($failed_items) === $total_items => ProductImportBatchesStatusEnum::FAILED,
-                $failed_rows > 0                      => ProductImportBatchesStatusEnum::PARTIAL_FAILED,
-                default                               => ProductImportBatchesStatusEnum::COMPLETED,
-            };
-
-            $audit_metadata = app(ProductBatchErrorAuditService::class)->syncImportBatchAudit(
-                $batch,
-                $failed_details,
-                null,
-                $total_items === 0 ? 'No import items were prepared for the batch' : null,
-            );
-
-            $batch->update([
-                'status'          => $batch_status->value,
-                'total_items'     => $total_items,
-                'processed_items' => 0,
-                'failed_items'    => $failed_rows,
-                'finished_at'     => now(),
-                'options'         => [
-                    ...($batch->options ?? []),
-                    'prepare_finished_at' => now()->toDateTimeString(),
-                    'prepared_items'      => $total_items,
-                    'prepare_failed_rows' => $failed_rows,
-                    'last_error'          => $audit_metadata['last_error'],
-                    'error_log_path'      => $audit_metadata['error_log_path'],
-                ],
-            ]);
-
-            Log::channel('daily')->info('Product import batch finalization summary', [
-                'job'             => self::class,
-                'batch_id'        => (int) $batch->id,
-                'status'          => $batch_status->value,
-                'total_items'     => $total_items,
-                'processed_items' => 0,
-                'failed_items'    => $failed_rows,
-                'last_error'      => $audit_metadata['last_error'],
-                'error_log_path'  => $audit_metadata['error_log_path'],
-            ]);
+            $this->finishBatch($batch, $total_items, count($failed_items), $failed_rows, $failed_details);
         } catch (Throwable $e) {
             Log::channel('stack')->error($e->getMessage(), $e->getTrace());
 
             $this->markBatchFailed($batch, $e->getMessage(), $e);
         }
+    }
+
+    /**
+     * The queue calls this after a timeout, and for the abandoned job of a killed worker instead of handle().
+     */
+    public function failed(?Throwable $exception): void
+    {
+        $batch = ProductImportBatch::query()->find($this->batch_id);
+
+        // The operator may already work with a finished batch.
+        if (! $batch instanceof ProductImportBatch || filled($batch->getOption('prepare_finished_at'))) {
+            return;
+        }
+
+        Log::channel('stack')->error('Product import was stopped', [
+            'batch_id'  => $this->batch_id,
+            'error_msg' => $exception?->getMessage(),
+        ]);
+
+        $stopped_items = ProductImportItem::query()
+            ->where('product_import_batch_id', $this->batch_id)
+            ->where('status', ProductImportItemsStatusEnum::NEW->value)
+            ->update([
+                'status'        => ProductImportItemsStatusEnum::FAILED->value,
+                'error_message' => self::STOPPED_ROW_MESSAGE,
+                'processed_at'  => now(),
+            ]);
+
+        $total_items = ProductImportItem::query()->where('product_import_batch_id', $this->batch_id)->count();
+        if ($total_items === 0) {
+            $this->markBatchFailed($batch, self::STOPPED_BEFORE_ROWS_MESSAGE);
+
+            return;
+        }
+
+        $failed_details = ProductImportItem::query()
+            ->where('product_import_batch_id', $this->batch_id)
+            ->where('status', ProductImportItemsStatusEnum::FAILED->value)
+            ->orderBy('id')
+            ->get()
+            ->map(fn (ProductImportItem $item): array => $this->buildFailedItemDetails($item))
+            ->values()
+            ->all();
+        $failed_items = count($failed_details);
+
+        $this->finishBatch($batch, $total_items, $failed_items, $failed_items, $failed_details, $stopped_items > 0 ? self::STOPPED_MESSAGE : null);
+    }
+
+    /**
+     * @param  int  $failed_rows  Failed items and the rows that did not become items
+     * @param  array<int, array<string, mixed>>  $failed_details
+     */
+    private function finishBatch(
+        ProductImportBatch $batch,
+        int $total_items,
+        int $failed_items,
+        int $failed_rows,
+        array $failed_details,
+        ?string $reason = null,
+    ): void {
+        $batch_status = match (true) {
+            $failed_items === $total_items => ProductImportBatchesStatusEnum::FAILED,
+            $failed_rows > 0               => ProductImportBatchesStatusEnum::PARTIAL_FAILED,
+            default                        => ProductImportBatchesStatusEnum::COMPLETED,
+        };
+
+        $audit_metadata = app(ProductBatchErrorAuditService::class)->syncImportBatchAudit(
+            $batch,
+            $failed_details,
+            null,
+            $total_items === 0 ? 'No import items were prepared for the batch' : $reason,
+        );
+
+        $batch->update([
+            'status'          => $batch_status->value,
+            'total_items'     => $total_items,
+            'processed_items' => 0,
+            'failed_items'    => $failed_rows,
+            'finished_at'     => now(),
+            'options'         => [
+                ...($batch->options ?? []),
+                'prepare_finished_at' => now()->toDateTimeString(),
+                'prepared_items'      => $total_items,
+                'prepare_failed_rows' => $failed_rows,
+                'last_error'          => $audit_metadata['last_error'],
+                'error_log_path'      => $audit_metadata['error_log_path'],
+            ],
+        ]);
+
+        Log::channel('daily')->info('Product import batch finalization summary', [
+            'job'             => self::class,
+            'batch_id'        => (int) $batch->id,
+            'status'          => $batch_status->value,
+            'total_items'     => $total_items,
+            'processed_items' => 0,
+            'failed_items'    => $failed_rows,
+            'last_error'      => $audit_metadata['last_error'],
+            'error_log_path'  => $audit_metadata['error_log_path'],
+        ]);
     }
 
     /**
@@ -958,56 +1025,84 @@ class ProcessProductImportBatchJob implements ShouldQueue
             ->orderBy('id')
             ->chunkById(200, function ($items) use (&$failed_details): void {
                 foreach ($items as $item) {
-                    $payload = is_array($item->payload) ? $item->payload : [];
-
-                    try {
-                        $resolved_product_id = $this->createProductForImportPayload($item, $payload);
-                        $normalized_payload  = $this->applyProductIdToPayload($payload, $resolved_product_id);
-                        $this->persistProductRelatedData($resolved_product_id, $normalized_payload);
-
-                        $item->update([
-                            'product_id'    => $resolved_product_id,
-                            'payload'       => $normalized_payload,
-                            'status'        => ProductImportItemsStatusEnum::SUCCESSED->value,
-                            'error_message' => null,
-                            'processed_at'  => now(),
-                        ]);
-
-                        $this->dispatchAutoBindJobIfNeeded(
-                            $item,
-                            $normalized_payload,
-                            $resolved_product_id
-                        );
-                    } catch (Throwable $exception) {
-                        Log::channel('stack')->error($exception->getMessage(), [
-                            'file' => $exception->getFile(),
-                            'line' => $exception->getLine(),
-                        ]);
-
-                        $item->update([
-                            'status'        => ProductImportItemsStatusEnum::FAILED->value,
-                            'error_message' => Str::trim($exception->getMessage()),
-                            'processed_at'  => now(),
-                        ]);
-
-                        if ($exception instanceof ProductImportAttributePairsException) {
-                            $failed_details[] = [
-                                'item_id'     => (int) $item->id,
-                                'shop_id'     => Arr::get($payload, 'product.shop_id'),
-                                'row'         => Arr::get($payload, 'source_meta.row_number'),
-                                'source_path' => Arr::get($payload, 'source_meta.path'),
-                                'message'     => $item->error_message,
-                            ];
-
-                            continue;
-                        }
-
-                        throw $exception;
+                    if (! $this->importItem($item)) {
+                        $failed_details[] = $this->buildFailedItemDetails($item);
                     }
                 }
             });
 
         return $failed_details;
+    }
+
+    /**
+     * One transaction for the whole row, so a stop leaves no incomplete product.
+     * Returns false when the product is stored without its mismatched attributes.
+     *
+     * @throws Throwable
+     */
+    private function importItem(ProductImportItem $item): bool
+    {
+        $payload = normalize_array_payload($item->payload);
+
+        try {
+            return DB::transaction(function () use ($item, $payload): bool {
+                try {
+                    $resolved_product_id = $this->createProductForImportPayload($item, $payload);
+                    $normalized_payload  = $this->applyProductIdToPayload($payload, $resolved_product_id);
+                    $this->persistProductRelatedData($resolved_product_id, $normalized_payload);
+                } catch (ProductImportAttributePairsException $exception) {
+                    $this->markItemFailed($item, $exception);
+
+                    return false;
+                }
+
+                $item->update([
+                    'product_id'    => $resolved_product_id,
+                    'payload'       => $normalized_payload,
+                    'status'        => ProductImportItemsStatusEnum::SUCCESSED->value,
+                    'error_message' => null,
+                    'processed_at'  => now(),
+                ]);
+
+                $this->dispatchAutoBindJobIfNeeded($item, $normalized_payload, $resolved_product_id);
+
+                return true;
+            });
+        } catch (Throwable $exception) {
+            // The rolled back result is still in the model, and it would be saved again.
+            $item->refresh();
+            $this->markItemFailed($item, $exception);
+
+            throw $exception;
+        }
+    }
+
+    private function markItemFailed(ProductImportItem $item, Throwable $exception): void
+    {
+        Log::channel('stack')->error($exception->getMessage(), [
+            'file' => $exception->getFile(),
+            'line' => $exception->getLine(),
+        ]);
+
+        $item->update([
+            'status'        => ProductImportItemsStatusEnum::FAILED->value,
+            'error_message' => Str::trim($exception->getMessage()),
+            'processed_at'  => now(),
+        ]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function buildFailedItemDetails(ProductImportItem $item): array
+    {
+        return [
+            'item_id'     => (int) $item->id,
+            'shop_id'     => $item->getPayloadValue('product.shop_id'),
+            'row'         => $item->getPayloadValue('source_meta.row_number'),
+            'source_path' => $item->getPayloadValue('source_meta.path'),
+            'message'     => $item->error_message,
+        ];
     }
 
     /**
@@ -1028,23 +1123,23 @@ class ProcessProductImportBatchJob implements ShouldQueue
             return;
         }
 
+        // A savepoint: without it PostgreSQL refuses every later query of the row after an error.
+        // Not a nested DB::transaction(): after a deadlock it does not roll back to the savepoint.
+        DB::beginTransaction();
+
         try {
+            // @phpstan-ignore larastan.dispatchInTransactionAfterCommit (the job must be committed together with its row)
             ProcessProductShopBindingJob::dispatch(
                 $product_id,
                 [$resolved_shop_id],
                 (int) $product_import_item->product_import_batch_id,
                 $payload,
-            );
+            )->beforeCommit();
 
-            Log::channel('daily')->info('Auto-bind job dispatched from import item payload', [
-                'batch_id'    => (int) $product_import_item->product_import_batch_id,
-                'item_id'     => (int) $product_import_item->id,
-                'product_id'  => $product_id,
-                'shop_id'     => $resolved_shop_id,
-                'row_number'  => $product_import_item->getSourceRowNumber(),
-                'source_path' => $product_import_item->getSourceFilePath(),
-            ]);
+            DB::commit();
         } catch (Throwable $exception) {
+            DB::rollBack();
+
             Log::channel('stack')->warning('Failed to dispatch auto-bind job from import item payload', [
                 'batch_id'    => (int) $product_import_item->product_import_batch_id,
                 'item_id'     => (int) $product_import_item->id,
@@ -1056,7 +1151,18 @@ class ProcessProductImportBatchJob implements ShouldQueue
                 'file'        => $exception->getFile(),
                 'line'        => $exception->getLine(),
             ]);
+
+            return;
         }
+
+        Log::channel('daily')->info('Auto-bind job dispatched from import item payload', [
+            'batch_id'    => (int) $product_import_item->product_import_batch_id,
+            'item_id'     => (int) $product_import_item->id,
+            'product_id'  => $product_id,
+            'shop_id'     => $resolved_shop_id,
+            'row_number'  => $product_import_item->getSourceRowNumber(),
+            'source_path' => $product_import_item->getSourceFilePath(),
+        ]);
     }
 
     /**

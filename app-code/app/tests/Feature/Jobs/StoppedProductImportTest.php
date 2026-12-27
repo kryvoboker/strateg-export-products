@@ -1,0 +1,303 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Jobs;
+
+use App\Enums\Product\Import\ProductImportBatchesSourceTypeEnum;
+use App\Jobs\ProcessProductImportBatchJob;
+use App\Models\Products\Imports\ProductImportBatch;
+use App\Models\Products\Imports\ProductImportItem;
+use App\Models\Products\Product;
+use App\Models\Shops\Shop;
+use App\Models\Users\User;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Queue\TimeoutExceededException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use RuntimeException;
+use Tests\Concerns\RunsAbandonedJobs;
+use Tests\Concerns\RunsApplicationMigrations;
+use Tests\TestCase;
+
+class StoppedProductImportTest extends TestCase
+{
+    use RunsAbandonedJobs;
+    use RunsApplicationMigrations;
+
+    private const string SOURCE_PATH = 'upload/excel/import.xlsx';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Storage::fake('local');
+        $this->runApplicationMigrations();
+    }
+
+    public function test_an_import_stopped_in_the_middle_fails_the_rows_without_a_result(): void
+    {
+        $batch       = $this->createBatch(['successed', 'new', 'new']);
+        $row_updates = 0;
+        DB::listen(static function (QueryExecuted $query) use (&$row_updates): void {
+            $row_updates += (int) str_starts_with($query->sql, 'update "' . DB::getTablePrefix() . 'product_import_items"');
+        });
+
+        $this->makeJob($batch)->failed(new TimeoutExceededException('The job has timed out.'));
+
+        self::assertSame(1, $row_updates);
+        $this->assertStoppedImport($batch, 'partial_failed', ['successed', 'failed', 'failed']);
+        $content = (string) Storage::disk('local')->get((string) $batch->getErrorLogPath());
+        self::assertStringContainsString('failed_rows: 2', $content);
+        self::assertStringContainsString('row=3 source=' . self::SOURCE_PATH . ' message=The import was stopped', $content);
+    }
+
+    public function test_an_abandoned_import_without_a_finished_row_fails(): void
+    {
+        $batch = $this->createBatch(['new', 'new']);
+
+        $this->runAbandonedJob($this->makeJob($batch));
+
+        $this->assertStoppedImport($batch, 'failed', ['failed', 'failed']);
+    }
+
+    public function test_an_import_stopped_before_its_rows_were_stored_fails(): void
+    {
+        $batch = $this->createBatch([]);
+
+        $this->runAbandonedJob($this->makeJob($batch));
+
+        $batch->refresh();
+        self::assertSame('failed', $batch->status);
+        self::assertNotNull($batch->finished_at);
+        self::assertNotNull($batch->getOption('prepare_finished_at'));
+        self::assertStringContainsString('The import was stopped', string_value($batch->getOption('last_error')));
+        self::assertNotNull($batch->getErrorLogPath());
+    }
+
+    public function test_an_abandoned_import_whose_rows_are_all_finished_is_completed(): void
+    {
+        $batch = $this->createBatch(['successed', 'successed']);
+
+        $this->runAbandonedJob($this->makeJob($batch));
+
+        $batch->refresh();
+        self::assertSame('completed', $batch->status);
+        self::assertSame(2, (int) $batch->total_items);
+        self::assertSame(0, (int) $batch->failed_items);
+        self::assertNotNull($batch->finished_at);
+        self::assertNull($batch->getOption('last_error'));
+        self::assertNull($batch->getErrorLogPath());
+    }
+
+    public function test_an_earlier_row_error_stays_when_every_row_is_finished(): void
+    {
+        $batch = $this->createBatch(['successed', 'failed']);
+
+        $this->runAbandonedJob($this->makeJob($batch));
+
+        $batch->refresh();
+        self::assertSame('partial_failed', $batch->status);
+        self::assertSame(1, (int) $batch->failed_items);
+        self::assertSame('Earlier error', $batch->getOption('last_error'));
+    }
+
+    public function test_a_finished_import_does_not_change(): void
+    {
+        $batch  = $this->createBatch(['successed', 'new'], ['prepare_finished_at' => now()->toDateTimeString()]);
+        $before = $batch->refresh()->getAttributes();
+
+        $this->runAbandonedJob($this->makeJob($batch));
+
+        self::assertSame($before, $batch->refresh()->getAttributes());
+        self::assertSame(['successed', 'new'], $this->rowStatuses($batch));
+    }
+
+    public function test_an_unexpected_error_leaves_no_incomplete_product(): void
+    {
+        Schema::drop('product_images');
+
+        $batch = $this->runImport(1);
+
+        self::assertSame('failed', $batch->status);
+        $this->assertRowLeftNoProduct();
+    }
+
+    public function test_a_row_that_cannot_be_saved_leaves_no_product(): void
+    {
+        ProductImportItem::updating(static function (ProductImportItem $item): void {
+            if ($item->status === 'successed') {
+                throw new RuntimeException('Row is not saved');
+            }
+        });
+
+        $this->runImport(1);
+
+        $this->assertRowLeftNoProduct();
+        $item = ProductImportItem::query()->sole();
+        self::assertSame('Row is not saved', $item->error_message);
+        self::assertNull($item->getPayloadValue('product.product_id'));
+    }
+
+    public function test_a_row_is_stored_together_with_its_queued_binding(): void
+    {
+        config(['queue.default' => 'database']);
+        $outer_level = DB::transactionLevel();
+        $levels      = [];
+        DB::listen(static function (QueryExecuted $query) use (&$levels): void {
+            if (str_starts_with($query->sql, 'insert into "' . DB::getTablePrefix() . 'jobs"')) {
+                $levels[] = DB::transactionLevel();
+            }
+        });
+
+        $batch = $this->runImport(2);
+
+        self::assertSame('completed', $batch->status);
+        self::assertSame(2, DB::table('jobs')->count());
+        self::assertCount(2, $levels);
+        self::assertGreaterThan($outer_level, min($levels));
+    }
+
+    public function test_a_binding_that_cannot_be_queued_keeps_the_rows(): void
+    {
+        config(['queue.default' => 'database']);
+        Schema::drop('jobs');
+
+        $batch = $this->runImport(2);
+
+        self::assertSame('completed', $batch->status);
+        self::assertSame(['successed', 'successed'], $this->rowStatuses($batch));
+        self::assertSame(2, Product::query()->count());
+    }
+
+    private function assertRowLeftNoProduct(): void
+    {
+        self::assertSame(0, Product::query()->count());
+        $item = ProductImportItem::query()->sole();
+        self::assertSame('failed', $item->status);
+        self::assertNotNull($item->error_message);
+        self::assertNull($item->product_id);
+    }
+
+    /**
+     * @param list<string> $row_statuses
+     */
+    private function assertStoppedImport(ProductImportBatch $batch, string $status, array $row_statuses): void
+    {
+        $batch->refresh();
+        self::assertSame($status, $batch->status);
+        self::assertSame($row_statuses, $this->rowStatuses($batch));
+        self::assertSame(count($row_statuses), (int) $batch->total_items);
+        self::assertSame(count(array_keys($row_statuses, 'failed', true)), (int) $batch->failed_items);
+        self::assertNotNull($batch->finished_at);
+        self::assertNotNull($batch->getOption('prepare_finished_at'));
+        self::assertStringContainsString('The import was stopped', string_value($batch->getOption('last_error')));
+        self::assertNotNull($batch->getErrorLogPath());
+
+        foreach (ProductImportItem::query()->where('status', 'failed')->get() as $item) {
+            self::assertStringContainsString('The import was stopped', (string) $item->error_message);
+            self::assertNotNull($item->processed_at);
+        }
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    private function rowStatuses(ProductImportBatch $batch): array
+    {
+        return ProductImportItem::query()
+            ->where('product_import_batch_id', $batch->id)
+            ->orderBy('id')
+            ->pluck('status')
+            ->all();
+    }
+
+    private function makeJob(ProductImportBatch $batch): ProcessProductImportBatchJob
+    {
+        return new ProcessProductImportBatchJob((int) $batch->id);
+    }
+
+    /**
+     * @param list<string>         $row_statuses
+     * @param array<string, mixed> $options
+     */
+    private function createBatch(array $row_statuses, array $options = [], string $status = 'processing'): ProductImportBatch
+    {
+        $batch = ProductImportBatch::query()->create([
+            'user_id' => User::query()->create([
+                'name'      => 'Batch Owner',
+                'email'     => 'batch-owner@example.test',
+                'password'  => 'password',
+                'is_active' => true,
+            ])->id,
+            'source_type' => ProductImportBatchesSourceTypeEnum::EXCEL_FILE->value,
+            'source_name' => 'Import',
+            'source_path' => self::SOURCE_PATH,
+            'status'      => $status,
+            'options'     => $options,
+        ]);
+
+        foreach ($row_statuses as $index => $row_status) {
+            ProductImportItem::query()->create([
+                'product_import_batch_id' => $batch->id,
+                'payload'                 => [
+                    'product'     => ['shop_id' => 7],
+                    'source_meta' => ['row_number' => $index + 2, 'path' => self::SOURCE_PATH],
+                ],
+                'status'        => $row_status,
+                'error_message' => $row_status === 'failed' ? 'Earlier error' : null,
+            ]);
+        }
+
+        return $batch;
+    }
+
+    private function runImport(int $rows): ProductImportBatch
+    {
+        $shop_id = Shop::query()->create([
+            'name'      => 'Shop',
+            'type'      => 'opencart 4',
+            'base_url'  => 'https://shop.example.test',
+            'is_active' => true,
+        ])->id;
+        $indexes = range(1, $rows);
+
+        $this->saveSourceFile([
+            'Product'           => [['Model', 'Shop Id'], ...array_map(static fn (int $index): array => ['MODEL-' . $index, $shop_id], $indexes)],
+            'Description'       => [['Name'], ...array_map(static fn (int $index): array => ['Name ' . $index], $indexes)],
+            'Image'             => [['Image'], ...array_map(static fn (int $index): array => ['image-' . $index . '.jpg'], $indexes)],
+            'Product Category'  => [['Category Name']],
+            'Product Attribute' => [['Attribute Name', 'Attribute Text']],
+            'Seo Url'           => [['Keyword']],
+            'Special'           => [['Price']],
+            'Discount'          => [['Price']],
+        ]);
+
+        $batch = $this->createBatch([], [], 'new');
+        $this->makeJob($batch)->handle();
+
+        return $batch->refresh();
+    }
+
+    /**
+     * @param array<string, list<list<int|string>>> $sheets
+     */
+    private function saveSourceFile(array $sheets): void
+    {
+        $spreadsheet = new Spreadsheet();
+        $spreadsheet->removeSheetByIndex(0);
+
+        foreach ($sheets as $title => $rows) {
+            $spreadsheet->createSheet()->setTitle($title)->fromArray($rows);
+        }
+
+        $full_path = Storage::disk('local')->path(self::SOURCE_PATH);
+        File::ensureDirectoryExists(dirname($full_path));
+        (new Xlsx($spreadsheet))->save($full_path);
+        $spreadsheet->disconnectWorksheets();
+    }
+}

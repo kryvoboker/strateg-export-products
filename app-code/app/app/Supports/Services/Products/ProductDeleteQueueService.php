@@ -13,6 +13,7 @@ use App\Models\Products\Deletes\ProductDeleteItem;
 use App\Models\Products\ProductShop;
 use Illuminate\Support\Collection;
 use App\Supports\Services\Products\Traits\NormalizesProductServiceInput;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class ProductDeleteQueueService
@@ -310,22 +311,25 @@ class ProductDeleteQueueService
                 return $summary;
             }
 
-            $delete_item = ProductDeleteItem::query()->create([
-                'product_delete_batch_id' => (int) $batch->id,
-                'product_id'              => $product_id,
-                'payload'                 => [
-                    'operation'            => 'delete',
-                    'shop_id'              => $shop_id,
-                    'external_product_id'  => $external_product_id,
-                    'requested_product_id' => $product_id,
-                    'requested_by_user_id' => $requested_by_user_id,
-                ],
-                'status'        => ProductDeleteItemsStatusEnum::PROCESSING->value,
-                'error_message' => null,
-                'processed_at'  => null,
-            ]);
+            DB::transaction(static function () use ($batch, $product_id, $shop_id, $external_product_id, $requested_by_user_id): void {
+                $delete_item = ProductDeleteItem::query()->create([
+                    'product_delete_batch_id' => (int) $batch->id,
+                    'product_id'              => $product_id,
+                    'payload'                 => [
+                        'operation'            => 'delete',
+                        'shop_id'              => $shop_id,
+                        'external_product_id'  => $external_product_id,
+                        'requested_product_id' => $product_id,
+                        'requested_by_user_id' => $requested_by_user_id,
+                    ],
+                    'status'        => ProductDeleteItemsStatusEnum::PROCESSING->value,
+                    'error_message' => null,
+                    'processed_at'  => null,
+                ]);
 
-            ProcessProductDeleteItemJob::dispatch((int) $delete_item->id);
+                // @phpstan-ignore larastan.dispatchInTransactionAfterCommit (the job must be committed together with its item)
+                ProcessProductDeleteItemJob::dispatch((int) $delete_item->id)->beforeCommit();
+            });
             $summary['deletes_queued']++;
         } catch (\Throwable $exception) {
             $summary['errors']++;
@@ -392,19 +396,22 @@ class ProductDeleteQueueService
 
         $external_product_id = (int) data_get($payload, 'external_product_id', (int) data_get($payload, 'resolved_external_product_id', 0));
 
-        $item->update([
-            'status'        => ProductDeleteItemsStatusEnum::PROCESSING->value,
-            'error_message' => null,
-            'processed_at'  => null,
-            'payload'       => [
-                ...$payload,
-                'operation'           => 'delete',
-                'shop_id'             => $shop_id,
-                'external_product_id' => $external_product_id > 0 ? $external_product_id : null,
-            ],
-        ]);
+        DB::transaction(static function () use ($item, $payload, $shop_id, $external_product_id): void {
+            $item->update([
+                'status'        => ProductDeleteItemsStatusEnum::PROCESSING->value,
+                'error_message' => null,
+                'processed_at'  => null,
+                'payload'       => [
+                    ...$payload,
+                    'operation'           => 'delete',
+                    'shop_id'             => $shop_id,
+                    'external_product_id' => $external_product_id > 0 ? $external_product_id : null,
+                ],
+            ]);
 
-        ProcessProductDeleteItemJob::dispatch((int) $item->id);
+            // @phpstan-ignore larastan.dispatchInTransactionAfterCommit (the job must be committed together with its item)
+            ProcessProductDeleteItemJob::dispatch((int) $item->id)->beforeCommit();
+        });
         $summary['deletes_queued']++;
 
         return $summary;

@@ -11,9 +11,12 @@ use App\Models\Products\Product;
 use App\Models\Products\Updates\ProductUpdateBatch;
 use App\Models\Products\Updates\ProductUpdateItem;
 use App\Services\Products\ProductUpdateQueueService;
+use Closure;
+use Illuminate\Database\QueryException;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Schema;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class ProductUpdateQueueServiceTest extends TestCase
@@ -372,5 +375,65 @@ class ProductUpdateQueueServiceTest extends TestCase
         ]);
 
         return $batch;
+    }
+
+    public function test_a_new_item_is_not_kept_when_its_job_cannot_be_queued(): void
+    {
+        $this->breakQueue();
+        $product = Product::query()->create(['model' => 'MODEL-501']);
+        Schema::getConnection()->table('product_shop')->insert(['product_id' => $product->id, 'shop_id' => 4, 'external_product_id' => 9401]);
+
+        $summary = app(ProductUpdateQueueService::class)->queueForCatalogProducts([$product], [4]);
+
+        self::assertSame(0, $summary['updates_queued']);
+        self::assertSame(1, $summary['errors']);
+        self::assertSame(0, ProductUpdateItem::query()->count());
+    }
+
+    /**
+     * @param Closure(ProductUpdateQueueService, ProductUpdateItem): mixed $retry
+     */
+    #[DataProvider('retryProvider')]
+    public function test_a_failed_item_stays_failed_when_its_job_cannot_be_queued(Closure $retry): void
+    {
+        $this->breakQueue();
+        $batch = ProductUpdateBatch::query()->create(['status' => ProductUpdateBatchesStatusEnum::FAILED->value]);
+        $item  = ProductUpdateItem::query()->create([
+            'product_update_batch_id' => (int) $batch->id,
+            'product_id'              => 701,
+            'payload'                 => ['operation' => 'update', 'shop_id' => 5],
+            'status'                  => ProductUpdateItemsStatusEnum::FAILED->value,
+            'error_message'           => 'Failed previously',
+            'processed_at'            => now(),
+        ]);
+
+        try {
+            $retry(app(ProductUpdateQueueService::class), $item);
+            self::fail('The queue error must reach the caller');
+        } catch (QueryException) {
+            $item->refresh();
+        }
+
+        self::assertSame(ProductUpdateItemsStatusEnum::FAILED->value, $item->status);
+        self::assertSame('Failed previously', $item->error_message);
+        self::assertNotNull($item->processed_at);
+        self::assertSame(ProductUpdateBatchesStatusEnum::FAILED->value, $batch->refresh()->status);
+    }
+
+    /**
+     * @return iterable<string, array{Closure(ProductUpdateQueueService, ProductUpdateItem): mixed}>
+     */
+    public static function retryProvider(): iterable
+    {
+        yield 'item' => [static fn (ProductUpdateQueueService $service, ProductUpdateItem $item): array => $service->retryFailedForSingleUpdateItem($item)];
+        yield 'batch' => [static fn (ProductUpdateQueueService $service, ProductUpdateItem $item): array => $service->retryFailedForUpdateBatches(ProductUpdateBatch::query()->get())];
+    }
+
+    /**
+     * The database of this test has no table for the jobs.
+     */
+    private function breakQueue(): void
+    {
+        config(['queue.default' => 'database']);
     }
 }

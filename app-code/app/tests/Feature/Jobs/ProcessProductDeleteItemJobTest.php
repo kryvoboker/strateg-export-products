@@ -15,13 +15,17 @@ use App\Models\Products\ProductShop;
 use App\Models\Shops\Shop;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Client\Request;
+use Illuminate\Queue\TimeoutExceededException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Concerns\RunsAbandonedJobs;
 use Tests\TestCase;
 
 class ProcessProductDeleteItemJobTest extends TestCase
 {
+    use RunsAbandonedJobs;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -184,6 +188,50 @@ class ProcessProductDeleteItemJobTest extends TestCase
         ];
     }
 
+    public function test_an_item_stopped_by_the_timeout_fails_with_an_unknown_result(): void
+    {
+        [$delete_item, $batch] = $this->seedDeleteItem();
+
+        (new ProcessProductDeleteItemJob((int) $delete_item->id))->failed(new TimeoutExceededException('The job has timed out.'));
+
+        $this->assertStoppedDelete($delete_item, $batch);
+    }
+
+    public function test_an_abandoned_item_fails_without_a_second_request(): void
+    {
+        Http::fake();
+        [$delete_item, $batch] = $this->seedDeleteItem();
+
+        $this->runAbandonedJob(new ProcessProductDeleteItemJob((int) $delete_item->id));
+
+        Http::assertNothingSent();
+        $this->assertStoppedDelete($delete_item, $batch);
+    }
+
+    public function test_an_abandoned_item_keeps_its_saved_result_and_finishes_the_batch(): void
+    {
+        Http::fake();
+        [$delete_item, $batch] = $this->seedDeleteItem();
+        $delete_item->update(['status' => ProductDeleteItemsStatusEnum::DELETED->value]);
+
+        $this->runAbandonedJob(new ProcessProductDeleteItemJob((int) $delete_item->id));
+
+        Http::assertNothingSent();
+        self::assertSame(ProductDeleteItemsStatusEnum::DELETED->value, $delete_item->refresh()->status);
+        self::assertNull($delete_item->error_message);
+        self::assertSame(ProductDeleteBatchesStatusEnum::COMPLETED->value, $batch->refresh()->status);
+        self::assertNotNull($batch->finished_at);
+    }
+
+    private function assertStoppedDelete(ProductDeleteItem $delete_item, ProductDeleteBatch $batch): void
+    {
+        self::assertSame(ProductDeleteItemsStatusEnum::FAILED->value, $delete_item->refresh()->status);
+        self::assertStringContainsString('result in the shop is unknown', (string) $delete_item->error_message);
+        self::assertNotNull($delete_item->processed_at);
+        self::assertSame(ProductDeleteBatchesStatusEnum::FAILED->value, $batch->refresh()->status);
+        self::assertNotNull($batch->finished_at);
+    }
+
     /**
      * @param array<string, mixed> $shop_override
      *
@@ -262,12 +310,23 @@ class ProcessProductDeleteItemJobTest extends TestCase
 
     private function recreateSchema(): void
     {
+        Schema::dropIfExists('jobs');
         Schema::dropIfExists('product_backups');
         Schema::dropIfExists('product_delete_items');
         Schema::dropIfExists('product_delete_batches');
         Schema::dropIfExists('product_shop');
         Schema::dropIfExists('products');
         Schema::dropIfExists('shops');
+
+        Schema::create('jobs', static function (Blueprint $table): void {
+            $table->id();
+            $table->string('queue')->index();
+            $table->longText('payload');
+            $table->unsignedTinyInteger('attempts');
+            $table->unsignedInteger('reserved_at')->nullable();
+            $table->unsignedInteger('available_at');
+            $table->unsignedInteger('created_at');
+        });
 
         Schema::create('shops', static function (Blueprint $table): void {
             $table->id();

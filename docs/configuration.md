@@ -25,7 +25,7 @@ Import, binding, export, update, deletion, and restoration run as queued jobs.
 | Setting            | Value                                                                                               |
 |--------------------|-----------------------------------------------------------------------------------------------------|
 | Queue driver       | `QUEUE_CONNECTION`, default `database`                                                              |
-| Queue database     | `DB_QUEUE_CONNECTION`, default empty: the database of the application. Keep it so: a restore item and its job are saved in one transaction ([ADR 0034](adr/2026/12/0034-finish-stopped-restores.md)) |
+| Queue database     | `DB_QUEUE_CONNECTION`, default empty: the database of the application. Keep it so: an update, delete or restore item, or an import row with its binding to a shop, is saved in one transaction with its job ([ADR 0034](adr/2026/12/0034-finish-stopped-restores.md), [ADR 0035](adr/2026/12/0035-finish-stopped-product-jobs.md)) |
 | Cache store        | `CACHE_STORE`, default `database`; the dev stack sets `redis` (see [Cache and Locks](#cache-and-locks)) |
 | Worker             | The `cron` container runs `php artisan schedule:run` every minute                                   |
 | Scheduled command  | `ProcessQueueOnceCommand` (`app:process-queue-once-command`) runs `queue:work` once and exits       |

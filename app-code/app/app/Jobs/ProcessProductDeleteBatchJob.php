@@ -37,6 +37,8 @@ class ProcessProductDeleteBatchJob implements ShouldQueue
      */
     private const array UNIQUE_KEYS = ['product_id', 'external_product_id', 'model', 'ean'];
 
+    private const string STOPPED_MESSAGE = 'The preparation was stopped before it finished, and no items were saved. If the file is large, split it into smaller files.';
+
     public function __construct(public int $product_delete_batch_id) {}
 
     public function handle(): void
@@ -83,21 +85,54 @@ class ProcessProductDeleteBatchJob implements ShouldQueue
                 'line'                    => $exception->getLine(),
             ]);
 
-            $product_delete_batch->update([
-                'status'       => ProductDeleteBatchesStatusEnum::FAILED->value,
-                'failed_items' => max((int) ($product_delete_batch->failed_items ?? 0), 1),
-                'finished_at'  => now(),
-                'options'      => [
-                    ...($product_delete_batch->options ?? []),
-                    'prepare_finished_at' => now()->toDateTimeString(),
-                    ...app(ProductBatchErrorAuditService::class)->syncDeleteBatchAudit(
-                        $product_delete_batch,
-                        [],
-                        $exception,
-                    ),
-                ],
-            ]);
+            $this->failPreparation($product_delete_batch, $exception);
         }
+    }
+
+    /**
+     * The queue calls this after a timeout, and for the abandoned job of a killed worker instead of handle().
+     */
+    public function failed(?Throwable $exception): void
+    {
+        $product_delete_batch = ProductDeleteBatch::query()->find($this->product_delete_batch_id);
+
+        // The operator may already work with a prepared batch.
+        if (! $product_delete_batch instanceof ProductDeleteBatch || filled($product_delete_batch->getOption('prepare_finished_at'))) {
+            return;
+        }
+
+        Log::channel('stack')->error('Preparation of the product delete batch was stopped', [
+            'product_delete_batch_id' => $this->product_delete_batch_id,
+            'error_msg'               => $exception?->getMessage(),
+        ]);
+
+        // All items are saved in one transaction, so they are either complete or missing.
+        if ($product_delete_batch->items()->exists()) {
+            $this->syncBatchCountersAndStatus($product_delete_batch);
+
+            return;
+        }
+
+        $this->failPreparation($product_delete_batch, null, self::STOPPED_MESSAGE);
+    }
+
+    private function failPreparation(ProductDeleteBatch $product_delete_batch, ?Throwable $exception, ?string $reason = null): void
+    {
+        $product_delete_batch->update([
+            'status'       => ProductDeleteBatchesStatusEnum::FAILED->value,
+            'failed_items' => max((int) ($product_delete_batch->failed_items ?? 0), 1),
+            'finished_at'  => now(),
+            'options'      => [
+                ...($product_delete_batch->options ?? []),
+                'prepare_finished_at' => now()->toDateTimeString(),
+                ...app(ProductBatchErrorAuditService::class)->syncDeleteBatchAudit(
+                    $product_delete_batch,
+                    [],
+                    $exception,
+                    $reason,
+                ),
+            ],
+        ]);
     }
 
     /**
