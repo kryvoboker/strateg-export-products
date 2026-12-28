@@ -30,6 +30,7 @@ use App\Models\Seo\SeoUrl;
 use App\Models\Shops\Shop;
 use App\Models\Shops\ShopLanguage;
 use App\Services\Products\ProductBatchErrorAuditService;
+use App\Services\Products\Update\ProductUpdateSheet;
 use App\Supports\Services\SeoSlug\DefaultSeoSlugService;
 use App\Supports\Services\SeoSlug\DeSeoSlugService;
 use App\Supports\Services\SeoSlug\EnSeoSlugService;
@@ -617,19 +618,19 @@ class ProcessProductImportBatchJob implements ShouldQueue
             $payload = [
                 'product' => [
                     'product_id'     => null,
-                    'shop_id'        => Arr::get($product_assoc, $this->normalizeHeaderKey('Shop Id')),
-                    'model'          => Arr::get($product_assoc, $this->normalizeHeaderKey('Model')),
-                    'sku'            => Arr::get($product_assoc, $this->normalizeHeaderKey('SKU')),
-                    'ean'            => Arr::get($product_assoc, $this->normalizeHeaderKey('EAN')),
-                    'quantity'       => Arr::get($product_assoc, $this->normalizeHeaderKey('Quantity')),
-                    'minimum'        => Arr::get($product_assoc, $this->normalizeHeaderKey('Minimum')),
-                    'image'          => Arr::get($product_assoc, $this->normalizeHeaderKey('Image')),
-                    'price'          => Arr::get($product_assoc, $this->normalizeHeaderKey('Price')),
-                    'manufacturer'   => Arr::get($product_assoc, $this->normalizeHeaderKey('Manufacturer')),
-                    'brand'          => Arr::get($product_assoc, $this->normalizeHeaderKey('Brand')),
-                    'is_active'      => $this->normalizeBooleanValue(Arr::get($product_assoc, $this->normalizeHeaderKey('Is Active'))),
-                    'date_available' => Arr::get($product_assoc, $this->normalizeHeaderKey('Date Available')),
-                    'date_added'     => Arr::get($product_assoc, $this->normalizeHeaderKey('Date Added')),
+                    'shop_id'        => Arr::get($product_assoc, ProductUpdateSheet::normalizeHeaderKey('Shop Id')),
+                    'model'          => Arr::get($product_assoc, ProductUpdateSheet::normalizeHeaderKey('Model')),
+                    'sku'            => Arr::get($product_assoc, ProductUpdateSheet::normalizeHeaderKey('SKU')),
+                    'ean'            => Arr::get($product_assoc, ProductUpdateSheet::normalizeHeaderKey('EAN')),
+                    'quantity'       => Arr::get($product_assoc, ProductUpdateSheet::normalizeHeaderKey('Quantity')),
+                    'minimum'        => Arr::get($product_assoc, ProductUpdateSheet::normalizeHeaderKey('Minimum')),
+                    'image'          => Arr::get($product_assoc, ProductUpdateSheet::normalizeHeaderKey('Image')),
+                    'price'          => Arr::get($product_assoc, ProductUpdateSheet::normalizeHeaderKey('Price')),
+                    'manufacturer'   => Arr::get($product_assoc, ProductUpdateSheet::normalizeHeaderKey('Manufacturer')),
+                    'brand'          => Arr::get($product_assoc, ProductUpdateSheet::normalizeHeaderKey('Brand')),
+                    'is_active'      => $this->normalizeBooleanValue(Arr::get($product_assoc, ProductUpdateSheet::normalizeHeaderKey('Is Active'))),
+                    'date_available' => Arr::get($product_assoc, ProductUpdateSheet::normalizeHeaderKey('Date Available')),
+                    'date_added'     => Arr::get($product_assoc, ProductUpdateSheet::normalizeHeaderKey('Date Added')),
                 ],
                 'descriptions' => [],
                 'images'       => [],
@@ -677,7 +678,7 @@ class ProcessProductImportBatchJob implements ShouldQueue
      */
     private function mapSheetRow(string $sheet_name, array $row_assoc): array
     {
-        $get = fn (string $header): mixed => Arr::get($row_assoc, $this->normalizeHeaderKey($header));
+        $get = static fn (string $header): mixed => Arr::get($row_assoc, ProductUpdateSheet::normalizeHeaderKey($header));
 
         return match ($sheet_name) {
             'Description' => [
@@ -2089,7 +2090,7 @@ class ProcessProductImportBatchJob implements ShouldQueue
             }
 
             $header            = $rows[0] ?? [];
-            $normalized_header = array_map(fn ($cell): string => $this->normalizeHeaderKey((string) $cell), $header);
+            $normalized_header = array_map(static fn ($cell): string => ProductUpdateSheet::normalizeHeaderKey((string) $cell), $header);
             $missing_headers   = [];
 
             foreach ($required_headers as $required_header) {
@@ -2109,7 +2110,7 @@ class ProcessProductImportBatchJob implements ShouldQueue
      */
     private function isHeaderPresent(string $required_header, array $normalized_header): bool
     {
-        $normalized_required_header = $this->normalizeHeaderKey($required_header);
+        $normalized_required_header = ProductUpdateSheet::normalizeHeaderKey($required_header);
 
         if ($normalized_required_header === 'attribute_text') {
             return in_array('attribute_text', $normalized_header, true)
@@ -2237,7 +2238,7 @@ class ProcessProductImportBatchJob implements ShouldQueue
     {
         $header = $rows[0] ?? [];
 
-        return array_map(fn ($value) => $this->normalizeHeaderKey((string) $value), $header);
+        return array_map(static fn ($value) => ProductUpdateSheet::normalizeHeaderKey((string) $value), $header);
     }
 
     /**
@@ -2291,11 +2292,6 @@ class ProcessProductImportBatchJob implements ShouldQueue
         }
 
         return $normalized_rows;
-    }
-
-    private function normalizeHeaderKey(string $header): string
-    {
-        return Str::snake(Str::squish(Str::replace(['-', '_'], ' ', Str::trim($header))));
     }
 
     /**

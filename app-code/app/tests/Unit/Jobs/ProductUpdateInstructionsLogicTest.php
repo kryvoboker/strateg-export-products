@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Jobs;
 
-use App\Jobs\ProcessProductImportBatchJob;
 use App\Jobs\ProcessProductUpdateItemJob;
 use App\Services\Products\Update\ProductUpdateProductResolver;
 use App\Services\Products\Update\ProductUpdateSheet;
@@ -134,7 +133,7 @@ class ProductUpdateInstructionsLogicTest extends TestCase
         self::assertNull($missing);
     }
 
-    public function test_update_batch_job_normalize_header_key_returns_snake_case_for_common_variants(): void
+    public function test_normalize_header_key_returns_snake_case_for_common_variants(): void
     {
         $cases = [
             'Product Id'      => 'product_id',
@@ -156,6 +155,8 @@ class ProductUpdateInstructionsLogicTest extends TestCase
 
             'External Product ID' => 'external_product_id',
             'ExternalProductId'   => 'external_product_id',
+            'Shop Language Code'  => 'shop_language_code',
+            'ShopLanguageCode'    => 'shop_language_code',
         ];
 
         $actual = [];
@@ -164,25 +165,6 @@ class ProductUpdateInstructionsLogicTest extends TestCase
         }
 
         self::assertSame($cases, $actual);
-    }
-
-    public function test_import_batch_job_normalize_header_key_returns_snake_case_for_common_variants(): void
-    {
-        $job = new ProcessProductImportBatchJob(1);
-
-        $cases = [
-            'Product Id'         => 'product_id',
-            'product_id'         => 'product_id',
-            'product id'         => 'product_id',
-            'ProductId'          => 'product_id',
-            'Shop Language Code' => 'shop_language_code',
-            'ShopLanguageCode'   => 'shop_language_code',
-        ];
-
-        foreach ($cases as $input => $expected) {
-            $actual = $this->invokePrivateMethod($job, 'normalizeHeaderKey', [$input]);
-            self::assertSame($expected, $actual);
-        }
     }
 
     public function test_batch_job_normalize_value_by_type_converts_excel_datetime_serial(): void

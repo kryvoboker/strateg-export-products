@@ -335,7 +335,38 @@ class ProductImportActionsTest extends TestCase
         }
     }
 
-    private function makeExcel(string $name, string $without_column = '', string $without_sheet = ''): string
+    public function test_an_excel_file_with_other_spellings_of_the_required_columns_is_accepted(): void
+    {
+        Storage::fake();
+        $path = $this->makeExcel('spellings.xlsx', renamed_columns: ['Product Id' => 'Product ID', 'Model' => 'MODEL', 'SKU' => 'Sku', 'EAN' => 'Ean']);
+
+        (new ReflectionMethod(CreateProductImportBatch::class, 'validateExcelStructure'))->invoke(new CreateProductImportBatch(), $path);
+
+        Notification::assertNotNotified();
+    }
+
+    public function test_the_message_names_the_missing_column_of_an_excel_file(): void
+    {
+        Storage::fake();
+        $path = $this->makeExcel('no-ean.xlsx', without_column: 'EAN');
+
+        try {
+            (new ReflectionMethod(CreateProductImportBatch::class, 'validateExcelStructure'))->invoke(new CreateProductImportBatch(), $path);
+            self::fail('A file without EAN was accepted');
+        } catch (Halt) {
+            Notification::assertNotified(
+                Notification::make()
+                    ->title(__('admin/default.errors.title'))
+                    ->body(__('admin/product_imports/batches.errors.sheet_missing_columns', ['sheet' => 'Product', 'columns' => 'EAN']))
+                    ->danger(),
+            );
+        }
+    }
+
+    /**
+     * @param  array<string, string>  $renamed_columns
+     */
+    private function makeExcel(string $name, string $without_column = '', string $without_sheet = '', array $renamed_columns = []): string
     {
         $sheets      = array_value((new ReflectionClassConstant(CreateProductImportBatch::class, 'REQUIRED_SHEETS'))->getValue());
         $headers     = array_value((new ReflectionClassConstant(CreateProductImportBatch::class, 'REQUIRED_HEADERS'))->getValue());
@@ -344,6 +375,7 @@ class ProductImportActionsTest extends TestCase
 
         foreach (array_diff(array_map(string_value(...), $sheets), [$without_sheet]) as $sheet) {
             $columns = array_values(array_diff(array_map(string_value(...), array_value($headers[$sheet] ?? [])), [$without_column]));
+            $columns = array_map(static fn (string $column): string => $renamed_columns[$column] ?? $column, $columns);
             $spreadsheet->createSheet()->setTitle($sheet)->fromArray([$columns, array_fill(0, count($columns), 'value')]);
         }
 

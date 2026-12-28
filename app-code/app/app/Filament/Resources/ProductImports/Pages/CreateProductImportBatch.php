@@ -9,6 +9,7 @@ use App\Enums\Product\Import\ProductImportBatchesStatusEnum;
 use App\Filament\Resources\ProductImports\ProductImportBatchResource;
 use App\Jobs\ProcessProductImportBatchJob;
 use App\Models\Products\Imports\ProductImportBatch;
+use App\Services\Products\Update\ProductUpdateSheet;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
 use Filament\Support\Exceptions\Halt;
@@ -315,7 +316,7 @@ class CreateProductImportBatch extends CreateRecord
             }
 
             $header            = $rows[0] ?? [];
-            $normalized_header = array_values(array_map(fn ($cell) => $this->normalizeHeaderKey((string) $cell), $header));
+            $normalized_header = array_values(array_map(static fn ($cell) => ProductUpdateSheet::normalizeHeaderKey((string) $cell), $header));
 
             $missing_headers = [];
 
@@ -421,7 +422,7 @@ class CreateProductImportBatch extends CreateRecord
      */
     private function isHeaderPresent(string $requiredHeader, array $normalizedHeader): bool
     {
-        $requiredHeader = $this->normalizeHeaderKey($requiredHeader);
+        $requiredHeader = ProductUpdateSheet::normalizeHeaderKey($requiredHeader);
 
         if ($requiredHeader === 'attribute_text') {
             return in_array('attribute_text', $normalizedHeader, true)
@@ -429,11 +430,6 @@ class CreateProductImportBatch extends CreateRecord
         }
 
         return in_array($requiredHeader, $normalizedHeader, true);
-    }
-
-    private function normalizeHeaderKey(string $header): string
-    {
-        return Str::snake(Str::squish(Str::replace(['-', '_'], ' ', Str::trim($header))));
     }
 
     /**

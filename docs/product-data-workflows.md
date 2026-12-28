@@ -39,7 +39,7 @@ The Product Imports form accepts three input modes:
 | Google Sheets | Spreadsheet URL containing the document ID                                                                     | `ProcessProductImportBatchJob` | Sheets are read through `revolution/laravel-google-sheets`, exported to local Excel chunks, then normalized |
 | Admin form    | Product fields, multilingual descriptions, images, discounts, specials, categories, attributes, and SEO values | `ProcessProductImportBatchJob` | One manual import item with a normalized payload                                                            |
 
-Excel imports are checked before the batch is created. The required worksheets are `Product`, `Description`, `Image`, `Product Category`, `Product Attribute`, `Seo Url`, `Special`, and `Discount`. The import job performs the same sheet and header checks for Google Sheets and records row-level failures.
+Excel imports are checked before the batch is created. The required worksheets are `Product`, `Description`, `Image`, `Product Category`, `Product Attribute`, `Seo Url`, `Special`, and `Discount`. The import job performs the same sheet and header checks for Google Sheets and records row-level failures. The accepted spellings of a column header are the same as in [update files](#update-products).
 
 Import preparation creates or updates local products and related catalog rows. A product can then be bound to one or more shops. An import can also bind its products to shops automatically. The binding rules are in [Description](DESCRIPTION.md#product-to-shop-binding).
 
@@ -64,7 +64,7 @@ An export item is eligible only when:
 
 Product Updates accepts Excel or Google Sheets documents. Its `Product` sheet identifies each row by at least one of `Product Id`, `External Product Id`, `Model`, or `EAN`. When a lookup uses `External Product Id`, `Model`, or `EAN`, `Shop Id` is required. Multiple supplied identifiers must resolve to the same product. `Product Id` is the exception: next to it the other identifiers are not compared.
 
-Update and delete files recognize a column header in any letter case, with spaces, hyphens or underscores between its words: `Shop Id`, `SHOP ID`, `shop_id`. Without separators each word must start with a capital letter: `ShopId`, `ShopID`. A column with any other header, such as `Shop` or `SHOPID`, is ignored without a message. Use each column once: of two spellings of the same header the last column counts ([ADR 0041](adr/2026/12/0041-recognize-file-header-variants.md)).
+Import, update and delete files recognize a column header in any letter case, with spaces, hyphens or underscores between its words: `Shop Id`, `SHOP ID`, `shop_id`. Without separators each word must start with a capital letter: `ShopId`, `ShopID`. A column with any other header, such as `Shop` or `SHOPID`, is ignored without a message. Use each column once: of two spellings of the same header the last column counts ([ADR 0041](adr/2026/12/0041-recognize-file-header-variants.md), [ADR 0042](adr/2026/12/0042-recognize-import-header-variants.md)).
 
 `Shop Id` next to `Product Id` names the shop of the row, in update and delete files ([ADR 0029](adr/2026/12/0029-file-row-acts-on-named-shop.md)). The row fails and changes nothing when the product is not bound to that shop or the value is not a positive whole number. With an empty `Shop Id` or `x` the row takes the shop of the latest binding. An update row for a product without a binding must leave `Shop Id` empty.
 
