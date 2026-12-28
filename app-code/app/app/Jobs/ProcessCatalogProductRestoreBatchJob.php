@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Jobs;
 
-use App\Enums\Product\Update\ProductUpdateBatchesStatusEnum;
 use App\Enums\Product\Update\ProductUpdateItemsStatusEnum;
 use App\Models\Products\Product;
 use App\Models\Products\ProductBackups;
@@ -69,22 +68,7 @@ class ProcessCatalogProductRestoreBatchJob implements ShouldQueue
         ];
 
         if ($product_ids === [] || $shop_ids === []) {
-            $batch->update([
-                'status'          => ProductUpdateBatchesStatusEnum::FAILED->value,
-                'total_items'     => 0,
-                'processed_items' => 0,
-                'failed_items'    => 0,
-                'finished_at'     => now(),
-                'options'         => [
-                    ...($batch->options ?? []),
-                    'restore_state'         => 'finished',
-                    'restore_total_items'   => 0,
-                    'restore_success_items' => 0,
-                    'restore_failed_items'  => 0,
-                    'restore_finished_at'   => now()->toDateTimeString(),
-                    'restore_summary'       => $summary,
-                ],
-            ]);
+            app(ProductRestoreBatchStatusService::class)->recalculate((int) $batch->id, ['restore_summary' => $summary]);
 
             Log::channel('stack')->warning('Catalog products restore batch skipped due to empty product_ids or shop_ids', $summary);
 

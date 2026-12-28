@@ -24,6 +24,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -33,6 +34,7 @@ class ProcessCatalogProductRestoreItemJobTest extends TestCase
     {
         parent::setUp();
 
+        Storage::fake('local');
         $this->recreateSchema();
     }
 
@@ -278,7 +280,7 @@ class ProcessCatalogProductRestoreItemJobTest extends TestCase
         Http::preventStrayRequests();
         Http::fake(['shop.example.test/api/restore' => Http::response(['error' => 'The model "M-1" already belongs to product 777.'], 409)]);
 
-        [$update_item, $backup] = $this->createSnapshotRestore('{"tables":{}}');
+        [$update_item, $backup, $batch] = $this->createSnapshotRestore('{"tables":{}}');
 
         (new ProcessCatalogProductRestoreItemJob((int) $update_item->id))->handle(app(ProductBackupRestoreService::class));
 
@@ -286,6 +288,7 @@ class ProcessCatalogProductRestoreItemJobTest extends TestCase
         self::assertSame(ProductUpdateItemsStatusEnum::FAILED->value, (string) $update_item->status);
         self::assertStringContainsString('already belongs to product 777', (string) $update_item->error_message);
         self::assertFalse((bool) $backup->refresh()->is_used);
+        $this->assertErrorFile($batch->refresh(), $update_item);
     }
 
     public function test_the_last_item_finishes_a_batch_with_an_earlier_failure_as_partly_failed(): void
@@ -392,6 +395,18 @@ class ProcessCatalogProductRestoreItemJobTest extends TestCase
         self::assertFalse((bool) $backup->refresh()->is_used);
         self::assertSame(ProductUpdateBatchesStatusEnum::FAILED->value, $batch->refresh()->status);
         self::assertNotNull($batch->finished_at);
+        $this->assertErrorFile($batch, $update_item);
+    }
+
+    private function assertErrorFile(ProductUpdateBatch $batch, ProductUpdateItem $failed_item): void
+    {
+        self::assertSame($failed_item->error_message, $batch->getOption('last_error'));
+        $path = $batch->getErrorLogPath();
+        self::assertNotNull($path);
+        $content = (string) Storage::disk('local')->get($path);
+        self::assertStringContainsString('failed_rows: 1' . PHP_EOL, $content);
+        self::assertStringContainsString("item_id={$failed_item->id} product_id={$failed_item->product_id} ", $content);
+        self::assertStringContainsString('message=' . $failed_item->error_message, $content);
     }
 
     /**

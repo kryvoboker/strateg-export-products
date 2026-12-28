@@ -25,6 +25,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use PDOException;
 use RuntimeException;
@@ -36,6 +37,7 @@ class ProcessCatalogProductRestoreBatchJobTest extends TestCase
     {
         parent::setUp();
 
+        Storage::fake('local');
         $this->recreateSchema();
     }
 
@@ -218,6 +220,10 @@ class ProcessCatalogProductRestoreBatchJobTest extends TestCase
         Queue::assertNothingPushed();
         $this->assertBatchResult($batch, ProductUpdateBatchesStatusEnum::FAILED, total: 3, processed: 3, failed: 3);
         self::assertSame('finished', $batch->options['restore_state'] ?? null);
+        $content = $this->assertErrorFile($batch, 'Product is not bound to selected shop', failed_rows: 3);
+        self::assertStringContainsString("product_id={$product_ids[1]} shop_id={$shop->id} ", $content);
+        self::assertStringContainsString('message=External product id is missing for restore', $content);
+        self::assertStringContainsString('message=External unused backup is missing for restore', $content);
     }
 
     public function test_a_batch_without_existing_products_fails_without_items(): void
@@ -230,6 +236,32 @@ class ProcessCatalogProductRestoreBatchJobTest extends TestCase
 
         $this->assertBatchResult($batch, ProductUpdateBatchesStatusEnum::FAILED, total: 0, processed: 0, failed: 0);
         self::assertSame(2, $batch->options['restore_summary']['skipped_invalid_product'] ?? null);
+        $this->assertErrorFile($batch, 'There were no products to restore', failed_rows: 0);
+    }
+
+    public function test_an_empty_selection_fails_with_an_error_file(): void
+    {
+        Queue::fake();
+        $batch = $this->createBatch(['options' => ['triggered_from' => 'catalog']]);
+
+        $this->prepareBatch($batch, [], $this->createShop());
+
+        Queue::assertNothingPushed();
+        $this->assertBatchResult($batch, ProductUpdateBatchesStatusEnum::FAILED, total: 0, processed: 0, failed: 0);
+        self::assertSame(['catalog', 'finished', 0, 0, 0], [
+            $batch->getOption('triggered_from'),
+            $batch->getOption('restore_state'),
+            $batch->getOption('restore_total_items'),
+            $batch->getOption('restore_success_items'),
+            $batch->getOption('restore_failed_items'),
+        ]);
+        self::assertNotNull($batch->getOption('restore_finished_at'));
+        self::assertSame([0, 1, 0], [
+            $batch->getOption('restore_summary.products_total'),
+            $batch->getOption('restore_summary.shops_total'),
+            $batch->getOption('restore_summary.queued'),
+        ]);
+        $this->assertErrorFile($batch, 'There were no products to restore', failed_rows: 0);
     }
 
     public function test_the_end_of_the_preparation_keeps_the_results_of_finished_items(): void
@@ -357,6 +389,7 @@ class ProcessCatalogProductRestoreBatchJobTest extends TestCase
         $this->stopPreparation($batch, $product_ids, [(int) $shops[0]->id, (int) $shops[1]->id]);
 
         $this->assertBatchResult($batch, ProductUpdateBatchesStatusEnum::FAILED, total: 4, processed: 4, failed: 4);
+        $this->assertErrorFile($batch, 'The restore of this product was not started: the preparation was stopped', failed_rows: 4);
         self::assertCount(4, ProductUpdateItem::query()->get()->unique(
             static fn (ProductUpdateItem $item): string => $item->product_id . ':' . json_encode($item->getPayloadValue('shop_id')),
         ));
@@ -527,6 +560,18 @@ class ProcessCatalogProductRestoreBatchJobTest extends TestCase
             [$batch->status, (int) $batch->total_items, (int) $batch->processed_items, (int) $batch->failed_items],
         );
         self::assertSame($status === ProductUpdateBatchesStatusEnum::PROCESSING, $batch->finished_at === null);
+    }
+
+    private function assertErrorFile(ProductUpdateBatch $batch, string $last_error, int $failed_rows): string
+    {
+        self::assertSame($last_error, $batch->getOption('last_error'));
+        $path = $batch->getErrorLogPath();
+        self::assertNotNull($path);
+        self::assertSame([$path], Storage::disk('local')->allFiles('logs'));
+        $content = (string) Storage::disk('local')->get($path);
+        self::assertStringContainsString("failed_rows: {$failed_rows}" . PHP_EOL, $content);
+
+        return $content;
     }
 
     private function recreateSchema(): void
