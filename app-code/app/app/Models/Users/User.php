@@ -7,7 +7,7 @@ namespace App\Models\Users;
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use App\Models\Products\Imports\ProductImportBatch;
 use App\Models\Products\Updates\ProductUpdateBatch;
-use Database\Factories\UserFactory;
+use Database\Factories\Users\UserFactory;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
 use Illuminate\Database\Eloquent\Casts\Attribute;
