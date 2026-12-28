@@ -23,6 +23,7 @@ use App\Models\Seo\SeoUrl;
 use App\Models\Shops\Shop;
 use App\Models\Shops\ShopLanguage;
 use App\Models\Users\User;
+use App\Services\Products\Import\ProductImportSheet;
 use App\Services\Products\ProductExportQueueService;
 use App\Services\Products\ProductShopBindingQueueService;
 use App\Supports\Services\Products\ProductDeleteQueueService;
@@ -38,7 +39,6 @@ use Livewire\Livewire;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use PHPUnit\Framework\Attributes\TestWith;
-use ReflectionClassConstant;
 use ReflectionMethod;
 use Tests\Concerns\RunsApplicationMigrations;
 use Tests\TestCase;
@@ -368,13 +368,11 @@ class ProductImportActionsTest extends TestCase
      */
     private function makeExcel(string $name, string $without_column = '', string $without_sheet = '', array $renamed_columns = []): string
     {
-        $sheets      = array_value((new ReflectionClassConstant(CreateProductImportBatch::class, 'REQUIRED_SHEETS'))->getValue());
-        $headers     = array_value((new ReflectionClassConstant(CreateProductImportBatch::class, 'REQUIRED_HEADERS'))->getValue());
         $spreadsheet = new Spreadsheet();
         $spreadsheet->removeSheetByIndex(0);
 
-        foreach (array_diff(array_map(string_value(...), $sheets), [$without_sheet]) as $sheet) {
-            $columns = array_values(array_diff(array_map(string_value(...), array_value($headers[$sheet] ?? [])), [$without_column]));
+        foreach (array_diff(ProductImportSheet::sheetNames(), [$without_sheet]) as $sheet) {
+            $columns = array_values(array_diff(ProductImportSheet::REQUIRED_HEADERS[$sheet], [$without_column]));
             $columns = array_map(static fn (string $column): string => $renamed_columns[$column] ?? $column, $columns);
             $spreadsheet->createSheet()->setTitle($sheet)->fromArray([$columns, array_fill(0, count($columns), 'value')]);
         }

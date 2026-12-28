@@ -10,6 +10,7 @@ use App\Models\Products\Imports\ProductImportBatch;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\TestWith;
 use ReflectionMethod;
 use Revolution\Google\Sheets\Facades\Sheets;
 use RuntimeException;
@@ -136,6 +137,47 @@ class ProcessProductImportBatchJobGoogleSheetsAsyncExportTest extends TestCase
         $this->expectExceptionMessage('Missing required sheet');
 
         $this->invokePrivateMethod($job, 'resolveGoogleSheetExportedFiles', [$batch]);
+    }
+
+    /**
+     * @param  array<string, list<list<string>>>  $changed_sheets
+     */
+    #[TestWith([['Discount' => []], 'Sheet is empty: Discount'], 'empty sheet')]
+    #[TestWith([['Image' => [['Product Id', 'Image']]], 'Missing required columns in sheet Image: Sort Order'], 'missing column')]
+    #[TestWith([['Image' => [['Image']], 'Discount' => []], 'Missing required columns in sheet Image: Product Id, Sort Order'], 'first sheet with a problem')]
+    public function test_it_names_the_problem_of_a_google_sheet(array $changed_sheets, string $message): void
+    {
+        $this->expectExceptionObject(new RuntimeException($message));
+
+        $this->exportGoogleSheet([...$this->buildRowsBySheet(), ...$changed_sheets]);
+    }
+
+    public function test_it_accepts_the_misspelled_attribute_text_column(): void
+    {
+        $sheets                            = $this->buildRowsBySheet();
+        $sheets['Product Attribute'][0][2] = 'Attibute Text';
+
+        self::assertNotEmpty($this->exportGoogleSheet($sheets));
+    }
+
+    /**
+     * @param  array<string, array<int, array<int, string>>>  $rows_by_sheet
+     */
+    private function exportGoogleSheet(array $rows_by_sheet): mixed
+    {
+        $batch = ProductImportBatch::query()->create([
+            'user_id'     => 1,
+            'source_type' => ProductImportBatchesSourceTypeEnum::GOOGLE_SHEET->value,
+            'status'      => 'New',
+            'options'     => ['spreadsheet_id' => 'sheet_123'],
+        ]);
+
+        Sheets::shouldReceive('spreadsheet')->with('sheet_123')->andReturnSelf();
+        Sheets::shouldReceive('sheetList')->once()->andReturn(array_keys($rows_by_sheet));
+        Sheets::shouldReceive('sheet')->andReturnSelf();
+        Sheets::shouldReceive('all')->andReturn(...array_values($rows_by_sheet));
+
+        return $this->invokePrivateMethod(new ProcessProductImportBatchJob((int) $batch->id), 'resolveGoogleSheetExportedFiles', [$batch]);
     }
 
     private function recreateSchema(): void

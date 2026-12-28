@@ -29,6 +29,7 @@ use App\Models\Products\ProductToManufacturerBrand;
 use App\Models\Seo\SeoUrl;
 use App\Models\Shops\Shop;
 use App\Models\Shops\ShopLanguage;
+use App\Services\Products\Import\ProductImportSheet;
 use App\Services\Products\ProductBatchErrorAuditService;
 use App\Services\Products\Update\ProductUpdateSheet;
 use App\Supports\Services\SeoSlug\DefaultSeoSlugService;
@@ -57,17 +58,6 @@ class ProcessProductImportBatchJob implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
-    private const array REQUIRED_SHEETS = [
-        'Product',
-        'Description',
-        'Image',
-        'Product Category',
-        'Product Attribute',
-        'Seo Url',
-        'Special',
-        'Discount',
-    ];
-
     private const array SHEET_TO_PAYLOAD_LIST = [
         'Description'       => 'descriptions',
         'Image'             => 'images',
@@ -79,70 +69,6 @@ class ProcessProductImportBatchJob implements ShouldQueue
     ];
 
     private const int MAX_ROWS_PER_FILE = 500;
-
-    private const array REQUIRED_HEADERS = [
-        'Product' => [
-            'Product Id',
-            'Model',
-            'SKU',
-            'EAN',
-            'Quantity',
-            'Minimum',
-            'Image',
-            'Price',
-            'Manufacturer',
-            'Brand',
-            'Is Active',
-            'Date Available',
-            'Date Added',
-        ],
-        'Description' => [
-            'Product Id',
-            'Name',
-            'Description',
-            'Meta Title',
-            'Meta Description',
-            'Meta Keywords',
-        ],
-        'Image' => [
-            'Product Id',
-            'Image',
-            'Sort Order',
-        ],
-        'Product Category' => [
-            'Product Id',
-            'Category Name',
-        ],
-        'Product Attribute' => [
-            'Product Id',
-            'Attribute Name',
-            'Attribute Text',
-        ],
-        'Seo Url' => [
-            'Product Id',
-            'Query Key',
-            'Query Value',
-            'Keyword',
-            'Sort Order',
-        ],
-        'Special' => [
-            'Product Id',
-            'User Group Id',
-            'Price',
-            'Priority',
-            'Date Start',
-            'Date End',
-        ],
-        'Discount' => [
-            'Product Id',
-            'User Group Id',
-            'Quantity',
-            'Price',
-            'Priority',
-            'Date Start',
-            'Date End',
-        ],
-    ];
 
     private const string STOPPED_MESSAGE = 'The import was stopped before it finished. The rows without a result were not imported.';
 
@@ -567,7 +493,7 @@ class ProcessProductImportBatchJob implements ShouldQueue
 
         $sheets_rows = [];
 
-        foreach (self::REQUIRED_SHEETS as $sheet_name) {
+        foreach (ProductImportSheet::sheetNames() as $sheet_name) {
             $worksheet = $spreadsheet->getSheetByName($sheet_name);
 
             if ($worksheet === null) {
@@ -599,7 +525,7 @@ class ProcessProductImportBatchJob implements ShouldQueue
 
         $headers_by_sheet = [];
 
-        foreach (self::REQUIRED_SHEETS as $sheet_name) {
+        foreach (ProductImportSheet::sheetNames() as $sheet_name) {
             $headers_by_sheet[$sheet_name] = $this->extractHeader(Arr::get($sheets_rows, $sheet_name, []));
         }
 
@@ -2068,7 +1994,7 @@ class ProcessProductImportBatchJob implements ShouldQueue
      */
     private function validateRequiredSheetNames(array $sheet_names): void
     {
-        $missing_sheets = array_values(array_diff(self::REQUIRED_SHEETS, $sheet_names));
+        $missing_sheets = ProductImportSheet::missingSheets($sheet_names);
 
         if ($missing_sheets === []) {
             return;
@@ -2082,42 +2008,17 @@ class ProcessProductImportBatchJob implements ShouldQueue
      */
     private function validateRequiredHeadersFromRows(array $all_sheets_rows): void
     {
-        foreach (self::REQUIRED_HEADERS as $sheet_name => $required_headers) {
-            $rows = $all_sheets_rows[$sheet_name] ?? [];
+        $problem = ProductImportSheet::findHeaderProblem($all_sheets_rows);
 
-            if ($rows === []) {
-                throw new RuntimeException("Sheet is empty: {$sheet_name}");
-            }
-
-            $header            = $rows[0] ?? [];
-            $normalized_header = array_map(static fn ($cell): string => ProductUpdateSheet::normalizeHeaderKey((string) $cell), $header);
-            $missing_headers   = [];
-
-            foreach ($required_headers as $required_header) {
-                if (! $this->isHeaderPresent($required_header, $normalized_header)) {
-                    $missing_headers[] = $required_header;
-                }
-            }
-
-            if ($missing_headers !== []) {
-                throw new RuntimeException("Missing required columns in sheet {$sheet_name}: ".implode(', ', $missing_headers));
-            }
-        }
-    }
-
-    /**
-     * @param  list<string>  $normalized_header
-     */
-    private function isHeaderPresent(string $required_header, array $normalized_header): bool
-    {
-        $normalized_required_header = ProductUpdateSheet::normalizeHeaderKey($required_header);
-
-        if ($normalized_required_header === 'attribute_text') {
-            return in_array('attribute_text', $normalized_header, true)
-                || in_array('attibute_text', $normalized_header, true);
+        if ($problem === null) {
+            return;
         }
 
-        return in_array($normalized_required_header, $normalized_header, true);
+        if ($problem['missing_headers'] === []) {
+            throw new RuntimeException("Sheet is empty: {$problem['sheet']}");
+        }
+
+        throw new RuntimeException("Missing required columns in sheet {$problem['sheet']}: ".implode(', ', $problem['missing_headers']));
     }
 
     /**

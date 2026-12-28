@@ -112,6 +112,7 @@ The complete function and method inventory is maintained in [Supports Reference]
 ### Import Module
 - Main code:
   - `ProcessProductImportBatchJob`
+  - `Services/Products/Import/ProductImportSheet` (the required sheets and columns and their check, shared by the create form and the job)
   - `ProductImportBatch`
   - `ProductImportItem`
 - Responsibility:

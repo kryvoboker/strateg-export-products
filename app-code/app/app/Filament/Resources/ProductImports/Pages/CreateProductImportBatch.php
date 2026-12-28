@@ -9,7 +9,7 @@ use App\Enums\Product\Import\ProductImportBatchesStatusEnum;
 use App\Filament\Resources\ProductImports\ProductImportBatchResource;
 use App\Jobs\ProcessProductImportBatchJob;
 use App\Models\Products\Imports\ProductImportBatch;
-use App\Services\Products\Update\ProductUpdateSheet;
+use App\Services\Products\Import\ProductImportSheet;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
 use Filament\Support\Exceptions\Halt;
@@ -23,81 +23,6 @@ use Throwable;
 
 class CreateProductImportBatch extends CreateRecord
 {
-    private const array REQUIRED_SHEETS = [
-        'Product',
-        'Description',
-        'Image',
-        'Product Category',
-        'Product Attribute',
-        'Seo Url',
-        'Special',
-        'Discount',
-    ];
-
-    private const array REQUIRED_HEADERS = [
-        'Product' => [
-            'Product Id',
-            'Model',
-            'SKU',
-            'EAN',
-            'Quantity',
-            'Minimum',
-            'Image',
-            'Price',
-            'Manufacturer',
-            'Brand',
-            'Is Active',
-            'Date Available',
-            'Date Added',
-        ],
-        'Description' => [
-            'Product Id',
-            'Name',
-            'Description',
-            'Meta Title',
-            'Meta Description',
-            'Meta Keywords',
-        ],
-        'Image' => [
-            'Product Id',
-            'Image',
-            'Sort Order',
-        ],
-        'Product Category' => [
-            'Product Id',
-            'Category Name',
-        ],
-        'Product Attribute' => [
-            'Product Id',
-            'Attribute Name',
-            'Attribute Text',
-        ],
-        'Seo Url' => [
-            'Product Id',
-            'Query Key',
-            'Query Value',
-            'Keyword',
-            'Sort Order',
-        ],
-        'Special' => [
-            'Product Id',
-            'User Group Id',
-            'Price',
-            'Priority',
-            'Date Start',
-            'Date End',
-        ],
-        'Discount' => [
-            'Product Id',
-            'User Group Id',
-            'Quantity',
-            'Price',
-            'Priority',
-            'Date Start',
-            'Date End',
-        ],
-    ];
-
     protected static string $resource = ProductImportBatchResource::class;
 
     public null|Model|ProductImportBatch $record = null;
@@ -292,7 +217,7 @@ class CreateProductImportBatch extends CreateRecord
      */
     private function validateRequiredSheetNames(array $sheetNames): void
     {
-        $missing = array_values(array_diff(self::REQUIRED_SHEETS, $sheetNames));
+        $missing = ProductImportSheet::missingSheets($sheetNames);
 
         if ($missing === []) {
             return;
@@ -308,31 +233,20 @@ class CreateProductImportBatch extends CreateRecord
      */
     private function validateRequiredHeadersFromRows(array $allSheetsRows): void
     {
-        foreach (self::REQUIRED_HEADERS as $sheet_name => $REQUIRED_HEADER) {
-            $rows = $allSheetsRows[$sheet_name] ?? [];
+        $problem = ProductImportSheet::findHeaderProblem($allSheetsRows);
 
-            if ($rows === []) {
-                $this->sendDangerAndHalt(__('admin/product_imports/batches.errors.sheet_is_empty', ['sheet' => $sheet_name]));
-            }
-
-            $header            = $rows[0] ?? [];
-            $normalized_header = array_values(array_map(static fn ($cell) => ProductUpdateSheet::normalizeHeaderKey((string) $cell), $header));
-
-            $missing_headers = [];
-
-            foreach ($REQUIRED_HEADER as $required_header) {
-                if (! $this->isHeaderPresent($required_header, $normalized_header)) {
-                    $missing_headers[] = $required_header;
-                }
-            }
-
-            if ($missing_headers !== []) {
-                $this->sendDangerAndHalt(__('admin/product_imports/batches.errors.sheet_missing_columns', [
-                    'sheet'   => $sheet_name,
-                    'columns' => implode(', ', $missing_headers),
-                ]));
-            }
+        if ($problem === null) {
+            return;
         }
+
+        if ($problem['missing_headers'] === []) {
+            $this->sendDangerAndHalt(__('admin/product_imports/batches.errors.sheet_is_empty', ['sheet' => $problem['sheet']]));
+        }
+
+        $this->sendDangerAndHalt(__('admin/product_imports/batches.errors.sheet_missing_columns', [
+            'sheet'   => $problem['sheet'],
+            'columns' => implode(', ', $problem['missing_headers']),
+        ]));
     }
 
     /**
@@ -415,21 +329,6 @@ class CreateProductImportBatch extends CreateRecord
         }
 
         return $normalized;
-    }
-
-    /**
-     * @param  list<string>  $normalizedHeader
-     */
-    private function isHeaderPresent(string $requiredHeader, array $normalizedHeader): bool
-    {
-        $requiredHeader = ProductUpdateSheet::normalizeHeaderKey($requiredHeader);
-
-        if ($requiredHeader === 'attribute_text') {
-            return in_array('attribute_text', $normalizedHeader, true)
-                || in_array('attibute_text', $normalizedHeader, true);
-        }
-
-        return in_array($requiredHeader, $normalizedHeader, true);
     }
 
     /**
