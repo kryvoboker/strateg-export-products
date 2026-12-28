@@ -84,6 +84,8 @@ An item without a field to set or delete fails before any request. The API updat
 
 The catalog edit page and both catalog update actions use the same update queue service for field-level API modes. Each field can be skipped, deleted, or updated, and the resulting instructions are stored with the update item.
 
+When the last item of a sent update ends, the batch gets its result. If it is failed or partly failed, it has a last error and an error file with the product, shop and message of every item that failed in a shop ([ADR 0038](adr/2026/12/0038-error-file-of-sent-updates-and-deletes.md)). During a retry the earlier file stays available; when everything succeeds, it is removed. Rows that failed during the preparation of a file are then only in the item list.
+
 An update that was stopped by the worker timeout or by the loss of its worker ends as failed ([ADR 0035](adr/2026/12/0035-finish-stopped-product-jobs.md)):
 
 - A stopped item says that the result in the shop is unknown. It is not sent again by itself. Check the product in the shop before a retry.
@@ -93,7 +95,9 @@ An update that was stopped by the worker timeout or by the loss of its worker en
 
 Product Deletes accepts Excel or Google Sheets documents. The `Product` sheet resolves a target by `Product Id`, with an optional `Shop Id` that must be a shop of the product (see [Update products](#update-products)), or by a combination of `Shop Id` and one or more of `External Product Id`, `Model`, or `EAN`. Several lookup values are intersected and must resolve to one product. An ambiguous, unresolved or empty row becomes a failed delete item that keeps its source row and error message.
 
-Delete preparation creates `ProductDeleteItem` records. The operator then queues individual or bulk deletion. The item job first requests a remote backup, then calls the remote delete endpoint. A delete is shop-specific and does not remove the local product row. Failed items can be retried from the relation manager.
+Delete preparation creates `ProductDeleteItem` records. The operator then queues individual or bulk deletion. The item job first requests a remote backup, then calls the remote delete endpoint. A delete is shop-specific and does not remove the local product row. Failed items can be retried from the relation manager. A failed item without a shop cannot be sent; a retry skips it and keeps its message.
+
+A delete batch is in progress from the moment an item is queued. It gets its result, last error and error file in the same way as an [update](#update-products); its file lists all failed items, with the row number for a file ([ADR 0038](adr/2026/12/0038-error-file-of-sent-updates-and-deletes.md)).
 
 A stopped delete ends as failed in the same way as a stopped [update](#update-products): the item says that the result in the shop is unknown, and a stopped preparation saves no items. Check the shop before a retry: it asks for a backup first and can fail when the product is already deleted there.
 

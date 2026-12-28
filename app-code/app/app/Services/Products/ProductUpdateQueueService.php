@@ -21,7 +21,10 @@ use Illuminate\Support\Facades\Log;
 
 class ProductUpdateQueueService
 {
-    public function __construct(private readonly ProductUpdateInstructionsBuilder $instructions_builder) {}
+    public function __construct(
+        private readonly ProductUpdateInstructionsBuilder $instructions_builder,
+        private readonly ProductUpdateBatchStatusService $batch_status_service,
+    ) {}
 
     /**
      * @param  iterable<mixed>  $records
@@ -90,7 +93,7 @@ class ProductUpdateQueueService
             }
         }
 
-        $this->syncBatchStatus($batch);
+        $this->batch_status_service->recalculate((int) $batch->id);
 
         return $summary;
     }
@@ -104,7 +107,7 @@ class ProductUpdateQueueService
         int $shop_id,
         ?int $requested_by_user_id = null,
     ): array {
-        return $this->queueUpdateForBatchProductShop(
+        $summary = $this->queueUpdateForBatchProductShop(
             $batch_id,
             $product_id,
             $shop_id,
@@ -113,6 +116,12 @@ class ProductUpdateQueueService
             [],
             true,
         );
+
+        if ($summary['updates_queued'] + $summary['failed_created'] > 0) {
+            $this->batch_status_service->recalculate($batch_id);
+        }
+
+        return $summary;
     }
 
     /**
@@ -172,7 +181,7 @@ class ProductUpdateQueueService
             $summary['errors'] += $queued_result['errors'] ?? 0;
         }
 
-        $this->syncBatchStatus($batch);
+        $this->batch_status_service->recalculate((int) $batch->id);
 
         return $summary;
     }
@@ -223,6 +232,7 @@ class ProductUpdateQueueService
                 ->all();
 
             $summary['products_total'] += count($product_ids);
+            $batch_updates_queued = 0;
 
             foreach ($product_ids as $product_id) {
                 foreach ($normalized_shop_ids as $shop_id) {
@@ -233,6 +243,7 @@ class ProductUpdateQueueService
                         $requested_by_user_id,
                     );
 
+                    $batch_updates_queued += $queued_result['updates_queued'] ?? 0;
                     $summary['updates_queued'] += $queued_result['updates_queued'] ?? 0;
                     $summary['already_failed'] += $queued_result['already_failed'] ?? 0;
                     $summary['already_queued_or_exported'] += $queued_result['already_queued_or_exported'] ?? 0;
@@ -240,6 +251,11 @@ class ProductUpdateQueueService
                     $summary['skipped_without_external_id'] += $queued_result['skipped_without_external_id'] ?? 0;
                     $summary['errors'] += $queued_result['errors'] ?? 0;
                 }
+            }
+
+            // The jobs can end while others are still being queued.
+            if ($batch_updates_queued > 0) {
+                $this->batch_status_service->recalculate((int) $batch->id);
             }
         }
 
@@ -267,6 +283,7 @@ class ProductUpdateQueueService
             'skipped_without_external_id'   => 0,
             'errors'                        => 0,
         ];
+        $queued_batch_ids = [];
 
         foreach ($records as $record) {
             if (! $record instanceof ProductUpdateItem) {
@@ -285,7 +302,11 @@ class ProductUpdateQueueService
                 continue;
             }
 
-            $item_summary = $this->queueForSingleUpdateItem($record, $normalized_shop_ids, $requested_by_user_id);
+            $item_summary = $this->queueUpdateItemForShops($record, $normalized_shop_ids, $requested_by_user_id);
+            if ($item_summary['updates_queued'] > 0) {
+                $queued_batch_ids[] = (int) $record->product_update_batch_id;
+            }
+
             $summary['products_total'] += (int) ($item_summary['products_total'] ?? 0);
             $summary['updates_queued'] += (int) ($item_summary['updates_queued'] ?? 0);
             $summary['already_failed'] += (int) ($item_summary['already_failed'] ?? 0);
@@ -295,6 +316,8 @@ class ProductUpdateQueueService
             $summary['errors'] += (int) ($item_summary['errors'] ?? 0);
         }
 
+        $this->recalculateBatches($queued_batch_ids);
+
         return $summary;
     }
 
@@ -303,6 +326,21 @@ class ProductUpdateQueueService
      * @return array<string, int>
      */
     public function queueForSingleUpdateItem(ProductUpdateItem $record, array $shop_ids, ?int $requested_by_user_id = null): array
+    {
+        $summary = $this->queueUpdateItemForShops($record, $shop_ids, $requested_by_user_id);
+
+        if ($summary['updates_queued'] > 0) {
+            $this->batch_status_service->recalculate((int) $record->product_update_batch_id);
+        }
+
+        return $summary;
+    }
+
+    /**
+     * @param  list<int>  $shop_ids
+     * @return array<string, int>
+     */
+    private function queueUpdateItemForShops(ProductUpdateItem $record, array $shop_ids, ?int $requested_by_user_id): array
     {
         $summary = [
             'products_total'              => 0,
@@ -369,30 +407,19 @@ class ProductUpdateQueueService
             ->orderBy('id')
             ->get();
 
-        $queued = 0;
+        $started_at = now()->toDateTimeString();
         foreach ($failed_update_items as $failed_update_item) {
-            DB::transaction(static function () use ($failed_update_item): void {
-                $failed_update_item->update([
-                    'status'        => ProductUpdateItemsStatusEnum::PROCESSING->value,
-                    'error_message' => null,
-                    'processed_at'  => null,
-                ]);
-
-                // @phpstan-ignore larastan.dispatchInTransactionAfterCommit (the job must be committed together with its item)
-                ProcessProductUpdateItemJob::dispatch((int) $failed_update_item->id)->beforeCommit();
-            });
-            $queued++;
+            $this->requeueFailedItem($failed_update_item);
         }
 
-        if ($queued > 0) {
-            foreach ($batch_ids as $batch_id) {
-                $this->markBatchAsUpdating($batch_id);
-            }
-        }
+        $this->recalculateBatches(
+            array_values($failed_update_items->map(static fn (ProductUpdateItem $item): int => (int) $item->product_update_batch_id)->all()),
+            ['update_started_at' => $started_at],
+        );
 
         return [
             'failed_found' => $failed_update_items->count(),
-            'queued'       => $queued,
+            'queued'       => $failed_update_items->count(),
         ];
     }
 
@@ -406,6 +433,8 @@ class ProductUpdateQueueService
             'failed_found' => 0,
             'queued'       => 0,
         ];
+        $started_at       = now()->toDateTimeString();
+        $queued_batch_ids = [];
 
         foreach ($records as $record) {
             if (! $record instanceof ProductUpdateItem) {
@@ -418,9 +447,12 @@ class ProductUpdateQueueService
 
             $summary['failed_found']++;
 
-            $queued_result = $this->retryFailedForSingleUpdateItem($record);
-            $summary['queued'] += (int) ($queued_result['queued'] ?? 0);
+            $this->requeueFailedItem($record);
+            $summary['queued']++;
+            $queued_batch_ids[] = (int) $record->product_update_batch_id;
         }
+
+        $this->recalculateBatches($queued_batch_ids, ['update_started_at' => $started_at]);
 
         return $summary;
     }
@@ -437,26 +469,39 @@ class ProductUpdateQueueService
             ];
         }
 
-        DB::transaction(static function () use ($record): void {
-            $record->update([
+        $started_at = now()->toDateTimeString();
+        $this->requeueFailedItem($record);
+        $this->batch_status_service->recalculate((int) $record->product_update_batch_id, ['update_started_at' => $started_at]);
+
+        return [
+            'failed_found' => 1,
+            'queued'       => 1,
+        ];
+    }
+
+    private function requeueFailedItem(ProductUpdateItem $item): void
+    {
+        DB::transaction(static function () use ($item): void {
+            $item->update([
                 'status'        => ProductUpdateItemsStatusEnum::PROCESSING->value,
                 'error_message' => null,
                 'processed_at'  => null,
             ]);
 
             // @phpstan-ignore larastan.dispatchInTransactionAfterCommit (the job must be committed together with its item)
-            ProcessProductUpdateItemJob::dispatch((int) $record->id)->beforeCommit();
+            ProcessProductUpdateItemJob::dispatch((int) $item->id)->beforeCommit();
         });
+    }
 
-        $batch_id = (int) ($record->product_update_batch_id ?? 0);
-        if ($batch_id > 0) {
-            $this->markBatchAsUpdating($batch_id);
+    /**
+     * @param  list<int>  $batch_ids  May repeat.
+     * @param  array<string, mixed>  $options
+     */
+    private function recalculateBatches(array $batch_ids, array $options = []): void
+    {
+        foreach (array_unique($batch_ids) as $batch_id) {
+            $this->batch_status_service->recalculate($batch_id, $options);
         }
-
-        return [
-            'failed_found' => 1,
-            'queued'       => 1,
-        ];
     }
 
     /**
@@ -650,26 +695,28 @@ class ProductUpdateQueueService
         ];
     }
 
+    /**
+     * Keeps the batch in progress while its items are being queued. The caller recalculates it at the end, because all
+     * items can end earlier. The lock keeps the options that a finished job stores at the same time.
+     */
     private function markBatchAsUpdating(int $batch_id): void
     {
-        if ($batch_id <= 0) {
-            return;
-        }
+        DB::transaction(static function () use ($batch_id): void {
+            $batch = ProductUpdateBatch::query()->whereKey($batch_id)->lockForUpdate()->first();
+            if (! $batch instanceof ProductUpdateBatch) {
+                return;
+            }
 
-        $batch = ProductUpdateBatch::query()->find($batch_id);
-        if (! $batch instanceof ProductUpdateBatch) {
-            return;
-        }
-
-        $batch->update([
-            'status'  => ProductUpdateBatchesStatusEnum::PROCESSING->value,
-            'options' => [
-                ...($batch->options ?? []),
-                'update_state'       => 'processing',
-                'update_started_at'  => now()->toDateTimeString(),
-                'update_finished_at' => null,
-            ],
-        ]);
+            $batch->update([
+                'status'  => ProductUpdateBatchesStatusEnum::PROCESSING->value,
+                'options' => [
+                    ...($batch->options ?? []),
+                    'update_state'       => 'processing',
+                    'update_started_at'  => now()->toDateTimeString(),
+                    'update_finished_at' => null,
+                ],
+            ]);
+        });
     }
 
     /**
@@ -699,42 +746,6 @@ class ProductUpdateQueueService
             ],
             'started_at'  => now(),
             'finished_at' => null,
-        ]);
-    }
-
-    private function syncBatchStatus(ProductUpdateBatch $batch): void
-    {
-        $status_counters = ProductUpdateItem::resolveStatusCountersByBatchId((int) $batch->id);
-        $total_items     = $status_counters['total'];
-        if ($total_items <= 0) {
-            return;
-        }
-
-        $processing_count = $status_counters['processing'];
-        $failed_count     = $status_counters['failed'];
-        $updated_count    = $status_counters['successed'];
-
-        $final_status = match (true) {
-            $processing_count > 0                     => ProductUpdateBatchesStatusEnum::PROCESSING->value,
-            $failed_count > 0 && $updated_count > 0   => ProductUpdateBatchesStatusEnum::PARTIAL_FAILED->value,
-            $failed_count > 0 && $updated_count === 0 => ProductUpdateBatchesStatusEnum::FAILED->value,
-            default                                   => ProductUpdateBatchesStatusEnum::COMPLETED->value,
-        };
-
-        $batch->update([
-            'status'          => $final_status,
-            'total_items'     => $total_items,
-            'processed_items' => max($updated_count + $failed_count, 0),
-            'failed_items'    => max($failed_count, 0),
-            'finished_at'     => $processing_count > 0 ? null : now(),
-            'options'         => [
-                ...($batch->options ?? []),
-                'update_state'         => $processing_count > 0 ? 'processing' : 'finished',
-                'update_total_items'   => $total_items,
-                'update_success_items' => $updated_count,
-                'update_failed_items'  => $failed_count,
-                'update_finished_at'   => $processing_count > 0 ? null : now()->toDateTimeString(),
-            ],
         ]);
     }
 }

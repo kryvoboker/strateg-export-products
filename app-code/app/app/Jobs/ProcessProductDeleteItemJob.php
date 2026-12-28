@@ -11,7 +11,7 @@ use App\Models\Products\Product;
 use App\Models\Products\ProductBackups;
 use App\Models\Products\ProductShop;
 use App\Models\Shops\Shop;
-use App\Supports\Services\Products\ProductDeleteQueueService;
+use App\Services\Products\ProductDeleteBatchStatusService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -41,7 +41,7 @@ class ProcessProductDeleteItemJob implements ShouldQueue
     {
     }
 
-    public function handle(ProductDeleteQueueService $product_delete_queue_service): void
+    public function handle(): void
     {
         $product_delete_item = ProductDeleteItem::query()->find($this->product_delete_item_id);
         if (! $product_delete_item instanceof ProductDeleteItem) {
@@ -179,7 +179,7 @@ class ProcessProductDeleteItemJob implements ShouldQueue
                 'processed_at'  => now(),
             ]);
         } finally {
-            $product_delete_queue_service->syncBatchStatusByItems((int) $product_delete_item->product_delete_batch_id);
+            app(ProductDeleteBatchStatusService::class)->recalculate((int) $product_delete_item->product_delete_batch_id);
         }
     }
 
@@ -203,7 +203,7 @@ class ProcessProductDeleteItemJob implements ShouldQueue
             ]);
 
         // Also for a saved result: the worker can stop before it updates the batch.
-        app(ProductDeleteQueueService::class)->syncBatchStatusByItems((int) $product_delete_item->product_delete_batch_id);
+        app(ProductDeleteBatchStatusService::class)->recalculate((int) $product_delete_item->product_delete_batch_id);
 
         Log::channel('stack')->error('Delete job was stopped', [
             'product_delete_item_id' => $this->product_delete_item_id,

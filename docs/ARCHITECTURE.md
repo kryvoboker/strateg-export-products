@@ -172,6 +172,7 @@ The complete function and method inventory is maintained in [Supports Reference]
   - `ProductDeleteQueueService`
   - `ProcessProductRestoreBatchJob`
   - `ProcessCatalogProductRestoreBatchJob`
+  - `ProductUpdateBatchStatusService`, `ProductDeleteBatchStatusService` (the only places that set the result of a batch after its items were sent to a shop)
   - `ProductRestoreBatchStatusService` (the only place that sets the result of a remote restore batch)
   - `ProductBackupRestoreService`
 - Responsibility:
@@ -247,7 +248,7 @@ Parts of a document update (`Services/Products/Update/`):
 - After a binding changes shop-scoped categories, attributes, manufacturers or brands, invalidate the `ProductResourceOptionsService` caches for that shop after the transaction commits.
 - `spme_*_batches` and `spme_*_items` tables are not audit noise. They are operational state and must stay accurate.
 - `spme_product_backups` is the source of truth for restore operations.
-- `options.last_error` + `options.error_log_path` on batch tables are the operator-facing error audit contract for import/update/delete preparation flows and for remote restore batches ([ADR 0037](adr/2026/12/0037-error-file-of-restore-batches.md)). A batch marked `FAILED` must also have `failed_items` set.
+- `options.last_error` + `options.error_log_path` on batch tables are the operator-facing error audit contract for import/update/delete preparation flows, for updates and deletes sent to a shop ([ADR 0038](adr/2026/12/0038-error-file-of-sent-updates-and-deletes.md)) and for remote restore batches ([ADR 0037](adr/2026/12/0037-error-file-of-restore-batches.md)). A batch marked `FAILED` must also have `failed_items` set.
 - Detailed batch error text lives in a private storage snapshot (`storage/app/private/logs/product-batches/...`) written by `ProductBatchErrorAuditService` and downloaded through `DownloadBatchErrorLogAction` ([ADR 0014](adr/2026/12/0014-private-batch-error-files.md)), not reconstructed ad hoc in Filament resources.
 
 ## Investigation Guide
@@ -287,6 +288,7 @@ Start with:
 - `ProductPayloadBuilderService`
 - `ProductDeleteQueueService`
 - `ProcessProductUpdateBatchJob`
+- `ProductUpdateBatchStatusService`, `ProductDeleteBatchStatusService` (status, counters and error file of a sent batch)
 - `spme_product_shop`
 
 Questions:

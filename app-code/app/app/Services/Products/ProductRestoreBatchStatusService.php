@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Services\Products;
 
 use App\Enums\Product\Update\ProductUpdateBatchesStatusEnum;
-use App\Enums\Product\Update\ProductUpdateItemsStatusEnum;
 use App\Models\Products\Updates\ProductUpdateBatch;
 use App\Models\Products\Updates\ProductUpdateItem;
 use Illuminate\Support\Facades\DB;
@@ -78,24 +77,9 @@ class ProductRestoreBatchStatusService
      */
     private function syncErrorAudit(ProductUpdateBatch $batch, int $total_items): array
     {
-        $failed_details = ProductUpdateItem::query()
-            ->where('product_update_batch_id', $batch->id)
-            ->where('payload->operation', 'restore')
-            ->where('status', ProductUpdateItemsStatusEnum::FAILED->value)
-            ->orderBy('id')
-            ->get(['id', 'product_id', 'payload', 'status', 'error_message'])
-            ->map(static fn (ProductUpdateItem $item): array => [
-                'status'     => $item->status,
-                'item_id'    => $item->id,
-                'product_id' => $item->product_id,
-                'shop_id'    => $item->getPayloadValue('shop_id'),
-                'message'    => filled($item->error_message) ? $item->error_message : 'Unknown error',
-            ])
-            ->all();
-
         return $this->error_audit_service->syncUpdateBatchAudit(
             $batch,
-            $failed_details,
+            ProductUpdateItem::failedAuditDetails((int) $batch->id, 'restore'),
             reason: $total_items === 0 ? self::NO_ITEMS_REASON : null,
         );
     }

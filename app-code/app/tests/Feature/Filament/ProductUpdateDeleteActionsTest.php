@@ -189,7 +189,8 @@ class ProductUpdateDeleteActionsTest extends TestCase
         $batch        = $this->makeDeleteBatch();
         $failed       = $this->makeDeleteItem($batch, $this->makeProduct('GONE'));
         $without      = $this->makeDeleteItem($batch, null);
-        $another_item = $this->makeDeleteItem($this->makeDeleteBatch(), $this->makeProduct('OTHER'));
+        $another      = $this->makeDeleteBatch();
+        $another_item = $this->makeDeleteItem($another, $this->makeProduct('OTHER'));
 
         Livewire::test(ProductDeleteItemsRelationManager::class, ['ownerRecord' => $batch, 'pageClass' => ViewProductDeleteBatch::class])
             ->assertCanSeeTableRecords([$failed, $without])
@@ -206,8 +207,9 @@ class ProductUpdateDeleteActionsTest extends TestCase
         Queue::assertPushed(ProcessProductDeleteItemJob::class, 1);
 
         Livewire::test(ListProductDeletes::class)
-            ->assertCanSeeTableRecords([$batch])
-            ->assertActionHasUrl(TestAction::make('openResult')->table($batch), ProductDeleteResource::getUrl('view', ['record' => $batch]));
+            ->assertCanSeeTableRecords([$batch, $another])
+            ->assertActionDisabled(TestAction::make('openResult')->table($batch))
+            ->assertActionHasUrl(TestAction::make('openResult')->table($another), ProductDeleteResource::getUrl('view', ['record' => $another]));
     }
 
     private function updateItems(ProductUpdateBatch $batch): mixed

@@ -28,6 +28,7 @@ use Illuminate\Queue\TimeoutExceededException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
@@ -46,6 +47,7 @@ class ProcessProductUpdateItemJobTest extends TestCase
     {
         parent::setUp();
 
+        Storage::fake('local');
         $this->runApplicationMigrations();
         Http::preventStrayRequests();
     }
@@ -554,6 +556,23 @@ class ProcessProductUpdateItemJobTest extends TestCase
         return array_value($update_item->getPayloadValue('request_payload'));
     }
 
+    public function test_a_shop_error_gives_the_batch_an_error_file(): void
+    {
+        Http::fake([
+            'shop-update-test.local/api/backup*' => Http::response(['data' => ['product_id' => '333']], 200),
+            'shop-update-test.local/api/update*' => Http::response(['error' => 'The shop is closed'], 500),
+        ]);
+        $update_item = $this->makeUpdateItem(['type' => 'custom', 'options' => self::apiOptions()]);
+
+        (new ProcessProductUpdateItemJob($update_item->id))->handle();
+
+        $batch = ProductUpdateBatch::query()->sole();
+        self::assertSame(ProductUpdateBatchesStatusEnum::FAILED->value, $batch->status);
+        self::assertNotNull($update_item->refresh()->error_message);
+        $this->assertErrorFileLists($batch, $update_item);
+        self::assertSame('kept', $batch->getOption('source_option'));
+    }
+
     public function test_an_item_stopped_by_the_timeout_fails_with_an_unknown_result(): void
     {
         [$update_item, $export_item] = $this->makeStartedUpdate();
@@ -624,6 +643,18 @@ class ProcessProductUpdateItemJobTest extends TestCase
         $batch = ProductUpdateBatch::query()->sole();
         self::assertSame(ProductUpdateBatchesStatusEnum::FAILED->value, $batch->status);
         self::assertNotNull($batch->finished_at);
+        $this->assertErrorFileLists($batch, $update_item);
+    }
+
+    private function assertErrorFileLists(ProductUpdateBatch $batch, ProductUpdateItem $update_item): void
+    {
+        self::assertSame($update_item->error_message, $batch->getOption('last_error'));
+        $path = $batch->getErrorLogPath();
+        self::assertNotNull($path);
+        $content = (string) Storage::disk('local')->get($path);
+        self::assertStringContainsString('failed_rows: 1' . PHP_EOL, $content);
+        self::assertStringContainsString("item_id={$update_item->id} product_id={$update_item->product_id} ", $content);
+        self::assertStringContainsString('message=' . $update_item->error_message, $content);
     }
 
     /**

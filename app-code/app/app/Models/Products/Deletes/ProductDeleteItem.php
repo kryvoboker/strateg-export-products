@@ -153,4 +153,29 @@ class ProductDeleteItem extends Model
             'failed'     => integer_value($status_rows->firstWhere('status', ProductDeleteItemsStatusEnum::FAILED->value)->status_total ?? 0),
         ];
     }
+
+    /**
+     * The failed items for the error file of the batch, with the file row when the item has one.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public static function failedAuditDetails(int $product_delete_batch_id): array
+    {
+        return static::query()
+            ->where('product_delete_batch_id', $product_delete_batch_id)
+            ->where('status', ProductDeleteItemsStatusEnum::FAILED->value)
+            ->orderBy('id')
+            ->get(['id', 'product_id', 'payload', 'status', 'error_message'])
+            ->map(static fn (self $item): array => [
+                'status'      => $item->status,
+                'item_id'     => $item->id,
+                'product_id'  => $item->product_id,
+                'shop_id'     => $item->getPayloadValue('shop_id'),
+                'sheet'       => $item->getSourceRowNumber() === null ? null : 'Product',
+                'row'         => $item->getSourceRowNumber(),
+                'source_path' => $item->getSourceFilePath(),
+                'message'     => filled($item->error_message) ? $item->error_message : 'Unknown error',
+            ])
+            ->all();
+    }
 }

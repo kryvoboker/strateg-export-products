@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Jobs;
 
 use App\Enums\Product\Export\ProductExportItemsStatusEnum;
-use App\Enums\Product\Update\ProductUpdateBatchesStatusEnum;
 use App\Enums\Product\Update\ProductUpdateItemsStatusEnum;
 use App\Jobs\Traits\InteractsWithShopApi;
 use App\Models\Products\Exports\ProductExportItem;
@@ -17,6 +16,7 @@ use App\Models\Products\Updates\ProductUpdateItem;
 use App\Models\Shops\Shop;
 use App\Services\Products\Payload\ProductPayloadBuilderService;
 use App\Services\Products\Payload\ProductUpdateScopeService;
+use App\Services\Products\ProductUpdateBatchStatusService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Builder;
@@ -227,7 +227,7 @@ class ProcessProductUpdateItemJob implements ShouldQueue
                 }
             });
         } finally {
-            $this->syncBatchStatusByUpdateItems((int) $product_update_item->product_update_batch_id);
+            app(ProductUpdateBatchStatusService::class)->recalculate((int) $product_update_item->product_update_batch_id);
         }
     }
 
@@ -256,7 +256,7 @@ class ProcessProductUpdateItemJob implements ShouldQueue
         });
 
         // Also for a saved result: the worker can stop before it updates the batch.
-        $this->syncBatchStatusByUpdateItems($batch_id);
+        app(ProductUpdateBatchStatusService::class)->recalculate($batch_id);
 
         Log::channel('stack')->error('Update job was stopped', [
             'product_update_item_id' => $this->product_update_item_id,
@@ -676,77 +676,5 @@ class ProcessProductUpdateItemJob implements ShouldQueue
     private function buildFailedApiResponseMessage(string $operation, Response $response): string
     {
         return $this->shopApiBuildFailedResponseMessage($operation, $response);
-    }
-
-    private function syncBatchStatusByUpdateItems(int $batch_id): void
-    {
-        if ($batch_id <= 0) {
-            return;
-        }
-
-        $batch = ProductUpdateBatch::query()->find($batch_id);
-        if (! $batch instanceof ProductUpdateBatch) {
-            return;
-        }
-
-        $status_rows = ProductUpdateItem::query()
-            ->selectRaw('status, COUNT(*) AS status_total')
-            ->where('product_update_batch_id', $batch_id)
-            ->whereRaw("(payload->>'operation') = 'update'")
-            ->groupBy('status')
-            ->get();
-
-        $status_totals      = $status_rows->pluck('status_total', 'status')->map(integer_value(...));
-        $total_update_items = integer_value($status_totals->sum());
-
-        if ($total_update_items <= 0) {
-            return;
-        }
-
-        $processing_count = $status_totals->get(ProductUpdateItemsStatusEnum::PROCESSING->value, 0);
-        $failed_count     = $status_totals->get(ProductUpdateItemsStatusEnum::FAILED->value, 0);
-        $updated_count    = $status_totals->get(ProductUpdateItemsStatusEnum::SUCCESSED->value, 0);
-
-        if ($processing_count > 0) {
-            $batch->update([
-                'status'          => ProductUpdateBatchesStatusEnum::PROCESSING->value,
-                'total_items'     => $total_update_items,
-                'processed_items' => max($updated_count + $failed_count, 0),
-                'failed_items'    => max($failed_count, 0),
-                'finished_at'     => null,
-                'options'         => [
-                    ...($batch->options ?? []),
-                    'update_state'         => 'processing',
-                    'update_total_items'   => $total_update_items,
-                    'update_success_items' => $updated_count,
-                    'update_failed_items'  => $failed_count,
-                    'update_finished_at'   => null,
-                ],
-            ]);
-
-            return;
-        }
-
-        $final_status = match (true) {
-            $failed_count > 0 && $updated_count > 0   => ProductUpdateBatchesStatusEnum::PARTIAL_FAILED->value,
-            $failed_count > 0 && $updated_count === 0 => ProductUpdateBatchesStatusEnum::FAILED->value,
-            default                                   => ProductUpdateBatchesStatusEnum::COMPLETED->value,
-        };
-
-        $batch->update([
-            'status'          => $final_status,
-            'total_items'     => $total_update_items,
-            'processed_items' => max($updated_count + $failed_count, 0),
-            'failed_items'    => max($failed_count, 0),
-            'finished_at'     => now(),
-            'options'         => [
-                ...($batch->options ?? []),
-                'update_state'         => 'finished',
-                'update_total_items'   => $total_update_items,
-                'update_success_items' => $updated_count,
-                'update_failed_items'  => $failed_count,
-                'update_finished_at'   => now()->toDateTimeString(),
-            ],
-        ]);
     }
 }

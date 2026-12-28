@@ -91,7 +91,6 @@ File: app-code/app/app/Supports/Services/Products/ProductDeleteQueueService.php
 | queueForProductIdsAndShopIds | Queues for product ids and shop ids. |
 | queueSingleProductShopDelete | Queues single product shop delete.   |
 | queueDeleteItem              | Queues delete item.                  |
-| syncBatchStatusByItems       | Synchronizes batch status by items.  |
 
 ### ProductShopBindingService
 

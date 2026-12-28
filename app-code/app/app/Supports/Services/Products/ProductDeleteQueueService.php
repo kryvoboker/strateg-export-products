@@ -11,6 +11,7 @@ use App\Jobs\ProcessProductDeleteItemJob;
 use App\Models\Products\Deletes\ProductDeleteBatch;
 use App\Models\Products\Deletes\ProductDeleteItem;
 use App\Models\Products\ProductShop;
+use App\Services\Products\ProductDeleteBatchStatusService;
 use Illuminate\Support\Collection;
 use App\Supports\Services\Products\Traits\NormalizesProductServiceInput;
 use Illuminate\Support\Facades\DB;
@@ -19,6 +20,8 @@ use Illuminate\Support\Facades\Log;
 class ProductDeleteQueueService
 {
     use NormalizesProductServiceInput;
+
+    public function __construct(private readonly ProductDeleteBatchStatusService $batch_status_service) {}
 
     /**
      * @param  Collection<int, ProductDeleteBatch>  $records
@@ -58,14 +61,14 @@ class ProductDeleteQueueService
 
             $summary['items_total'] += $items->count();
 
-            $batch_summary = $this->queueForDeleteItems($items, true);
+            $batch_summary = $this->queueItems($items, true);
             $summary['deletes_queued'] += (int) ($batch_summary['deletes_queued'] ?? 0);
             $summary['already_failed'] += (int) ($batch_summary['already_failed'] ?? 0);
             $summary['already_queued_or_deleted'] += (int) ($batch_summary['already_queued_or_deleted'] ?? 0);
             $summary['skipped_missing_payload'] += (int) ($batch_summary['skipped_missing_payload'] ?? 0);
             $summary['errors'] += (int) ($batch_summary['errors'] ?? 0);
 
-            $this->syncBatchStatusByItems((int) $batch->id);
+            $this->batch_status_service->recalculate((int) $batch->id);
         }
 
         return $summary;
@@ -94,11 +97,11 @@ class ProductDeleteQueueService
 
             $summary['failed_found'] += $failed_items->count();
 
-            $batch_summary = $this->retryFailedForDeleteItems($failed_items);
+            $batch_summary = $this->retryFailedItems($failed_items);
             $summary['queued'] += (int) ($batch_summary['queued'] ?? 0);
             $summary['errors'] += (int) ($batch_summary['errors'] ?? 0);
 
-            $this->syncBatchStatusByItems((int) $batch->id);
+            $this->batch_status_service->recalculate((int) $batch->id);
         }
 
         return $summary;
@@ -109,6 +112,18 @@ class ProductDeleteQueueService
      * @return array<string, int>
      */
     public function queueForDeleteItems(Collection $records, bool $allow_retry_from_failed = true): array
+    {
+        $summary = $this->queueItems($records, $allow_retry_from_failed);
+        $this->recalculateChangedBatches($records);
+
+        return $summary;
+    }
+
+    /**
+     * @param  Collection<int, ProductDeleteItem>  $records
+     * @return array<string, int>
+     */
+    private function queueItems(Collection $records, bool $allow_retry_from_failed): array
     {
         $summary = [
             'items_total'               => $records->count(),
@@ -124,7 +139,7 @@ class ProductDeleteQueueService
                 continue;
             }
 
-            $queued = $this->queueDeleteItem($record, $allow_retry_from_failed);
+            $queued = $this->queueItem($record, $allow_retry_from_failed);
             $summary['deletes_queued'] += (int) ($queued['deletes_queued'] ?? 0);
             $summary['already_failed'] += (int) ($queued['already_failed'] ?? 0);
             $summary['already_queued_or_deleted'] += (int) ($queued['already_queued_or_deleted'] ?? 0);
@@ -140,6 +155,18 @@ class ProductDeleteQueueService
      * @return array<string, int>
      */
     public function retryFailedForDeleteItems(Collection $records): array
+    {
+        $summary = $this->retryFailedItems($records);
+        $this->recalculateChangedBatches($records);
+
+        return $summary;
+    }
+
+    /**
+     * @param  Collection<int, ProductDeleteItem>  $records
+     * @return array<string, int>
+     */
+    private function retryFailedItems(Collection $records): array
     {
         $summary = [
             'failed_found' => 0,
@@ -158,7 +185,7 @@ class ProductDeleteQueueService
 
             $summary['failed_found']++;
 
-            $queued = $this->queueDeleteItem($record, true);
+            $queued = $this->queueItem($record, true);
             $summary['queued'] += (int) ($queued['deletes_queued'] ?? 0);
             $summary['errors'] += (int) ($queued['errors'] ?? 0);
         }
@@ -238,7 +265,7 @@ class ProductDeleteQueueService
             }
         }
 
-        $this->syncBatchStatusByItems((int) $batch->id);
+        $this->batch_status_service->recalculate((int) $batch->id);
 
         return $summary;
     }
@@ -352,6 +379,34 @@ class ProductDeleteQueueService
      */
     public function queueDeleteItem(ProductDeleteItem $item, bool $allow_retry_from_failed = false): array
     {
+        $summary = $this->queueItem($item, $allow_retry_from_failed);
+        $this->recalculateChangedBatches(new Collection([$item]));
+
+        return $summary;
+    }
+
+    /**
+     * Once per batch, and only for items that were queued or failed now.
+     *
+     * @param  Collection<int, ProductDeleteItem>  $records
+     */
+    private function recalculateChangedBatches(Collection $records): void
+    {
+        $batch_ids = $records
+            ->filter(static fn (ProductDeleteItem $item): bool => $item->wasChanged('status'))
+            ->map(static fn (ProductDeleteItem $item): int => (int) $item->product_delete_batch_id)
+            ->unique();
+
+        foreach ($batch_ids as $batch_id) {
+            $this->batch_status_service->recalculate($batch_id);
+        }
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    private function queueItem(ProductDeleteItem $item, bool $allow_retry_from_failed): array
+    {
         $summary = [
             'deletes_queued'            => 0,
             'already_failed'            => 0,
@@ -385,11 +440,14 @@ class ProductDeleteQueueService
         if ($shop_id <= 0) {
             $summary['skipped_missing_payload']++;
 
-            $item->update([
-                'status'        => ProductDeleteItemsStatusEnum::FAILED->value,
-                'error_message' => 'Missing shop_id for delete operation',
-                'processed_at'  => now(),
-            ]);
+            // A failed item keeps its reason, for example that the product was not found.
+            if ($item->status !== ProductDeleteItemsStatusEnum::FAILED->value) {
+                $item->update([
+                    'status'        => ProductDeleteItemsStatusEnum::FAILED->value,
+                    'error_message' => 'Missing shop_id for delete operation',
+                    'processed_at'  => now(),
+                ]);
+            }
 
             return $summary;
         }
@@ -415,62 +473,5 @@ class ProductDeleteQueueService
         $summary['deletes_queued']++;
 
         return $summary;
-    }
-
-    public function syncBatchStatusByItems(int $product_delete_batch_id): void
-    {
-        if ($product_delete_batch_id <= 0) {
-            return;
-        }
-
-        $batch = ProductDeleteBatch::query()->find($product_delete_batch_id);
-        if (! $batch instanceof ProductDeleteBatch) {
-            return;
-        }
-
-        $status_counters = ProductDeleteItem::resolveStatusCountersByBatchId($product_delete_batch_id);
-        $total_items     = $status_counters['total'];
-        if ($total_items <= 0) {
-            $batch->update([
-                'status'          => ProductDeleteBatchesStatusEnum::FAILED->value,
-                'total_items'     => 0,
-                'processed_items' => 0,
-                'failed_items'    => 0,
-                'finished_at'     => now(),
-                'options'         => [
-                    ...($batch->options ?? []),
-                    'delete_state'       => 'failed',
-                    'delete_finished_at' => now()->toDateTimeString(),
-                    'last_error'         => 'No delete items were queued',
-                ],
-            ]);
-
-            return;
-        }
-
-        $processing_count = $status_counters['processing'];
-        $deleted_count    = $status_counters['deleted'];
-        $failed_count     = $status_counters['failed'];
-
-        $status = match (true) {
-            $processing_count > 0                         => ProductDeleteBatchesStatusEnum::PROCESSING->value,
-            $deleted_count > 0 && $failed_count > 0       => ProductDeleteBatchesStatusEnum::PARTIAL_FAILED->value,
-            $deleted_count > 0 && $failed_count === 0     => ProductDeleteBatchesStatusEnum::COMPLETED->value,
-            $failed_count > 0                             => ProductDeleteBatchesStatusEnum::FAILED->value,
-            default                                        => ProductDeleteBatchesStatusEnum::PROCESSING->value,
-        };
-
-        $batch->update([
-            'status'          => $status,
-            'total_items'     => $total_items,
-            'processed_items' => $deleted_count + $failed_count,
-            'failed_items'    => $failed_count,
-            'finished_at'     => $processing_count > 0 ? null : now(),
-            'options'         => [
-                ...($batch->options ?? []),
-                'delete_state'         => $processing_count > 0 ? 'processing' : 'finished',
-                'delete_finished_at'   => $processing_count > 0 ? null : now()->toDateTimeString(),
-            ],
-        ]);
     }
 }

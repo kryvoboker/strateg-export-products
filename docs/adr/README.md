@@ -43,6 +43,7 @@ Durable decision history. Path pattern: `docs/adr/<YYYY>/<MM>/<NNNN>-<short-titl
 | [0035](2026/12/0035-finish-stopped-product-jobs.md)            | 2026-12-27 | Accepted | Updates, deletes and imports stopped the same way end as failed |
 | [0036](2026/12/0036-isolate-failed-import-rows.md)             | 2026-12-27 | Accepted | An unexpected error in one import row fails only that row |
 | [0037](2026/12/0037-error-file-of-restore-batches.md)          | 2026-12-28 | Accepted | A failed or partly failed restore batch has a last error and an error file |
+| [0038](2026/12/0038-error-file-of-sent-updates-and-deletes.md) | 2026-12-28 | Accepted | Updates and deletes sent to a shop have a last error and an error file |
 
 ## See Also
 

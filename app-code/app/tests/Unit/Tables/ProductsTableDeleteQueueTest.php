@@ -6,6 +6,7 @@ namespace Tests\Unit\Tables;
 
 use App\Filament\Resources\Catalog\Products\Tables\ProductsTable;
 use App\Models\Products\Product;
+use App\Services\Products\ProductDeleteBatchStatusService;
 use Illuminate\Contracts\Auth\Factory as AuthFactoryContract;
 use Illuminate\Contracts\Auth\Guard as GuardContract;
 use Illuminate\Config\Repository;
@@ -158,6 +159,9 @@ class ProductsTableDeleteQueueTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        // This container has no database facade or disk; the service has its own tests.
+        Container::getInstance()->instance(ProductDeleteBatchStatusService::class, $this->createStub(ProductDeleteBatchStatusService::class));
 
         self::$capsule?->table('product_delete_items')->delete();
         self::$capsule?->table('product_delete_batches')->delete();

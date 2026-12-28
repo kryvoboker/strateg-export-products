@@ -473,7 +473,7 @@ class ProcessProductDeleteBatchJob implements ShouldQueue
             $product_delete_batch,
             $status === ProductDeleteBatchesStatusEnum::COMPLETED->value
                 ? []
-                : $this->collectFailedBatchAuditDetails((int) $product_delete_batch->id),
+                : ProductDeleteItem::failedAuditDetails((int) $product_delete_batch->id),
         );
 
         $product_delete_batch->update([
@@ -500,32 +500,6 @@ class ProcessProductDeleteBatchJob implements ShouldQueue
             'last_error'      => $audit_metadata['last_error'],
             'error_log_path'  => $audit_metadata['error_log_path'],
         ]);
-    }
-
-    /**
-     * @return array<int, array<string, mixed>>
-     */
-    private function collectFailedBatchAuditDetails(int $product_delete_batch_id): array
-    {
-        return ProductDeleteItem::query()
-            ->where('product_delete_batch_id', $product_delete_batch_id)
-            ->where('status', ProductDeleteItemsStatusEnum::FAILED->value)
-            ->orderBy('id')
-            ->get()
-            ->map(static function (ProductDeleteItem $item): array {
-                return [
-                    'status'      => (string) $item->status,
-                    'item_id'     => (int) $item->id,
-                    'product_id'  => $item->product_id !== null ? (int) $item->product_id : null,
-                    'shop_id'     => is_numeric($item->getPayloadValue('shop_id')) ? (int) $item->getPayloadValue('shop_id') : null,
-                    'sheet'       => 'Product',
-                    'row'         => $item->getSourceRowNumber(),
-                    'source_path' => $item->getSourceFilePath(),
-                    'message'     => Str::limit(Str::trim((string) $item->error_message), 10000),
-                ];
-            })
-            ->values()
-            ->all();
     }
 
     private function resolveExcelPath(string $source_path): string

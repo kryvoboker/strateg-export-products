@@ -157,4 +157,28 @@ class ProductUpdateItem extends Model
             'failed'     => integer_value($status_rows->firstWhere('status', ProductUpdateItemsStatusEnum::FAILED->value)->status_total ?? 0),
         ];
     }
+
+    /**
+     * The failed items of one operation for the error file of the batch. Reads only the shop ID of the payload,
+     * because the payload of an update item holds all its instructions.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public static function failedAuditDetails(int $product_update_batch_id, string $operation): array
+    {
+        return static::query()
+            ->where('product_update_batch_id', $product_update_batch_id)
+            ->where('payload->operation', $operation)
+            ->where('status', ProductUpdateItemsStatusEnum::FAILED->value)
+            ->orderBy('id')
+            ->get(['id', 'product_id', 'payload->shop_id as shop_id', 'status', 'error_message'])
+            ->map(static fn (self $item): array => [
+                'status'     => $item->status,
+                'item_id'    => $item->id,
+                'product_id' => $item->product_id,
+                'shop_id'    => $item->getAttribute('shop_id'),
+                'message'    => filled($item->error_message) ? $item->error_message : 'Unknown error',
+            ])
+            ->all();
+    }
 }

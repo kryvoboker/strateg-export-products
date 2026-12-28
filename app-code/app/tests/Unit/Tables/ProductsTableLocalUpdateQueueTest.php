@@ -10,6 +10,7 @@ use App\Enums\Product\Update\ProductUpdateItemsStatusEnum;
 use App\Models\Products\Product;
 use App\Models\Products\Updates\ProductUpdateBatch;
 use App\Models\Products\Updates\ProductUpdateItem;
+use App\Services\Products\ProductUpdateBatchStatusService;
 use App\Services\Products\ProductUpdateQueueService;
 use Illuminate\Config\Repository;
 use Illuminate\Container\Container;
@@ -106,6 +107,9 @@ class ProductsTableLocalUpdateQueueTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        // This container has no database facade or disk; the service has its own tests.
+        Container::getInstance()->instance(ProductUpdateBatchStatusService::class, $this->createStub(ProductUpdateBatchStatusService::class));
 
         ProductUpdateItem::query()->delete();
         ProductUpdateBatch::query()->delete();

@@ -14,8 +14,10 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Database\Query\Grammars\SQLiteGrammar;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class ProductDeleteQueueServiceTest extends TestCase
@@ -23,6 +25,8 @@ class ProductDeleteQueueServiceTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        Storage::fake('local');
 
         Schema::dropIfExists('product_shop');
         Schema::dropIfExists('product_delete_items');
@@ -137,6 +141,64 @@ class ProductDeleteQueueServiceTest extends TestCase
         Queue::assertPushed(ProcessProductDeleteItemJob::class, static function (ProcessProductDeleteItemJob $job) use ($item): bool {
             return $job->product_delete_item_id === (int) $item->id;
         });
+    }
+
+    public function test_a_single_item_puts_its_batch_in_progress(): void
+    {
+        Queue::fake();
+        $batch = ProductDeleteBatch::query()->create(['status' => ProductDeleteBatchesStatusEnum::COMPLETED->value, 'finished_at' => now()]);
+        $item  = $this->createItem($batch, ProductDeleteItemsStatusEnum::NEW, ['shop_id' => 5]);
+
+        app(ProductDeleteQueueService::class)->queueDeleteItem($item);
+
+        self::assertSame(ProductDeleteBatchesStatusEnum::PROCESSING->value, $batch->refresh()->status);
+        self::assertNull($batch->finished_at);
+    }
+
+    public function test_a_new_item_without_a_shop_fails_and_gives_the_batch_an_error(): void
+    {
+        Queue::fake();
+        $batch = ProductDeleteBatch::query()->create(['status' => ProductDeleteBatchesStatusEnum::COMPLETED->value]);
+        $item  = $this->createItem($batch, ProductDeleteItemsStatusEnum::NEW, []);
+
+        $summary = app(ProductDeleteQueueService::class)->queueForDeleteItems(new Collection([$item]));
+
+        self::assertSame(1, $summary['skipped_missing_payload']);
+        self::assertSame(ProductDeleteItemsStatusEnum::FAILED->value, $item->refresh()->status);
+        self::assertSame(ProductDeleteBatchesStatusEnum::FAILED->value, $batch->refresh()->status);
+        self::assertSame('Missing shop_id for delete operation', $batch->getOption('last_error'));
+        self::assertNotNull($batch->getErrorLogPath());
+        Queue::assertNothingPushed();
+    }
+
+    public function test_a_retry_keeps_the_reason_of_an_item_without_a_shop(): void
+    {
+        Queue::fake();
+        $batch = ProductDeleteBatch::query()->create(['status' => ProductDeleteBatchesStatusEnum::FAILED->value]);
+        $item  = $this->createItem($batch, ProductDeleteItemsStatusEnum::FAILED, ['source_meta' => ['row_number' => 4]]);
+        $item->update(['error_message' => 'Product was not found by unique values']);
+
+        $retry_summary = app(ProductDeleteQueueService::class)->retryFailedForDeleteBatches(ProductDeleteBatch::query()->get());
+        $send_summary  = app(ProductDeleteQueueService::class)->queueForDeleteItems(new Collection([$item]));
+
+        self::assertSame(['failed_found' => 1, 'queued' => 0, 'errors' => 0], $retry_summary);
+        self::assertSame(1, $send_summary['skipped_missing_payload']);
+        self::assertSame(ProductDeleteItemsStatusEnum::FAILED->value, $item->refresh()->status);
+        self::assertSame('Product was not found by unique values', $item->error_message);
+        self::assertSame('Product was not found by unique values', $batch->refresh()->getOption('last_error'));
+        Queue::assertNothingPushed();
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function createItem(ProductDeleteBatch $batch, ProductDeleteItemsStatusEnum $status, array $payload): ProductDeleteItem
+    {
+        return ProductDeleteItem::query()->create([
+            'product_delete_batch_id' => $batch->id,
+            'payload'                 => ['operation' => 'prepare_delete', ...$payload],
+            'status'                  => $status->value,
+        ]);
     }
 
     public function test_a_new_item_is_not_kept_when_its_job_cannot_be_queued(): void

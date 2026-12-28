@@ -18,6 +18,7 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Queue\TimeoutExceededException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\RunsAbandonedJobs;
 use Tests\TestCase;
@@ -30,6 +31,7 @@ class ProcessProductDeleteItemJobTest extends TestCase
     {
         parent::setUp();
 
+        Storage::fake('local');
         $this->recreateSchema();
     }
 
@@ -43,7 +45,7 @@ class ProcessProductDeleteItemJobTest extends TestCase
 
         [$delete_item] = $this->seedDeleteItem();
 
-        (new ProcessProductDeleteItemJob((int) $delete_item->id))->handle(app(\App\Supports\Services\Products\ProductDeleteQueueService::class));
+        (new ProcessProductDeleteItemJob((int) $delete_item->id))->handle();
 
         $delete_item->refresh();
 
@@ -65,7 +67,7 @@ class ProcessProductDeleteItemJobTest extends TestCase
 
         [$delete_item] = $this->seedDeleteItem();
 
-        (new ProcessProductDeleteItemJob((int) $delete_item->id))->handle(app(\App\Supports\Services\Products\ProductDeleteQueueService::class));
+        (new ProcessProductDeleteItemJob((int) $delete_item->id))->handle();
 
         $delete_item->refresh();
 
@@ -74,6 +76,28 @@ class ProcessProductDeleteItemJobTest extends TestCase
         self::assertSame(0, ProductBackups::query()->count());
 
         Http::assertSentCount(1);
+    }
+
+    public function test_a_shop_error_gives_the_batch_an_error_file_and_a_successful_retry_removes_it(): void
+    {
+        Http::fake([
+            'shop.example.test/api/backup' => Http::response(['product_id' => 333], 200),
+            'shop.example.test/api/delete' => Http::sequence()->push(['error' => 'The shop is closed'], 500)->push(['status' => 'ok'], 200),
+        ]);
+        [$delete_item, $batch] = $this->seedDeleteItem();
+
+        (new ProcessProductDeleteItemJob((int) $delete_item->id))->handle();
+
+        self::assertSame(ProductDeleteBatchesStatusEnum::FAILED->value, $batch->refresh()->status);
+        self::assertNotNull($delete_item->refresh()->error_message);
+        $this->assertErrorFileLists($batch, $delete_item);
+
+        (new ProcessProductDeleteItemJob((int) $delete_item->id))->handle();
+
+        self::assertSame(ProductDeleteBatchesStatusEnum::COMPLETED->value, $batch->refresh()->status);
+        self::assertNull($batch->getOption('last_error'));
+        self::assertNull($batch->getErrorLogPath());
+        self::assertSame([], Storage::disk('local')->allFiles('logs'));
     }
 
     public function test_it_deletes_product_when_backup_payload_is_valid(): void
@@ -86,7 +110,7 @@ class ProcessProductDeleteItemJobTest extends TestCase
 
         [$delete_item, $batch] = $this->seedDeleteItem();
 
-        (new ProcessProductDeleteItemJob((int) $delete_item->id))->handle(app(\App\Supports\Services\Products\ProductDeleteQueueService::class));
+        (new ProcessProductDeleteItemJob((int) $delete_item->id))->handle();
 
         $delete_item->refresh();
         $batch->refresh();
@@ -126,7 +150,7 @@ class ProcessProductDeleteItemJobTest extends TestCase
             'options'                   => $url_options,
         ]);
 
-        (new ProcessProductDeleteItemJob((int) $delete_item->id))->handle(app(\App\Supports\Services\Products\ProductDeleteQueueService::class));
+        (new ProcessProductDeleteItemJob((int) $delete_item->id))->handle();
 
         $delete_item->refresh();
 
@@ -168,7 +192,7 @@ class ProcessProductDeleteItemJobTest extends TestCase
             'options' => [],
         ]);
 
-        (new ProcessProductDeleteItemJob((int) $delete_item->id))->handle(app(\App\Supports\Services\Products\ProductDeleteQueueService::class));
+        (new ProcessProductDeleteItemJob((int) $delete_item->id))->handle();
 
         $delete_item->refresh();
 
@@ -230,6 +254,18 @@ class ProcessProductDeleteItemJobTest extends TestCase
         self::assertNotNull($delete_item->processed_at);
         self::assertSame(ProductDeleteBatchesStatusEnum::FAILED->value, $batch->refresh()->status);
         self::assertNotNull($batch->finished_at);
+        $this->assertErrorFileLists($batch, $delete_item);
+    }
+
+    private function assertErrorFileLists(ProductDeleteBatch $batch, ProductDeleteItem $delete_item): void
+    {
+        self::assertSame($delete_item->error_message, $batch->getOption('last_error'));
+        $path = $batch->getErrorLogPath();
+        self::assertNotNull($path);
+        $content = (string) Storage::disk('local')->get($path);
+        self::assertStringContainsString('failed_rows: 1' . PHP_EOL, $content);
+        self::assertStringContainsString("item_id={$delete_item->id} product_id={$delete_item->product_id} ", $content);
+        self::assertStringContainsString('message=' . $delete_item->error_message, $content);
     }
 
     /**
