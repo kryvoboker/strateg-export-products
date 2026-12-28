@@ -143,12 +143,27 @@ class ProductUpdateInstructionsLogicTest extends TestCase
             'ProductId'       => 'product_id',
             'Shop-Language'   => 'shop_language',
             'MetaDescription' => 'meta_description',
+            ' Shop  Id '      => 'shop_id',
+            'EAN'             => 'ean',
+            'Ean'             => 'ean',
+            'ean'             => 'ean',
+            'MODEL'           => 'model',
+            'SHOP ID'         => 'shop_id',
+            'SHOP_ID'         => 'shop_id',
+            'Shop ID'         => 'shop_id',
+            'ShopID'          => 'shop_id',
+            'Product ID'      => 'product_id',
+
+            'External Product ID' => 'external_product_id',
+            'ExternalProductId'   => 'external_product_id',
         ];
 
-        foreach ($cases as $input => $expected) {
-            $actual = ProductUpdateSheet::normalizeHeaderKey($input);
-            self::assertSame($expected, $actual);
+        $actual = [];
+        foreach (array_keys($cases) as $input) {
+            $actual[$input] = ProductUpdateSheet::normalizeHeaderKey($input);
         }
+
+        self::assertSame($cases, $actual);
     }
 
     public function test_import_batch_job_normalize_header_key_returns_snake_case_for_common_variants(): void

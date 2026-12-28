@@ -74,10 +74,12 @@ class ProductUpdateSheet
 
     public static function normalizeHeaderKey(string $header): string
     {
-        $header = Str::squish(Str::replace(['-', '_'], ' ', Str::trim($header)));
+        $words = Str::replace(['-', '_'], ' ', $header);
 
-        // `Str::snake('SKU')` is "s_k_u", which no field has.
-        return Str::snake(Str::upper($header) === $header ? Str::lower($header) : $header);
+        // Not `Str::snake()`: it splits before every capital, so "Shop ID" becomes "shop_i_d".
+        $words = (string) preg_replace('/(?<=\p{Ll})(?=\p{Lu})/u', ' ', $words);
+
+        return Str::replace(' ', '_', Str::lower(Str::squish($words)));
     }
 
     /**

@@ -21,6 +21,7 @@ use Illuminate\Support\Str;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Revolution\Google\Sheets\Facades\Sheets;
 use RuntimeException;
 use Tests\Concerns\RunsApplicationMigrations;
 use Tests\TestCase;
@@ -62,19 +63,19 @@ class ProcessProductDeleteBatchJobDocumentTest extends TestCase
      * @param array<string, string> $unique_values header => value; the shop is added to the row
      */
     #[DataProvider('resolvedProductProvider')]
-    public function test_a_row_with_a_shop_finds_the_product_of_that_shop(array $unique_values): void
+    public function test_a_row_with_a_shop_finds_the_product_of_that_shop(array $unique_values, string $shop_header = 'Shop Id'): void
     {
         $other_shop_id = $this->createShop('Other shop');
         $this->bindProduct($this->createProduct('MODEL', 'EAN'), $other_shop_id, 333);
 
-        $batch = $this->runDocument([['Shop Id', ...array_keys($unique_values)], [$this->shop_id, ...array_values($unique_values)]]);
+        $batch = $this->runDocument([[$shop_header, ...array_keys($unique_values)], [$this->shop_id, ...array_values($unique_values)]]);
 
         self::assertSame('completed', $batch->status);
         $this->assertPreparedItem(ProductDeleteItem::query()->sole(), $this->shop_id, 333);
     }
 
     /**
-     * @return iterable<string, array{array<string, string>}>
+     * @return iterable<string, array{0: array<string, string>, 1?: string}>
      */
     public static function resolvedProductProvider(): iterable
     {
@@ -82,6 +83,10 @@ class ProcessProductDeleteBatchJobDocumentTest extends TestCase
         yield 'model' => [['Model' => 'MODEL']];
         yield 'ean' => [['EAN' => 'EAN']];
         yield 'all keys' => [['External Product Id' => '333', 'Model' => 'MODEL', 'EAN' => 'EAN']];
+        yield 'capitalized ean header' => [['Ean' => 'EAN']];
+        yield 'small ean header' => [['ean' => 'EAN']];
+        yield 'headers in capitals' => [['MODEL' => 'MODEL'], 'SHOP ID'];
+        yield 'headers without separators' => [['ExternalProductId' => '333'], 'ShopID'];
     }
 
     /**
@@ -115,7 +120,17 @@ class ProcessProductDeleteBatchJobDocumentTest extends TestCase
         yield 'unknown model' => [['Model' => 'NONE'], 'Product not found by model'];
         yield 'unknown ean' => [['Model' => 'MODEL', 'EAN' => 'NONE'], 'Product not found by ean'];
         yield 'keys of different products' => [['Model' => 'MODEL', 'EAN' => 'EAN-2'], 'Product not found by combined unique values'];
+        yield 'capitalized ean header of a different product' => [['Model' => 'MODEL', 'Ean' => 'EAN-2'], 'Product not found by combined unique values'];
         yield 'two products' => [['Model' => 'MODEL-2'], 'Multiple products found by: model'];
+    }
+
+    public function test_a_failed_row_keeps_its_ean_under_the_common_key(): void
+    {
+        $this->runDocument([['Shop Id', 'EAN'], [$this->shop_id, 'NONE']]);
+
+        $item = ProductDeleteItem::query()->sole();
+        self::assertSame('Product not found by ean', $item->error_message);
+        self::assertSame(['shop_id' => (string) $this->shop_id, 'ean' => 'NONE'], $item->getPayloadValue('row_data'));
     }
 
     public function test_a_row_without_a_product_id_and_a_shop_fails(): void
@@ -150,13 +165,45 @@ class ProcessProductDeleteBatchJobDocumentTest extends TestCase
         yield 'cyrillic x' => ['Х'];
     }
 
-    public function test_a_product_id_with_a_shop_takes_the_named_binding(): void
+    #[DataProvider('namedBindingHeaderProvider')]
+    public function test_a_product_id_with_a_shop_takes_the_named_binding(string $product_header, string $shop_header): void
     {
         $this->bindProduct($this->product, $this->createShop('Latest shop'), 777);
 
-        $batch = $this->runDocument([['Product Id', 'Shop Id'], [$this->product->id, $this->shop_id]]);
+        $batch = $this->runDocument([[$product_header, $shop_header], [$this->product->id, $this->shop_id]]);
 
         self::assertSame('completed', $batch->status);
+        $this->assertPreparedItem(ProductDeleteItem::query()->sole(), $this->shop_id, 333);
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function namedBindingHeaderProvider(): iterable
+    {
+        yield 'usual headers' => ['Product Id', 'Shop Id'];
+        yield 'shop id in capitals' => ['Product Id', 'Shop ID'];
+        yield 'both ids in capitals' => ['Product ID', 'Shop ID'];
+    }
+
+    public function test_a_google_sheet_row_with_an_id_header_in_capitals_takes_the_named_binding(): void
+    {
+        $this->bindProduct($this->product, $this->createShop('Latest shop'), 777);
+        Sheets::shouldReceive('spreadsheet')->with('sheet-123')->andReturnSelf();
+        Sheets::shouldReceive('sheetList')->once()->andReturn(['Product']);
+        Sheets::shouldReceive('sheet')->once()->with('Product')->andReturnSelf();
+        Sheets::shouldReceive('all')->once()->andReturn([['Product Id', 'Shop ID'], [(string) $this->product->id, (string) $this->shop_id]]);
+
+        $batch = ProductDeleteBatch::query()->create([
+            'user_id'     => $this->user_id,
+            'source_type' => ProductDeleteBatchesSourceTypeEnum::GOOGLE_SHEET->value,
+            'source_name' => 'Document batch',
+            'status'      => 'new',
+            'options'     => ['spreadsheet_id' => 'sheet-123'],
+        ]);
+        (new ProcessProductDeleteBatchJob($batch->id))->handle();
+
+        self::assertSame('completed', $batch->refresh()->status);
         $this->assertPreparedItem(ProductDeleteItem::query()->sole(), $this->shop_id, 333);
     }
 

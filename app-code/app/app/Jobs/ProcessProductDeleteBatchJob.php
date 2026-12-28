@@ -9,6 +9,7 @@ use App\Enums\Product\Delete\ProductDeleteBatchesStatusEnum;
 use App\Enums\Product\Delete\ProductDeleteItemsStatusEnum;
 use App\Services\Products\ProductBatchErrorAuditService;
 use App\Services\Products\Update\ProductUpdateProductResolver;
+use App\Services\Products\Update\ProductUpdateSheet;
 use App\Models\Products\Deletes\ProductDeleteBatch;
 use App\Models\Products\Deletes\ProductDeleteItem;
 use App\Models\Products\ProductShop;
@@ -31,11 +32,6 @@ use Throwable;
 class ProcessProductDeleteBatchJob implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
-
-    /**
-     * @var list<string>
-     */
-    private const array UNIQUE_KEYS = ['product_id', 'external_product_id', 'model', 'ean'];
 
     private const string STOPPED_MESSAGE = 'The preparation was stopped before it finished, and no items were saved. If the file is large, split it into smaller files.';
 
@@ -172,7 +168,7 @@ class ProcessProductDeleteBatchJob implements ShouldQueue
                     continue;
                 }
 
-                $normalized_header = $this->normalizeHeaderKey($header_value);
+                $normalized_header = ProductUpdateSheet::normalizeHeaderKey($header_value);
                 if ($normalized_header === '') {
                     continue;
                 }
@@ -243,7 +239,7 @@ class ProcessProductDeleteBatchJob implements ShouldQueue
 
             $headers = [];
             foreach ($header_row as $header_index => $header_value) {
-                $normalized_header = $this->normalizeHeaderKey((string) $header_value);
+                $normalized_header = ProductUpdateSheet::normalizeHeaderKey((string) $header_value);
                 if ($normalized_header === '') {
                     continue;
                 }
@@ -341,8 +337,8 @@ class ProcessProductDeleteBatchJob implements ShouldQueue
         array $product_row,
         ProductUpdateProductResolver $product_resolver,
     ): void {
-        $unique_values = $this->extractUniqueValuesFromProductRow($product_row);
-        if ($this->isAllUniqueValuesEmpty($unique_values)) {
+        $unique_values = $product_resolver->extractUniqueValuesFromProductRow($product_row);
+        if ($product_resolver->isAllUniqueValuesEmpty($unique_values)) {
             $this->createFailedDeleteItem(
                 $product_delete_batch_id,
                 $row_number,
@@ -390,41 +386,6 @@ class ProcessProductDeleteBatchJob implements ShouldQueue
             'error_message' => null,
             'processed_at'  => null,
         ]);
-    }
-
-    /**
-     * @param  array<string, string>  $product_row
-     * @return array{product_id:string,shop_id:string,external_product_id:string,model:string,ean:string}
-     */
-    private function extractUniqueValuesFromProductRow(array $product_row): array
-    {
-        $product_id          = $this->normalizeLookupIdentifierValue((string) ($product_row[$this->normalizeHeaderKey('Product Id')] ?? ''));
-        $shop_id             = $this->normalizeLookupIdentifierValue((string) ($product_row[$this->normalizeHeaderKey('Shop Id')] ?? ''));
-        $external_product_id = $this->normalizeLookupIdentifierValue((string) ($product_row[$this->normalizeHeaderKey('External Product Id')] ?? ''));
-        $model               = $this->normalizeLookupIdentifierValue((string) ($product_row[$this->normalizeHeaderKey('Model')] ?? ''));
-        $ean                 = $this->normalizeLookupIdentifierValue((string) ($product_row[$this->normalizeHeaderKey('EAN')] ?? ''));
-
-        return [
-            'product_id'          => $product_id,
-            'shop_id'             => $shop_id,
-            'external_product_id' => $external_product_id,
-            'model'               => $model,
-            'ean'                 => $ean,
-        ];
-    }
-
-    /**
-     * @param  array{product_id:string,shop_id:string,external_product_id:string,model:string,ean:string}  $unique_values
-     */
-    private function isAllUniqueValuesEmpty(array $unique_values): bool
-    {
-        foreach (self::UNIQUE_KEYS as $unique_key) {
-            if (Str::trim((string) ($unique_values[$unique_key] ?? '')) !== '') {
-                return false;
-            }
-        }
-
-        return true;
     }
 
     /**
@@ -531,21 +492,5 @@ class ProcessProductDeleteBatchJob implements ShouldQueue
         }
 
         return $matches;
-    }
-
-    private function normalizeHeaderKey(string $header): string
-    {
-        return Str::snake(Str::squish(Str::replace(['-', '_'], ' ', Str::trim($header))));
-    }
-
-    private function normalizeLookupIdentifierValue(string $raw_value): string
-    {
-        $normalized_value = Str::trim($raw_value);
-
-        if (preg_match('/^\s*[xх]\s*$/iu', $normalized_value) === 1) {
-            return '';
-        }
-
-        return $normalized_value;
     }
 }

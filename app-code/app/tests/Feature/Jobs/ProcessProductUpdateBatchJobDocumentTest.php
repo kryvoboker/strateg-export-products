@@ -355,15 +355,19 @@ class ProcessProductUpdateBatchJobDocumentTest extends TestCase
         yield 'zero external id' => [['External Product Id' => '0'], 'external_product_id must be a positive whole number'];
         yield 'unknown ean' => [['Model' => 'MODEL', 'EAN' => 'NONE'], 'Product not found by ean'];
         yield 'keys of different products' => [['Model' => 'MODEL', 'EAN' => 'EAN-2'], 'Product not found by combined unique values'];
+        yield 'capitalized ean header of a different product' => [['Model' => 'MODEL', 'Ean' => 'EAN-2'], 'Product not found by combined unique values'];
         yield 'two products' => [['Model' => 'MODEL-2'], 'Multiple products found by: model'];
     }
 
-    public function test_a_product_id_with_a_shop_takes_the_named_binding(): void
+    #[DataProvider('headerSpellingProvider')]
+    public function test_a_row_finds_the_product_of_its_shop_in_every_header_spelling(string $shop_header, string $unique_header, string $unique_value): void
     {
-        $this->bindToNewShop($this->product);
+        $neighbor = $this->createBoundProduct('MODEL', 'EAN', 444);
+        ProductShop::query()->where('product_id', $neighbor->id)->delete();
+        $this->bindToNewShop($neighbor);
 
         $batch = $this->runDocument(ProductUpdateBatchesSourceTypeEnum::EXCEL_FILE->value, [
-            'Product' => [['Product Id', 'Shop Id', 'SKU'], [$this->product->id, $this->shop_id, 'NEW-SKU']],
+            'Product' => [[$shop_header, $unique_header, 'SKU'], [$this->shop_id, $unique_value, 'NEW-SKU']],
         ]);
 
         self::assertSame('completed', $batch->status);
@@ -371,6 +375,45 @@ class ProcessProductUpdateBatchJobDocumentTest extends TestCase
         self::assertSame($this->product->id, $item->product_id);
         self::assertSame($this->shop_id, $item->getPayloadValue('resolved_shop_id'));
         self::assertDatabaseHas('products', ['id' => $this->product->id, 'sku' => 'NEW-SKU']);
+        self::assertDatabaseHas('products', ['id' => $neighbor->id, 'sku' => 'OLD-SKU']);
+    }
+
+    /**
+     * @return iterable<string, array{string, string, string}>
+     */
+    public static function headerSpellingProvider(): iterable
+    {
+        yield 'ean in capitals' => ['Shop Id', 'EAN', 'EAN'];
+        yield 'capitalized ean' => ['Shop Id', 'Ean', 'EAN'];
+        yield 'small ean' => ['Shop Id', 'ean', 'EAN'];
+        yield 'all in capitals' => ['SHOP ID', 'MODEL', 'MODEL'];
+        yield 'without separators' => ['ShopID', 'ExternalProductId', '333'];
+    }
+
+    #[DataProvider('namedBindingHeaderProvider')]
+    public function test_a_product_id_with_a_shop_takes_the_named_binding(string $product_header, string $shop_header): void
+    {
+        $this->bindToNewShop($this->product);
+
+        $batch = $this->runDocument(ProductUpdateBatchesSourceTypeEnum::EXCEL_FILE->value, [
+            'Product' => [[$product_header, $shop_header, 'SKU'], [$this->product->id, $this->shop_id, 'NEW-SKU']],
+        ]);
+
+        self::assertSame('completed', $batch->status);
+        $item = ProductUpdateItem::query()->sole();
+        self::assertSame($this->product->id, $item->product_id);
+        self::assertSame($this->shop_id, $item->getPayloadValue('resolved_shop_id'));
+        self::assertDatabaseHas('products', ['id' => $this->product->id, 'sku' => 'NEW-SKU']);
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function namedBindingHeaderProvider(): iterable
+    {
+        yield 'usual headers' => ['Product Id', 'Shop Id'];
+        yield 'shop id in capitals' => ['Product Id', 'Shop ID'];
+        yield 'both ids in capitals' => ['Product ID', 'Shop ID'];
     }
 
     #[DataProvider('emptyShopProvider')]

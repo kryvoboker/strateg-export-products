@@ -64,6 +64,8 @@ An export item is eligible only when:
 
 Product Updates accepts Excel or Google Sheets documents. Its `Product` sheet identifies each row by at least one of `Product Id`, `External Product Id`, `Model`, or `EAN`. When a lookup uses `External Product Id`, `Model`, or `EAN`, `Shop Id` is required. Multiple supplied identifiers must resolve to the same product. `Product Id` is the exception: next to it the other identifiers are not compared.
 
+Update and delete files recognize a column header in any letter case, with spaces, hyphens or underscores between its words: `Shop Id`, `SHOP ID`, `shop_id`. Without separators each word must start with a capital letter: `ShopId`, `ShopID`. A column with any other header, such as `Shop` or `SHOPID`, is ignored without a message. Use each column once: of two spellings of the same header the last column counts ([ADR 0041](adr/2026/12/0041-recognize-file-header-variants.md)).
+
 `Shop Id` next to `Product Id` names the shop of the row, in update and delete files ([ADR 0029](adr/2026/12/0029-file-row-acts-on-named-shop.md)). The row fails and changes nothing when the product is not bound to that shop or the value is not a positive whole number. With an empty `Shop Id` or `x` the row takes the shop of the latest binding. An update row for a product without a binding must leave `Shop Id` empty.
 
 A row that fails, in an update or delete file, is recorded with its own error, leaves no local changes and no backup, and does not stop the other rows ([ADR 0030](adr/2026/12/0030-isolate-failed-file-rows.md)). An `External Product Id` used for the lookup must be a positive whole number, otherwise the row fails.
