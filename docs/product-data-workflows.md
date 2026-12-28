@@ -86,6 +86,8 @@ The catalog edit page and both catalog update actions use the same update queue 
 
 When the last item of a sent update ends, the batch gets its result. If it is failed or partly failed, it has a last error and an error file with the product, shop and message of every item that failed in a shop ([ADR 0038](adr/2026/12/0038-error-file-of-sent-updates-and-deletes.md)). During a retry the earlier file stays available; when everything succeeds, it is removed. Rows that failed during the preparation of a file are then only in the item list.
 
+An update from the catalog or the product page for which nothing could be queued ends as failed, with the error `No update items were queued` ([ADR 0040](adr/2026/12/0040-finish-update-batch-without-items.md)). A catalog update that an unexpected error interrupts gets the result of the items queued before it.
+
 An update that was stopped by the worker timeout or by the loss of its worker ends as failed ([ADR 0035](adr/2026/12/0035-finish-stopped-product-jobs.md)):
 
 - A stopped item says that the result in the shop is unknown. It is not sent again by itself. Check the product in the shop before a retry.

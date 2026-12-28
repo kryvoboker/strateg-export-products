@@ -12,12 +12,14 @@ use App\Models\Products\Updates\ProductUpdateBatch;
 use App\Models\Products\Updates\ProductUpdateItem;
 use App\Services\Products\ProductUpdateQueueService;
 use Closure;
+use Generator;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 use Tests\TestCase;
 
 class ProductUpdateQueueServiceTest extends TestCase
@@ -391,6 +393,94 @@ class ProductUpdateQueueServiceTest extends TestCase
         self::assertSame(0, $summary['updates_queued']);
         self::assertSame(1, $summary['errors']);
         self::assertSame(0, ProductUpdateItem::query()->count());
+    }
+
+    public function test_a_catalog_update_that_queues_nothing_ends_as_failed(): void
+    {
+        $this->breakQueue();
+
+        $summary = app(ProductUpdateQueueService::class)->queueForCatalogProducts([$this->createBoundProduct()], [4]);
+
+        self::assertSame(1, $summary['errors']);
+        $this->assertBatchFailed(0);
+    }
+
+    public function test_a_product_page_update_that_queues_nothing_ends_as_failed(): void
+    {
+        $this->breakQueue();
+
+        $summary = app(ProductUpdateQueueService::class)->queueForEditProductApi($this->createBoundProduct(), [4], []);
+
+        self::assertSame(1, $summary['errors']);
+        $this->assertBatchFailed(0);
+    }
+
+    public function test_a_catalog_update_without_products_ends_as_failed(): void
+    {
+        $summary = app(ProductUpdateQueueService::class)->queueForCatalogProducts([], [4]);
+
+        self::assertSame(0, $summary['products_total']);
+        $this->assertBatchFailed(0);
+    }
+
+    public function test_a_catalog_update_interrupted_before_the_first_item_ends_as_failed(): void
+    {
+        $records = (static function (): Generator {
+            yield from [];
+            throw new RuntimeException('Interrupted');
+        })();
+
+        $this->assertInterrupted($records);
+
+        $this->assertBatchFailed(0);
+    }
+
+    public function test_a_catalog_update_interrupted_after_a_failed_item_gets_the_result_of_that_item(): void
+    {
+        Queue::fake();
+        $product = $this->createBoundProduct();
+        $records = (static function () use ($product): Generator {
+            yield $product;
+            // The job of the first product ends before the second product is read.
+            ProductUpdateItem::query()->sole()->update(['status' => ProductUpdateItemsStatusEnum::FAILED->value, 'error_message' => 'Refused']);
+            throw new RuntimeException('Interrupted');
+        })();
+
+        $this->assertInterrupted($records);
+
+        $this->assertBatchFailed(1);
+    }
+
+    /**
+     * @param iterable<mixed> $records
+     */
+    private function assertInterrupted(iterable $records): void
+    {
+        try {
+            app(ProductUpdateQueueService::class)->queueForCatalogProducts($records, [4]);
+            self::fail('The error must reach the caller');
+        } catch (RuntimeException $exception) {
+            self::assertSame('Interrupted', $exception->getMessage());
+        }
+    }
+
+    private function assertBatchFailed(int $items): void
+    {
+        $batch = ProductUpdateBatch::query()->sole();
+        self::assertSame(
+            [ProductUpdateBatchesStatusEnum::FAILED->value, $items, $items],
+            [$batch->status, (int) $batch->total_items, (int) $batch->failed_items],
+        );
+        self::assertNotNull($batch->finished_at);
+        self::assertSame($items, ProductUpdateItem::query()->count());
+    }
+
+    private function createBoundProduct(): Product
+    {
+        $product = Product::query()->create(['model' => 'MODEL-501']);
+        Schema::getConnection()->table('product_shop')->insert(['product_id' => $product->id, 'shop_id' => 4, 'external_product_id' => 9401]);
+
+        return $product;
     }
 
     /**

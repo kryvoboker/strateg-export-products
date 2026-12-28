@@ -11,6 +11,8 @@ use Illuminate\Support\Facades\DB;
 
 class ProductUpdateBatchStatusService
 {
+    private const string NO_ITEMS_REASON = 'No update items were queued';
+
     public function __construct(private readonly ProductBatchErrorAuditService $error_audit_service)
     {
     }
@@ -18,7 +20,8 @@ class ProductUpdateBatchStatusService
     /**
      * Sets the status, counters, finish time and errors of an update batch from the items that were sent to a shop.
      * The lock on the batch row makes the last of several parallel jobs see every finished item, and keeps one error
-     * file per batch. A batch without sent items keeps the result of its preparation.
+     * file per batch. A batch without sent items keeps the result of its preparation. A batch in progress without any
+     * items has nothing left to wait for and ends as failed.
      *
      * @param  array<string, mixed>  $options  Added to the stored options of the batch.
      */
@@ -35,7 +38,8 @@ class ProductUpdateBatchStatusService
             }
 
             $status_counters = ProductUpdateItem::resolveStatusCountersByBatchId($batch_id);
-            if ($status_counters['total'] === 0) {
+            $has_sent_items  = $status_counters['total'] > 0;
+            if (! $has_sent_items && (! $batch->isProcessing() || $batch->items()->exists())) {
                 return;
             }
 
@@ -46,6 +50,7 @@ class ProductUpdateBatchStatusService
             $stored_options = $batch->getAttribute('options');
 
             $status = match (true) {
+                ! $has_sent_items   => ProductUpdateBatchesStatusEnum::FAILED,
                 $in_progress        => ProductUpdateBatchesStatusEnum::PROCESSING,
                 $failed_count === 0 => ProductUpdateBatchesStatusEnum::COMPLETED,
                 $updated_count > 0  => ProductUpdateBatchesStatusEnum::PARTIAL_FAILED,
@@ -56,6 +61,7 @@ class ProductUpdateBatchStatusService
             $errors = $in_progress ? [] : $this->error_audit_service->syncUpdateBatchAudit(
                 $batch,
                 ProductUpdateItem::failedAuditDetails($batch_id, 'update'),
+                reason: $has_sent_items ? null : self::NO_ITEMS_REASON,
             );
 
             $batch->update([

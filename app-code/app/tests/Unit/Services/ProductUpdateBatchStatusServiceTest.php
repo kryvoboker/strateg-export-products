@@ -101,6 +101,67 @@ class ProductUpdateBatchStatusServiceTest extends TestCase
         self::assertSame(['last_error' => 'Preparation problem'], $batch->options);
     }
 
+    public function test_a_batch_in_progress_without_items_ends_as_failed(): void
+    {
+        $batch = $this->createBatch([], ['options' => ['triggered_from' => 'catalog_products', 'update_state' => 'processing']]);
+
+        $this->recalculate($batch);
+
+        $this->assertFailedWithoutItems($batch);
+        self::assertSame('catalog_products', $batch->getOption('triggered_from'));
+        self::assertSame('finished', $batch->getOption('update_state'));
+        self::assertNotNull($batch->getOption('update_finished_at'));
+        $content = $this->errorFileContent($batch);
+        self::assertStringContainsString('last_error: No update items were queued' . PHP_EOL, $content);
+        self::assertStringContainsString('failed_rows: 0' . PHP_EOL, $content);
+    }
+
+    public function test_a_batch_without_items_ends_as_failed_when_its_file_cannot_be_written(): void
+    {
+        $batch = $this->createBatch([]);
+        // A file in place of the directory makes the write fail.
+        Storage::disk('local')->put('logs', 'not a directory');
+
+        $this->recalculate($batch);
+
+        $this->assertFailedWithoutItems($batch);
+        self::assertNull($batch->getErrorLogPath());
+    }
+
+    #[DataProvider('preparedBatchStatuses')]
+    public function test_a_batch_with_only_prepared_rows_stays_unchanged(string $status): void
+    {
+        $batch = $this->createBatch([], [
+            'status'          => $status,
+            'total_items'     => 2,
+            'processed_items' => 2,
+            'failed_items'    => 1,
+            'finished_at'     => '2026-12-01 10:00:00',
+            'options'         => ['last_error' => 'Preparation problem', 'error_log_path' => 'logs/preparation.log'],
+        ]);
+        foreach (['successed', 'failed'] as $item_status) {
+            ProductUpdateItem::query()->create([
+                'product_update_batch_id' => $batch->id,
+                'payload'                 => ['operation' => 'prepare_update'],
+                'status'                  => $item_status,
+            ]);
+        }
+        $before = $batch->refresh()->getAttributes();
+
+        $this->recalculate($batch);
+
+        self::assertSame($before, $batch->getAttributes());
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function preparedBatchStatuses(): iterable
+    {
+        yield 'partly failed' => ['partial_failed'];
+        yield 'in progress' => ['processing'];
+    }
+
     public function test_it_ignores_an_unknown_batch(): void
     {
         app(ProductUpdateBatchStatusService::class)->recalculate(0);
@@ -230,6 +291,16 @@ class ProductUpdateBatchStatusServiceTest extends TestCase
         self::assertStringContainsString("failed_rows: {$failed_items}" . PHP_EOL, $this->errorFileContent($batch));
 
         return count(DB::getQueryLog());
+    }
+
+    private function assertFailedWithoutItems(ProductUpdateBatch $batch): void
+    {
+        self::assertSame(
+            ['failed', 0, 0, 0],
+            [$batch->status, (int) $batch->total_items, (int) $batch->processed_items, (int) $batch->failed_items],
+        );
+        self::assertNotNull($batch->finished_at);
+        self::assertSame('No update items were queued', $batch->getOption('last_error'));
     }
 
     private function recalculate(ProductUpdateBatch $batch): void

@@ -63,37 +63,40 @@ class ProductUpdateQueueService
             $requested_by_user_id,
         );
 
-        foreach ($records as $record) {
-            if (! $record instanceof Product) {
-                continue;
+        try {
+            foreach ($records as $record) {
+                if (! $record instanceof Product) {
+                    continue;
+                }
+
+                $summary['products_total']++;
+                $product_id          = (int) ($record->id ?? 0);
+                $update_instructions = $this->instructions_builder->build($record, $update_modes);
+
+                foreach ($normalized_shop_ids as $shop_id) {
+                    $queued_result = $this->queueUpdateForBatchProductShop(
+                        (int) $batch->id,
+                        $product_id,
+                        $shop_id,
+                        $requested_by_user_id,
+                        'catalog_products',
+                        $update_instructions,
+                        false,
+                    );
+
+                    $summary['updates_queued'] += $queued_result['updates_queued'] ?? 0;
+                    $summary['already_failed'] += $queued_result['already_failed'] ?? 0;
+                    $summary['already_queued_or_exported'] += $queued_result['already_queued_or_exported'] ?? 0;
+                    $summary['skipped_not_bound'] += $queued_result['skipped_not_bound'] ?? 0;
+                    $summary['skipped_without_external_id'] += $queued_result['skipped_without_external_id'] ?? 0;
+                    $summary['failed_created'] += $queued_result['failed_created'] ?? 0;
+                    $summary['errors'] += $queued_result['errors'] ?? 0;
+                }
             }
-
-            $summary['products_total']++;
-            $product_id          = (int) ($record->id ?? 0);
-            $update_instructions = $this->instructions_builder->build($record, $update_modes);
-
-            foreach ($normalized_shop_ids as $shop_id) {
-                $queued_result = $this->queueUpdateForBatchProductShop(
-                    (int) $batch->id,
-                    $product_id,
-                    $shop_id,
-                    $requested_by_user_id,
-                    'catalog_products',
-                    $update_instructions,
-                    false,
-                );
-
-                $summary['updates_queued'] += $queued_result['updates_queued'] ?? 0;
-                $summary['already_failed'] += $queued_result['already_failed'] ?? 0;
-                $summary['already_queued_or_exported'] += $queued_result['already_queued_or_exported'] ?? 0;
-                $summary['skipped_not_bound'] += $queued_result['skipped_not_bound'] ?? 0;
-                $summary['skipped_without_external_id'] += $queued_result['skipped_without_external_id'] ?? 0;
-                $summary['failed_created'] += $queued_result['failed_created'] ?? 0;
-                $summary['errors'] += $queued_result['errors'] ?? 0;
-            }
+        } finally {
+            // An interrupted update must not stay in progress.
+            $this->batch_status_service->recalculate((int) $batch->id);
         }
-
-        $this->batch_status_service->recalculate((int) $batch->id);
 
         return $summary;
     }

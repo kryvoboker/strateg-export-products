@@ -45,6 +45,7 @@ Durable decision history. Path pattern: `docs/adr/<YYYY>/<MM>/<NNNN>-<short-titl
 | [0037](2026/12/0037-error-file-of-restore-batches.md)          | 2026-12-28 | Accepted | A failed or partly failed restore batch has a last error and an error file |
 | [0038](2026/12/0038-error-file-of-sent-updates-and-deletes.md) | 2026-12-28 | Accepted | Updates and deletes sent to a shop have a last error and an error file |
 | [0039](2026/12/0039-empty-delete-retry-keeps-batch.md)         | 2026-12-28 | Accepted | A retry of failed deletes changes only the batches in which it queued an item |
+| [0040](2026/12/0040-finish-update-batch-without-items.md)      | 2026-12-28 | Accepted | An update batch for which nothing could be queued ends as failed |
 
 ## See Also
 
