@@ -174,8 +174,11 @@ class ProductDeleteQueueServiceTest extends TestCase
     public function test_a_retry_keeps_the_reason_of_an_item_without_a_shop(): void
     {
         Queue::fake();
-        $batch = ProductDeleteBatch::query()->create(['status' => ProductDeleteBatchesStatusEnum::FAILED->value]);
-        $item  = $this->createItem($batch, ProductDeleteItemsStatusEnum::FAILED, ['source_meta' => ['row_number' => 4]]);
+        $batch = ProductDeleteBatch::query()->create([
+            'status'  => ProductDeleteBatchesStatusEnum::FAILED->value,
+            'options' => ['last_error' => 'Product was not found by unique values'],
+        ]);
+        $item = $this->createItem($batch, ProductDeleteItemsStatusEnum::FAILED, ['source_meta' => ['row_number' => 4]]);
         $item->update(['error_message' => 'Product was not found by unique values']);
 
         $retry_summary = app(ProductDeleteQueueService::class)->retryFailedForDeleteBatches(ProductDeleteBatch::query()->get());
@@ -189,13 +192,93 @@ class ProductDeleteQueueServiceTest extends TestCase
         Queue::assertNothingPushed();
     }
 
+    public function test_a_retry_without_failed_items_keeps_a_prepared_batch_ready_to_send(): void
+    {
+        Queue::fake();
+        $batch  = $this->createPreparedBatch(ProductDeleteBatchesStatusEnum::COMPLETED, 1, 0);
+        $item   = $this->createItem($batch, ProductDeleteItemsStatusEnum::NEW, ['shop_id' => 5], 501);
+        $before = $batch->getAttributes();
+
+        $retry_summary = app(ProductDeleteQueueService::class)->retryFailedForDeleteBatches(new Collection([$batch]));
+
+        self::assertSame(['failed_found' => 0, 'queued' => 0, 'errors' => 0], $retry_summary);
+        self::assertSame($before, $batch->refresh()->getAttributes());
+
+        $send_summary = app(ProductDeleteQueueService::class)->queueForDeleteBatches(new Collection([$batch]));
+
+        self::assertSame(0, $send_summary['batches_skipped_processing']);
+        self::assertSame(1, $send_summary['deletes_queued']);
+        self::assertSame(ProductDeleteItemsStatusEnum::PROCESSING->value, $item->refresh()->status);
+    }
+
+    public function test_a_retry_of_rows_without_a_shop_keeps_a_partly_failed_batch(): void
+    {
+        Queue::fake();
+        $batch = $this->createPreparedBatch(ProductDeleteBatchesStatusEnum::PARTIAL_FAILED, 2, 1);
+        $this->createItem($batch, ProductDeleteItemsStatusEnum::NEW, ['shop_id' => 5], 501);
+        $this->createItem($batch, ProductDeleteItemsStatusEnum::FAILED, []);
+        $before = $batch->getAttributes();
+
+        $summary = app(ProductDeleteQueueService::class)->retryFailedForDeleteBatches(new Collection([$batch]));
+
+        self::assertSame(['failed_found' => 1, 'queued' => 0, 'errors' => 0], $summary);
+        self::assertSame($before, $batch->refresh()->getAttributes());
+        Queue::assertNothingPushed();
+    }
+
+    public function test_a_retry_keeps_a_batch_that_is_not_prepared_yet(): void
+    {
+        Queue::fake();
+        $batch  = ProductDeleteBatch::query()->create(['status' => ProductDeleteBatchesStatusEnum::NEW->value])->refresh();
+        $before = $batch->getAttributes();
+
+        app(ProductDeleteQueueService::class)->retryFailedForDeleteBatches(new Collection([$batch]));
+
+        self::assertSame($before, $batch->refresh()->getAttributes());
+    }
+
+    public function test_a_retry_changes_only_the_batches_with_a_queued_item(): void
+    {
+        Queue::fake();
+        $failed_batch = $this->createPreparedBatch(ProductDeleteBatchesStatusEnum::FAILED, 1, 1);
+        $this->createItem($failed_batch, ProductDeleteItemsStatusEnum::FAILED, ['shop_id' => 5], 501);
+        $prepared_batch = $this->createPreparedBatch(ProductDeleteBatchesStatusEnum::COMPLETED, 1, 0);
+        $this->createItem($prepared_batch, ProductDeleteItemsStatusEnum::NEW, ['shop_id' => 5], 502);
+        $before = $prepared_batch->getAttributes();
+
+        $summary = app(ProductDeleteQueueService::class)->retryFailedForDeleteBatches(new Collection([$failed_batch, $prepared_batch]));
+
+        self::assertSame(['failed_found' => 1, 'queued' => 1, 'errors' => 0], $summary);
+        self::assertSame(ProductDeleteBatchesStatusEnum::PROCESSING->value, $failed_batch->refresh()->status);
+        self::assertSame($before, $prepared_batch->refresh()->getAttributes());
+        Queue::assertPushed(ProcessProductDeleteItemJob::class, 1);
+    }
+
+    /**
+     * A batch as the preparation of its file leaves it.
+     */
+    private function createPreparedBatch(ProductDeleteBatchesStatusEnum $status, int $total_items, int $failed_items): ProductDeleteBatch
+    {
+        return ProductDeleteBatch::query()->create([
+            'status'          => $status->value,
+            'total_items'     => $total_items,
+            'processed_items' => $total_items,
+            'failed_items'    => $failed_items,
+            'options'         => $failed_items > 0
+                ? ['last_error' => 'Product was not found', 'error_log_path' => 'product-deletes/errors.csv']
+                : [],
+            'finished_at' => now()->subHour(),
+        ])->refresh();
+    }
+
     /**
      * @param  array<string, mixed>  $payload
      */
-    private function createItem(ProductDeleteBatch $batch, ProductDeleteItemsStatusEnum $status, array $payload): ProductDeleteItem
+    private function createItem(ProductDeleteBatch $batch, ProductDeleteItemsStatusEnum $status, array $payload, ?int $product_id = null): ProductDeleteItem
     {
         return ProductDeleteItem::query()->create([
             'product_delete_batch_id' => $batch->id,
+            'product_id'              => $product_id,
             'payload'                 => ['operation' => 'prepare_delete', ...$payload],
             'status'                  => $status->value,
         ]);

@@ -101,7 +101,7 @@ class ProductDeleteQueueService
             $summary['queued'] += (int) ($batch_summary['queued'] ?? 0);
             $summary['errors'] += (int) ($batch_summary['errors'] ?? 0);
 
-            $this->batch_status_service->recalculate((int) $batch->id);
+            $this->recalculateChangedBatches($failed_items);
         }
 
         return $summary;
