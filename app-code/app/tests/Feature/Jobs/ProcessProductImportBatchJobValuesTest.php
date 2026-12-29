@@ -81,25 +81,27 @@ class ProcessProductImportBatchJobValuesTest extends TestCase
     }
 
     /**
-     * The leading number of a text is used, so a price with other characters does not become zero.
+     * The whole number of a text is used, and whole-number columns drop its decimals.
      */
-    #[TestWith(['199,50', 199])]
-    #[TestWith(['1 200', 1])]
-    #[TestWith(['12abc', 12])]
-    #[TestWith(['abc', 0])]
-    public function test_a_number_with_other_characters_keeps_its_leading_part(string $text, int $number): void
+    #[TestWith(['199,50', 199.5, 199])]
+    #[TestWith(['1 200', 1200.0, 1200])]
+    #[TestWith(['12abc', 12.0, 12])]
+    public function test_a_number_with_other_characters_is_read_completely(string $text, float $price, int $number): void
     {
-        $product = $this->importManually([
-            'admin_quantity'  => $text,
-            'admin_minimum'   => $text,
-            'admin_price'     => $text,
-            'admin_specials'  => [['price' => $text, 'priority' => $text]],
-            'admin_discounts' => [['price' => $text, 'quantity' => $text, 'priority' => $text]],
-        ]);
+        $product = $this->importManually($this->numbersOfTheForm($text));
 
-        self::assertSame([$number, max($number, 1), (float) $number], [$product->quantity, $product->minimum, (float) $product->price]);
-        self::assertDatabaseHas('product_specials', ['price' => $number, 'priority' => $number]);
-        self::assertDatabaseHas('product_discounts', ['price' => $number, 'quantity' => max($number, 1), 'priority' => $number]);
+        self::assertSame([$number, $number, $price], [$product->quantity, $product->minimum, (float) $product->price]);
+        self::assertDatabaseHas('product_specials', ['price' => $price, 'priority' => $number]);
+        self::assertDatabaseHas('product_discounts', ['price' => $price, 'quantity' => $number, 'priority' => $number]);
+    }
+
+    public function test_a_text_without_a_number_fails_the_row(): void
+    {
+        $batch = $this->runManualImport($this->numbersOfTheForm('abc'));
+
+        self::assertSame('failed', $batch->status);
+        self::assertStringContainsString('abc', string_value(ProductImportItem::query()->sole()->error_message));
+        self::assertDatabaseCount('products', 0);
     }
 
     public function test_existing_catalog_entities_are_found_in_any_letter_case(): void
@@ -131,9 +133,35 @@ class ProcessProductImportBatchJobValuesTest extends TestCase
     }
 
     /**
+     * @return array<string, mixed>
+     */
+    private function numbersOfTheForm(string $text): array
+    {
+        return [
+            'admin_quantity'  => $text,
+            'admin_minimum'   => $text,
+            'admin_price'     => $text,
+            'admin_specials'  => [['price' => $text, 'priority' => $text]],
+            'admin_discounts' => [['price' => $text, 'quantity' => $text, 'priority' => $text]],
+        ];
+    }
+
+    /**
      * @param  array<string, mixed>  $raw_data
      */
     private function importManually(array $raw_data): Product
+    {
+        $batch = $this->runManualImport($raw_data);
+        $error = ProductImportItem::query()->value('error_message') ?? $batch->getOption('last_error');
+        self::assertSame('completed', $batch->status, string_value($error));
+
+        return Product::query()->sole();
+    }
+
+    /**
+     * @param  array<string, mixed>  $raw_data
+     */
+    private function runManualImport(array $raw_data): ProductImportBatch
     {
         $batch = ProductImportBatch::query()->create([
             'user_id' => User::query()->create([
@@ -150,9 +178,6 @@ class ProcessProductImportBatchJobValuesTest extends TestCase
 
         (new ProcessProductImportBatchJob((int) $batch->id))->handle();
 
-        $error = ProductImportItem::query()->value('error_message') ?? $batch->refresh()->getOption('last_error');
-        self::assertSame('completed', $batch->refresh()->status, string_value($error));
-
-        return Product::query()->sole();
+        return $batch->refresh();
     }
 }

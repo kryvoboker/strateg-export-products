@@ -30,6 +30,7 @@ use App\Models\Seo\SeoUrl;
 use App\Models\Shops\Shop;
 use App\Models\Shops\ShopLanguage;
 use App\Services\Products\Import\ProductImportSheet;
+use App\Services\Products\Import\ProductImportWorksheetReader;
 use App\Services\Products\ProductBatchErrorAuditService;
 use App\Services\Products\Update\ProductUpdateSheet;
 use App\Supports\Services\SeoSlug\DefaultSeoSlugService;
@@ -503,8 +504,7 @@ class ProcessProductImportBatchJob implements ShouldQueue
                 throw new RuntimeException("Missing required sheet: $sheet_name");
             }
 
-            $rows                     = $worksheet->toArray();
-            $sheets_rows[$sheet_name] = $this->normalizeRows($rows);
+            $sheets_rows[$sheet_name] = $this->normalizeRows(ProductImportWorksheetReader::rows($worksheet));
         }
 
         $spreadsheet->disconnectWorksheets();
@@ -906,14 +906,6 @@ class ProcessProductImportBatchJob implements ShouldQueue
     }
 
     /**
-     * Reads '199,50' as 199. float_value() would give 0, and the product would be free.
-     */
-    private function leadingFloat(mixed $value): float
-    {
-        return is_scalar($value) ? (float) $value : 0.0;
-    }
-
-    /**
      * @param  list<array<string, mixed>>  $items_payloads
      * @return list<array<string, mixed>> details of the failed items
      *
@@ -1200,10 +1192,10 @@ class ProcessProductImportBatchJob implements ShouldQueue
             'model'          => Str::trim(string_value(Arr::get($product_data, 'model'))),
             'sku'            => Str::trim(string_value(Arr::get($product_data, 'sku'))),
             'ean'            => Str::trim(string_value(Arr::get($product_data, 'ean'))),
-            'quantity'       => $this->leadingInteger(Arr::get($product_data, 'quantity', 0)),
-            'minimum'        => max($this->leadingInteger(Arr::get($product_data, 'minimum', 1)), 1),
+            'quantity'       => (int) ProductImportSheet::number($product_data, 'quantity', 0),
+            'minimum'        => max((int) ProductImportSheet::number($product_data, 'minimum', 1), 1),
             'image'          => Str::trim(string_value(Arr::get($product_data, 'image'))),
-            'price'          => $this->leadingFloat(Arr::get($product_data, 'price', 0)),
+            'price'          => ProductImportSheet::number($product_data, 'price', 0),
             'is_active'      => $this->normalizeBooleanValue(Arr::get($product_data, 'is_active', false)),
             'date_available' => Arr::get($product_data, 'date_available'),
             'date_added'     => Arr::get($product_data, 'date_added'),
@@ -1305,7 +1297,7 @@ class ProcessProductImportBatchJob implements ShouldQueue
             ProductImage::query()->create([
                 'product_id' => $product_id,
                 'image'      => $image_path,
-                'sort_order' => $this->leadingInteger(Arr::get($image_row, 'sort_order', 1)),
+                'sort_order' => (int) ProductImportSheet::number($image_row, 'sort_order', 1),
             ]);
         }
     }
@@ -1605,7 +1597,7 @@ class ProcessProductImportBatchJob implements ShouldQueue
                 [
                     'query_key'  => Arr::get($seo_row, 'query_key'),
                     'keyword'    => $keyword,
-                    'sort_order' => $this->leadingInteger(Arr::get($seo_row, 'sort_order', 1)) ?: 1,
+                    'sort_order' => (int) ProductImportSheet::number($seo_row, 'sort_order', 1) ?: 1,
                 ]
             );
         }
@@ -1625,11 +1617,11 @@ class ProcessProductImportBatchJob implements ShouldQueue
             ProductSpecial::query()->updateOrCreate(
                 [
                     'product_id'    => $product_id,
-                    'user_group_id' => $this->leadingInteger(Arr::get($special_row, 'user_group_id', 1)),
+                    'user_group_id' => (int) ProductImportSheet::number($special_row, 'user_group_id', 1),
                 ],
                 [
-                    'price'      => $this->leadingFloat(Arr::get($special_row, 'price', 0)),
-                    'priority'   => $this->leadingInteger(Arr::get($special_row, 'priority', 1)),
+                    'price'      => ProductImportSheet::number($special_row, 'price', 0),
+                    'priority'   => (int) ProductImportSheet::number($special_row, 'priority', 1),
                     'date_start' => Arr::get($special_row, 'date_start') ?: now()->toDateTimeString(),
                     'date_end'   => Arr::get($special_row, 'date_end') ?: now()->toDateTimeString(),
                 ]
@@ -1651,12 +1643,12 @@ class ProcessProductImportBatchJob implements ShouldQueue
             ProductDiscount::query()->updateOrCreate(
                 [
                     'product_id'    => $product_id,
-                    'user_group_id' => $this->leadingInteger(Arr::get($discount_row, 'user_group_id', 1)),
+                    'user_group_id' => (int) ProductImportSheet::number($discount_row, 'user_group_id', 1),
                 ],
                 [
-                    'quantity'   => max($this->leadingInteger(Arr::get($discount_row, 'quantity', 1)), 1),
-                    'price'      => $this->leadingFloat(Arr::get($discount_row, 'price', 0)),
-                    'priority'   => $this->leadingInteger(Arr::get($discount_row, 'priority', 1)),
+                    'quantity'   => max((int) ProductImportSheet::number($discount_row, 'quantity', 1), 1),
+                    'price'      => ProductImportSheet::number($discount_row, 'price', 0),
+                    'priority'   => (int) ProductImportSheet::number($discount_row, 'priority', 1),
                     'date_start' => Arr::get($discount_row, 'date_start') ?: now()->toDateTimeString(),
                     'date_end'   => Arr::get($discount_row, 'date_end') ?: now()->toDateTimeString(),
                 ]

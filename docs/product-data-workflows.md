@@ -41,6 +41,15 @@ The Product Imports form accepts three input modes:
 
 Excel imports are checked before the batch is created. The required worksheets are `Product`, `Description`, `Image`, `Product Category`, `Product Attribute`, `Seo Url`, `Special`, and `Discount`. The import job performs the same sheet and header checks for Google Sheets and records row-level failures. The accepted spellings of a column header are the same as in [update files](#update-products).
 
+Number columns of an import are price, quantity, minimum, priority, sort order and user group ID ([ADR 0043](adr/2026/12/0043-import-real-number-values.md)):
+
+- A numeric Excel cell is imported with its real value, whatever its number format. This also holds for `Shop Id`.
+- A number written as text may have a decimal comma or point, thousands separators and a currency or unit: `199,50`, `1 234,50`, `$1,234.50`, `12 pcs`. A quantity is cut to a whole number.
+- One comma before exactly three digits separates thousands: `1,234` is 1234. `0,500` is 0.5. One point is always decimal: `1.234` is 1.234, and `1.200` is 1.2.
+- An empty cell gives the default: price 0, quantity 0, minimum 1.
+- Any other value (`abc`, `10-20`, `#DIV/0!`, a date) fails its row with a message that names the column and the value.
+- Google Sheets return the displayed text. A price of 199.5 that the sheet shows as `200` is imported as 200, so show all decimals in the sheet.
+
 Import preparation creates or updates local products and related catalog rows. A product can then be bound to one or more shops. An import can also bind its products to shops automatically. The binding rules are in [Description](DESCRIPTION.md#product-to-shop-binding).
 
 An import that was stopped by the worker timeout or by the loss of its worker ends as failed or partly failed ([ADR 0035](adr/2026/12/0035-finish-stopped-product-jobs.md)). The finished rows keep their products and their queued bindings. The other rows fail with a message that they were not imported and leave no incomplete product. Import only these rows again; split a file that is stopped each time.

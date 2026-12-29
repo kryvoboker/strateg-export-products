@@ -48,6 +48,7 @@ Durable decision history. Path pattern: `docs/adr/<YYYY>/<MM>/<NNNN>-<short-titl
 | [0040](2026/12/0040-finish-update-batch-without-items.md)      | 2026-12-28 | Accepted | An update batch for which nothing could be queued ends as failed |
 | [0041](2026/12/0041-recognize-file-header-variants.md)         | 2026-12-28 | Accepted | Update and delete files recognize the usual spellings of a column header |
 | [0042](2026/12/0042-recognize-import-header-variants.md)       | 2026-12-28 | Accepted | Import files use the same header rule as update and delete files |
+| [0043](2026/12/0043-import-real-number-values.md)              | 2026-12-29 | Accepted | Imports read real cell values and complete numbers in text; an unreadable number fails its row |
 
 ## See Also
 

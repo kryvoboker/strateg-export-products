@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Services\Products\Import;
 
+use App\Services\Products\ProductNumberText;
 use App\Services\Products\Update\ProductUpdateSheet;
 use Illuminate\Support\Str;
+use RuntimeException;
 
 /**
  * The format of an import document: its required sheets and columns, and the check of them.
@@ -77,6 +79,11 @@ class ProductImportSheet
     ];
 
     /**
+     * The keys of the columns that hold numbers, in every sheet.
+     */
+    public const array NUMBER_COLUMNS = ['price', 'quantity', 'minimum', 'priority', 'sort_order', 'user_group_id', 'shop_id'];
+
+    /**
      * @return list<string>
      */
     public static function sheetNames(): array
@@ -138,6 +145,25 @@ class ProductImportSheet
         }
 
         return false;
+    }
+
+    /**
+     * Reads a number column of a row. A missing or empty value gives the default.
+     *
+     * @param  array<array-key, mixed>  $row
+     *
+     * @throws RuntimeException when the value is not a number: with 0 instead of it the product would be free
+     */
+    public static function number(array $row, string $column, int $default): float
+    {
+        $value = Str::trim(string_value($row[$column] ?? null));
+
+        if ($value === '') {
+            return $default;
+        }
+
+        return ProductNumberText::parse($value)
+            ?? throw new RuntimeException(sprintf('The value of the column "%s" is not a number: %s', Str::headline($column), $value));
     }
 
     /**
