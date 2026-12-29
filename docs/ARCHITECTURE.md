@@ -171,6 +171,7 @@ The complete function and method inventory is maintained in [Supports Reference]
 - Main code:
   - `ProcessProductUpdateBatchJob` (runs the document update; its parts are in `Services/Products/Update/`, see below)
   - `ProductUpdateQueueService`
+  - `ProductUpdateScopeService`, `ProductUpdateLanguageScopeService` (in `Services/Products/Payload/`: limit the lists and the languages of an update request)
   - `ProcessProductDeleteBatchJob`
   - `ProductDeleteQueueService`
   - `ProcessProductRestoreBatchJob`
@@ -192,6 +193,7 @@ Parts of a document update (`Services/Products/Update/`):
 | `ProductUpdateProductResolver` | Find the product and shop of a row by its unique values; delete files use it too |
 | `ProductUpdateBackupSnapshot` | Save the local product before the change; restore reads this snapshot |
 | `ProductUpdateLocalApplier` | Apply the instructions of a row to the local product and return the touched rows |
+| `ProductUpdateDescriptionApplier` | Change the texts of the language that the row names |
 | `ProductUpdateCatalogEntityResolver` | Find or create the named categories, attributes, manufacturers and brands; it keeps found manufacturers and brands, so never register it as a singleton |
 
 ### Translation And SEO Module

@@ -51,6 +51,7 @@ Durable decision history. Path pattern: `docs/adr/<YYYY>/<MM>/<NNNN>-<short-titl
 | [0043](2026/12/0043-import-real-number-values.md)              | 2026-12-29 | Accepted | Imports read real cell values and complete numbers in text; an unreadable number fails its row |
 | [0044](2026/12/0044-send-every-update-file-row.md)             | 2026-12-29 | Accepted | Every row of an update file is an update of its own, also for the same product |
 | [0045](2026/12/0045-read-complete-update-numbers.md)           | 2026-12-29 | Accepted | Update files read complete numbers in text by the import rule; an unreadable number fails its row |
+| [0046](2026/12/0046-choose-update-language-and-image.md)       | 2026-12-29 | Accepted | An update can name one language and one image; a file row without a language code changes the default language |
 
 ## See Also
 

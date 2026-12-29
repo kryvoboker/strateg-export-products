@@ -8,7 +8,6 @@ use App\Models\Brands\BrandShop;
 use App\Models\Categories\CategoryProduct;
 use App\Models\Manufacturers\ManufacturerShop;
 use App\Models\Products\Product;
-use App\Models\Products\ProductDescription;
 use App\Models\Products\ProductDiscount;
 use App\Models\Products\ProductImage;
 use App\Models\Products\ProductSpecial;
@@ -40,21 +39,23 @@ class ProductUpdateLocalApplier
         'date_added'     => ['column' => 'date_added', 'type' => 'datetime', 'default' => null, 'is_unique' => false],
     ];
 
-    public function __construct(private readonly ProductUpdateCatalogEntityResolver $entity_resolver)
-    {
+    public function __construct(
+        private readonly ProductUpdateCatalogEntityResolver $entity_resolver,
+        private readonly ProductUpdateDescriptionApplier $description_applier = new ProductUpdateDescriptionApplier(),
+    ) {
     }
 
     /**
-     * @param  array<string, array{fields:array<string,array{action:string,value:mixed}>}>  $row_instructions
+     * @param  array<string, array{fields:array<string,array{action:string,value:mixed}>,language_code?:string}>  $row_instructions
      * @return array<string, non-empty-list<int>|non-empty-list<string>>  Sheet => the rows the document changed
      */
     public function apply(int $product_id, int $resolved_shop_id, array $row_instructions): array
     {
         $this->applyLocalProductUpdates($product_id, $row_instructions['Product']['fields'] ?? []);
-        $this->applyLocalProductDescriptionUpdates($product_id, $row_instructions['Description']['fields'] ?? []);
 
-        $touched_rows          = [];
-        $touched_rows['Image'] = $this->applyLocalImageUpdates($product_id, $row_instructions['Image']['fields'] ?? []);
+        $touched_rows                = [];
+        $touched_rows['Description'] = $this->description_applier->apply($product_id, $resolved_shop_id, $row_instructions['Description'] ?? []);
+        $touched_rows['Image']       = $this->applyLocalImageUpdates($product_id, $row_instructions['Image']['fields'] ?? []);
 
         $touched_rows['Product Category'] = $this->applyLocalCategoryUpdates(
             $product_id,
@@ -124,71 +125,6 @@ class ProductUpdateLocalApplier
         Product::query()
             ->whereKey($product_id)
             ->update($updates);
-    }
-
-    /**
-     * @param  array<string,array{action:string,value:mixed}>  $description_fields
-     */
-    private function applyLocalProductDescriptionUpdates(int $product_id, array $description_fields): void
-    {
-        if ($product_id <= 0 || $description_fields === []) {
-            return;
-        }
-
-        $column_map = [
-            ProductUpdateSheet::normalizeHeaderKey('Name')             => 'name',
-            ProductUpdateSheet::normalizeHeaderKey('Description')      => 'description',
-            ProductUpdateSheet::normalizeHeaderKey('Meta Title')       => 'meta_title',
-            ProductUpdateSheet::normalizeHeaderKey('Meta Description') => 'meta_description',
-            ProductUpdateSheet::normalizeHeaderKey('Meta Keywords')    => 'meta_keywords',
-        ];
-
-        $updates = [];
-
-        foreach ($column_map as $normalized_header => $column) {
-            if (! array_key_exists($normalized_header, $description_fields)) {
-                continue;
-            }
-
-            $instruction = $description_fields[$normalized_header];
-            $action      = (string) $instruction['action'];
-
-            if ($action === 'skip' || $action === 'no_change') {
-                continue;
-            }
-
-            if ($action === 'delete') {
-                $updates[$column] = null;
-
-                continue;
-            }
-
-            if ($action === 'set') {
-                $updates[$column] = Str::trim(string_value($instruction['value']));
-            }
-        }
-
-        if ($updates === []) {
-            return;
-        }
-
-        $updated_rows = ProductDescription::query()
-            ->where('product_id', $product_id)
-            ->update($updates);
-
-        if ($updated_rows > 0) {
-            return;
-        }
-
-        ProductDescription::query()->create([
-            'product_id'       => $product_id,
-            'shop_language_id' => null,
-            'name'             => array_key_exists('name', $updates) ? $updates['name'] : null,
-            'description'      => array_key_exists('description', $updates) ? $updates['description'] : null,
-            'meta_title'       => array_key_exists('meta_title', $updates) ? $updates['meta_title'] : null,
-            'meta_description' => array_key_exists('meta_description', $updates) ? $updates['meta_description'] : null,
-            'meta_keywords'    => array_key_exists('meta_keywords', $updates) ? $updates['meta_keywords'] : null,
-        ]);
     }
 
     /**

@@ -74,6 +74,17 @@ class ProductUpdateSheet
         ],
     ];
 
+    /**
+     * Columns that say which row of the sheet the document changes. The first column with a value wins.
+     *
+     * @var array<string, array<string, list<string>>>
+     */
+    private const array IDENTIFIER_HEADERS = [
+        'Description' => [
+            'language_code' => ['Shop Language Code', 'Language Code'],
+        ],
+    ];
+
     public static function normalizeHeaderKey(string $header): string
     {
         $words = Str::replace(['-', '_'], ' ', $header);
@@ -86,7 +97,7 @@ class ProductUpdateSheet
 
     /**
      * @param  array<string, array{headers:array<string,int>,rows:array<int,array<string,string>>}>  $normalized_document
-     * @return array<string, array{fields:array<string,array{action:string,value:mixed}>}>
+     * @return array<string, array{fields:array<string,array{action:string,value:mixed}>,language_code?:string}>
      */
     public static function buildRowInstructions(int $row_number, array $normalized_document): array
     {
@@ -114,14 +125,42 @@ class ProductUpdateSheet
                 $sheet_field_instructions[$normalized_header] = self::buildFieldInstruction($raw_value);
             }
 
-            if ($sheet_field_instructions !== []) {
+            $identifiers = self::readIdentifiers($sheet_name, $sheet_row);
+
+            if ($sheet_field_instructions !== [] || $identifiers !== []) {
                 $instructions[$sheet_name] = [
                     'fields' => $sheet_field_instructions,
+                    ...$identifiers,
                 ];
             }
         }
 
         return $instructions;
+    }
+
+    /**
+     * They stand beside `fields`: every field becomes a directive for the shop, and the shop refuses unknown ones.
+     *
+     * @param  array<string, string>  $sheet_row
+     * @return array{language_code?:string}
+     */
+    private static function readIdentifiers(string $sheet_name, array $sheet_row): array
+    {
+        $identifiers = [];
+
+        foreach (self::IDENTIFIER_HEADERS[$sheet_name] ?? [] as $key => $header_names) {
+            foreach ($header_names as $header_name) {
+                $value = Str::trim($sheet_row[self::normalizeHeaderKey($header_name)] ?? '');
+
+                if ($value !== '') {
+                    $identifiers[$key] = $key === 'language_code' ? Str::lower($value) : $value;
+
+                    break;
+                }
+            }
+        }
+
+        return $identifiers;
     }
 
     /**

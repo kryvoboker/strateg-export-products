@@ -15,6 +15,7 @@ use App\Models\Products\Updates\ProductUpdateBatch;
 use App\Models\Products\Updates\ProductUpdateItem;
 use App\Models\Shops\Shop;
 use App\Services\Products\Payload\ProductPayloadBuilderService;
+use App\Services\Products\Payload\ProductUpdateLanguageScopeService;
 use App\Services\Products\Payload\ProductUpdateScopeService;
 use App\Services\Products\ProductUpdateBatchStatusService;
 use Illuminate\Bus\Queueable;
@@ -111,6 +112,11 @@ class ProcessProductUpdateItemJob implements ShouldQueue
                 throw new RuntimeException('No fields are selected for the update');
             }
 
+            // Before any request: a wrong language choice must not leave a backup in the shop.
+            $update_scope   = normalize_array_payload(Arr::get($payload, 'update_scope'));
+            $language_scope = app(ProductUpdateLanguageScopeService::class);
+            $language_ids   = $language_scope->resolveLanguageIds($product_id, $shop_id, $update_directives, $update_scope);
+
             $backup_response = $this->sendBackupRequest($shop, $product, $external_product_id);
             if (! $backup_response->successful()) {
                 throw new RuntimeException($this->buildFailedApiResponseMessage('Backup API', $backup_response));
@@ -142,8 +148,9 @@ class ProcessProductUpdateItemJob implements ShouldQueue
                 $product,
                 $shop_id,
                 normalize_array_payload(Arr::get($payload, 'update_instructions')),
-                normalize_array_payload(Arr::get($payload, 'update_scope')),
+                $update_scope,
             );
+            $request_payload = $language_scope->apply($request_payload, $language_ids);
             Log::channel('daily')->info('Prepared update payload with shop-scoped catalog entities', [
                 'product_id'        => $product_id,
                 'shop_id'           => $shop_id,

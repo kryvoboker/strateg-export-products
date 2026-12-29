@@ -91,6 +91,14 @@ A file can name one product in several rows, for example to change two images. E
 
 A file changes only the list rows it names: other categories, attributes, images and prices in the shop stay. `x` in `Attribute Name` removes the attributes from the product in all languages.
 
+A row changes the texts of one language ([ADR 0046](adr/2026/12/0046-choose-update-language-and-image.md)). The column `Shop Language Code` or `Language Code` in the sheet `Description` names it, for example `en`; when both are filled, `Shop Language Code` counts:
+
+- An empty code or a file without the column means the default language of the shop. Until this rule such a file changed the texts of all languages, so check older files before you use them again.
+- A code that is not an active language of the shop fails the row, also when the row changes no text.
+- To change two languages of a product, use two rows.
+- `x` in a text column clears the text in this language only. The name cannot be deleted while the shop has another active language.
+- A product without a shop, or a shop without active languages, has no language to choose: leave the code empty, and the row changes all local texts.
+
 An empty cell changes nothing. `FALSE` in `Is Active` deactivates the product, also as a boolean Excel cell or a formula result. In any other column of an Excel file a boolean `FALSE` counts as an empty cell ([ADR 0026](adr/2026/12/0026-false-cell-in-is-active.md)).
 
 Number columns of an update file are price, quantity, minimum, priority, sort order and user group ID ([ADR 0045](adr/2026/12/0045-read-complete-update-numbers.md)):
