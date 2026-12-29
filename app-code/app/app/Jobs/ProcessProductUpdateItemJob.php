@@ -244,13 +244,13 @@ class ProcessProductUpdateItemJob implements ShouldQueue
         $batch_id = (int) $product_update_item->product_update_batch_id;
         $result   = ['error_message' => self::STOPPED_MESSAGE, 'processed_at' => now()];
 
-        DB::transaction(function () use ($product_update_item, $batch_id, $result): void {
+        DB::transaction(function () use ($product_update_item, $result): void {
             ProductUpdateItem::query()
                 ->whereKey($product_update_item->id)
                 ->where('status', ProductUpdateItemsStatusEnum::PROCESSING->value)
                 ->update(['status' => ProductUpdateItemsStatusEnum::FAILED->value, ...$result]);
 
-            $this->pairedExportItemQuery($batch_id, (int) $product_update_item->product_id, integer_value($product_update_item->getPayloadValue('shop_id')))
+            $this->pairedExportItemQuery($product_update_item)
                 ->where('status', ProductExportItemsStatusEnum::PROCESSING->value)
                 ->update(['status' => ProductExportItemsStatusEnum::FAILED->value, ...$result]);
         });
@@ -265,14 +265,17 @@ class ProcessProductUpdateItemJob implements ShouldQueue
     }
 
     /**
+     * The file row is a part of the key: a file can name one product in several rows.
+     *
      * @return Builder<ProductExportItem>
      */
-    private function pairedExportItemQuery(int $batch_id, int $product_id, int $shop_id): Builder
+    private function pairedExportItemQuery(ProductUpdateItem $product_update_item): Builder
     {
         return ProductExportItem::query()
-            ->forBatchable(ProductUpdateBatch::class, $batch_id)
-            ->where('product_id', $product_id)
-            ->where('payload->shop_id', $shop_id)
+            ->forBatchable(ProductUpdateBatch::class, (int) $product_update_item->product_update_batch_id)
+            ->where('product_id', (int) $product_update_item->product_id)
+            ->where('payload->shop_id', integer_value($product_update_item->getPayloadValue('shop_id')))
+            ->where('payload->prepared_item_id', $product_update_item->getPayloadValue('prepared_item_id'))
             ->where('payload->operation', 'update');
     }
 
@@ -290,7 +293,7 @@ class ProcessProductUpdateItemJob implements ShouldQueue
             return null;
         }
 
-        $existing_product_export_item = $this->pairedExportItemQuery($batch_id, $product_id, $shop_id)
+        $existing_product_export_item = $this->pairedExportItemQuery($product_update_item)
             ->orderByDesc('id')
             ->first();
 

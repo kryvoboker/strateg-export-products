@@ -41,7 +41,7 @@ Item statuses: New, Processing, Normalized, Succeeded, Failed, and Not queued.
 
 - The product is not linked to the selected store.
 - The binding has no external_product_id.
-- The record is already queued, updated, or already has a failed record.
+- The file row, or the product when there is no file, is already queued, updated or failed for the store.
 
 ## See Also
 

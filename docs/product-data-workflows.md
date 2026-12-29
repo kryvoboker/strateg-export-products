@@ -87,6 +87,8 @@ The update preparation job:
 4. Stores update instructions and the list rows it touched (`touched_rows`) in `ProductUpdateItem`.
 5. Lets an operator queue updates for selected shops.
 
+A file can name one product in several rows, for example to change two images. Each row is then an update of its own, with its own request, backup and result, and the counters of the batch count rows ([ADR 0044](adr/2026/12/0044-send-every-update-file-row.md)). The requests go in the order of the file. If one row deletes a field with `x` and a later row sets it, do not retry the first row alone: it clears the field in the shop again.
+
 A file changes only the list rows it names: other categories, attributes, images and prices in the shop stay. `x` in `Attribute Name` removes the attributes from the product in all languages.
 
 An empty cell changes nothing. `FALSE` in `Is Active` deactivates the product, also as a boolean Excel cell or a formula result. In any other column of an Excel file a boolean `FALSE` counts as an empty cell ([ADR 0026](adr/2026/12/0026-false-cell-in-is-active.md)).
@@ -95,7 +97,7 @@ An item without a field to set or delete fails before any request. The API updat
 
 The catalog edit page and both catalog update actions use the same update queue service for field-level API modes. Each field can be skipped, deleted, or updated, and the resulting instructions are stored with the update item.
 
-When the last item of a sent update ends, the batch gets its result. If it is failed or partly failed, it has a last error and an error file with the product, shop and message of every item that failed in a shop ([ADR 0038](adr/2026/12/0038-error-file-of-sent-updates-and-deletes.md)). During a retry the earlier file stays available; when everything succeeds, it is removed. Rows that failed during the preparation of a file are then only in the item list.
+When the last item of a sent update ends, the batch gets its result. If it is failed or partly failed, it has a last error and an error file with the row number of the file, the product, shop and message of every item that failed in a shop ([ADR 0038](adr/2026/12/0038-error-file-of-sent-updates-and-deletes.md)). During a retry the earlier file stays available; when everything succeeds, it is removed. Rows that failed during the preparation of a file are then only in the item list.
 
 An update from the catalog or the product page for which nothing could be queued ends as failed, with the error `No update items were queued` ([ADR 0040](adr/2026/12/0040-finish-update-batch-without-items.md)). A catalog update that an unexpected error interrupts gets the result of the items queued before it.
 
@@ -123,7 +125,7 @@ Restore has two scopes:
 | Local catalog restore | Existing import items or catalog products         | `ProductRestoreQueueService`, restore jobs, `ProductBackupRestoreService` | Replaces local product and related rows from a local snapshot |
 | Remote shop restore   | Exported product binding with a valid external ID | Update/restore queue and remote restore job                               | Sends an external backup payload back to the selected shop    |
 
-Restore is available only when a valid, unused backup exists for the relevant product and shop context. The tuple `(product_id, shop_id, external_product_id)` identifies external snapshots. Remote restores are tracked in update batch items. Each update and delete stores a new backup; the newest 15 per product and shop stay (`PRODUCT_BACKUPS_MAX_PER_SCOPE`, [ADR 0022](adr/2026/12/0022-several-backups-per-product-and-shop.md)).
+Restore is available only when a valid, unused backup exists for the relevant product and shop context. The tuple `(product_id, shop_id, external_product_id)` identifies external snapshots. Remote restores are tracked in update batch items. Each update and delete stores a new backup; the newest 15 per product and shop stay (`PRODUCT_BACKUPS_MAX_PER_SCOPE`, [ADR 0022](adr/2026/12/0022-several-backups-per-product-and-shop.md)). A restore takes the newest unused backup, so undoing several file rows of one product needs one restore per row.
 
 A remote restore returns the snapshot of the shop unchanged ([ADR 0021](adr/2026/12/0021-restore-sends-shop-snapshot.md)). The product in the shop gets everything the snapshot has, **including the old price and stock**. The local product does not change. When the shop reports a conflict, for example a model that another product uses now, the item fails with that message and the backup stays available.
 

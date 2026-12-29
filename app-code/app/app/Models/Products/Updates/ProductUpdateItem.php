@@ -6,6 +6,7 @@ namespace App\Models\Products\Updates;
 
 use App\Enums\Product\Update\ProductUpdateItemsStatusEnum;
 use App\Models\Products\Product;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Collection;
@@ -103,10 +104,15 @@ class ProductUpdateItem extends Model
         ]);
     }
 
+    /**
+     * The update that a file row already has for the shop. An update without a link to its row was sent before each row
+     * had its own update, and counts for every row of its product.
+     */
     public static function resolveLatestUpdateOperationItem(
         int $product_update_batch_id,
         int $product_id,
-        int $shop_id
+        int $shop_id,
+        ?int $prepared_item_id = null,
     ): ?self {
         if ($product_update_batch_id <= 0 || $product_id <= 0 || $shop_id <= 0) {
             return null;
@@ -117,10 +123,34 @@ class ProductUpdateItem extends Model
             ->where('product_id', $product_id)
             ->where('payload->operation', 'update')
             ->where('payload->shop_id', $shop_id)
+            ->where(static fn (Builder $query): Builder => $query
+                ->whereNull('payload->prepared_item_id')
+                ->when($prepared_item_id !== null, static fn (Builder $query): Builder => $query->orWhere('payload->prepared_item_id', $prepared_item_id)))
             ->orderByDesc('id')
             ->first();
 
         return $product_update_item instanceof self ? $product_update_item : null;
+    }
+
+    /**
+     * The file row with the instructions of this item: the item itself, or the row that an update was made from. Without
+     * a link it is the last row of the product. An update from the catalog or the product page has none.
+     */
+    public function resolvePreparedItem(): ?self
+    {
+        if ($this->getPayloadValue('operation') === 'prepare_update') {
+            return $this;
+        }
+
+        $prepared_item_id = $this->getPayloadValue('prepared_item_id');
+
+        return static::query()
+            ->where('product_update_batch_id', $this->product_update_batch_id)
+            ->where('product_id', $this->product_id)
+            ->where('payload->operation', 'prepare_update')
+            ->when($prepared_item_id !== null, static fn (Builder $query): Builder => $query->whereKey($prepared_item_id))
+            ->orderByDesc('id')
+            ->first();
     }
 
     /**
@@ -159,8 +189,8 @@ class ProductUpdateItem extends Model
     }
 
     /**
-     * The failed items of one operation for the error file of the batch. Reads only the shop ID of the payload,
-     * because the payload of an update item holds all its instructions.
+     * The failed items of one operation for the error file of the batch. Reads only two values of the payload, because the
+     * payload of an update item holds all its instructions.
      *
      * @return array<int, array<string, mixed>>
      */
@@ -171,12 +201,14 @@ class ProductUpdateItem extends Model
             ->where('payload->operation', $operation)
             ->where('status', ProductUpdateItemsStatusEnum::FAILED->value)
             ->orderBy('id')
-            ->get(['id', 'product_id', 'payload->shop_id as shop_id', 'status', 'error_message'])
+            ->get(['id', 'product_id', 'payload->shop_id as shop_id', 'payload->source_meta->row_number as row_number', 'status', 'error_message'])
             ->map(static fn (self $item): array => [
                 'status'     => $item->status,
                 'item_id'    => $item->id,
                 'product_id' => $item->product_id,
                 'shop_id'    => $item->getAttribute('shop_id'),
+                'sheet'      => $item->getAttribute('row_number') === null ? null : 'Product',
+                'row'        => $item->getAttribute('row_number'),
                 'message'    => filled($item->error_message) ? $item->error_message : 'Unknown error',
             ])
             ->all();

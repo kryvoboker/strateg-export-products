@@ -81,7 +81,6 @@ class ProductUpdateQueueService
                         $requested_by_user_id,
                         'catalog_products',
                         $update_instructions,
-                        false,
                     );
 
                     $summary['updates_queued'] += $queued_result['updates_queued'] ?? 0;
@@ -110,17 +109,31 @@ class ProductUpdateQueueService
         int $shop_id,
         ?int $requested_by_user_id = null,
     ): array {
-        $summary = $this->queueUpdateForBatchProductShop(
-            $batch_id,
-            $product_id,
-            $shop_id,
-            $requested_by_user_id,
-            'catalog_products',
-            [],
-            true,
-        );
+        $prepared_items = ProductUpdateItem::query()
+            ->where('product_update_batch_id', $batch_id)
+            ->where('product_id', $product_id)
+            ->where('payload->operation', 'prepare_update')
+            ->orderBy('id')
+            ->get()
+            ->all();
+        $summary = [];
 
-        if ($summary['updates_queued'] + $summary['failed_created'] > 0) {
+        foreach ($prepared_items === [] ? [null] : $prepared_items as $prepared_item) {
+            $queued_result = $this->queueUpdateForBatchProductShop(
+                $batch_id,
+                $product_id,
+                $shop_id,
+                $requested_by_user_id,
+                'catalog_products',
+                prepared_item: $prepared_item,
+            );
+
+            foreach ($queued_result as $counter => $value) {
+                $summary[$counter] = ($summary[$counter] ?? 0) + $value;
+            }
+        }
+
+        if (($summary['updates_queued'] ?? 0) + ($summary['failed_created'] ?? 0) > 0) {
             $this->batch_status_service->recalculate($batch_id);
         }
 
@@ -172,7 +185,6 @@ class ProductUpdateQueueService
                 $requested_by_user_id,
                 'edit_product_page',
                 $update_instructions,
-                false,
             );
 
             $summary['updates_queued'] += $queued_result['updates_queued'] ?? 0;
@@ -220,30 +232,37 @@ class ProductUpdateQueueService
                 continue;
             }
 
-            $product_ids = $batch->items()
+            // Without the payload: it holds all instructions of a row.
+            $items = $batch->items()
                 ->whereNotNull('product_id')
                 ->whereIn('status', [
                     ProductUpdateItemsStatusEnum::SUCCESSED->value,
                     ProductUpdateItemsStatusEnum::NORMALIZED->value,
                     ProductUpdateItemsStatusEnum::NEW->value,
                 ])
-                ->pluck('product_id')
-                ->map(integer_value(...))
-                ->filter(static fn (int $product_id): bool => $product_id > 0)
-                ->unique()
-                ->values()
-                ->all();
+                ->orderBy('id')
+                ->get(['id', 'product_id', 'payload->operation as operation']);
+            $prepared_items = $items->where('operation', 'prepare_update');
+            // An item without a file row, for example of a catalog update, stands for its product.
+            $source_items = $prepared_items->concat(
+                $items->whereNotIn('product_id', $prepared_items->pluck('product_id')->all())->unique('product_id'),
+            );
 
-            $summary['products_total'] += count($product_ids);
+            $summary['products_total'] += $source_items->unique('product_id')->count();
             $batch_updates_queued = 0;
 
-            foreach ($product_ids as $product_id) {
+            foreach ($source_items as $source_item) {
+                $prepared_item = $source_item->getAttribute('operation') === 'prepare_update'
+                    ? ProductUpdateItem::query()->find($source_item->id)
+                    : null;
+
                 foreach ($normalized_shop_ids as $shop_id) {
                     $queued_result = $this->queueUpdateForBatchProductShop(
                         (int) $batch->id,
-                        $product_id,
+                        (int) $source_item->product_id,
                         $shop_id,
                         $requested_by_user_id,
+                        prepared_item: $prepared_item,
                     );
 
                     $batch_updates_queued += $queued_result['updates_queued'] ?? 0;
@@ -363,6 +382,7 @@ class ProductUpdateQueueService
         }
 
         $summary['products_total'] = 1;
+        $prepared_item             = $record->resolvePreparedItem();
 
         foreach (normalize_positive_int_list($shop_ids) as $shop_id) {
             $queued_result = $this->queueUpdateForBatchProductShop(
@@ -370,6 +390,7 @@ class ProductUpdateQueueService
                 $product_id,
                 $shop_id,
                 $requested_by_user_id,
+                prepared_item: $prepared_item,
             );
 
             $summary['updates_queued'] += $queued_result['updates_queued'] ?? 0;
@@ -509,6 +530,7 @@ class ProductUpdateQueueService
 
     /**
      * @param  array<string, mixed>  $update_instructions
+     * @param  ProductUpdateItem|null  $prepared_item  The file row to send. It replaces the instructions.
      * @return array<string, int>
      */
     private function queueUpdateForBatchProductShop(
@@ -518,7 +540,7 @@ class ProductUpdateQueueService
         ?int $requested_by_user_id = null,
         string $triggered_from = 'product_update_items',
         array $update_instructions = [],
-        bool $resolve_prepared_update_instructions = true,
+        ?ProductUpdateItem $prepared_item = null,
     ): array {
         $summary = [
             'updates_queued'              => 0,
@@ -531,7 +553,7 @@ class ProductUpdateQueueService
         ];
 
         try {
-            $existing_update_item = ProductUpdateItem::resolveLatestUpdateOperationItem($batch_id, $product_id, $shop_id);
+            $existing_update_item = ProductUpdateItem::resolveLatestUpdateOperationItem($batch_id, $product_id, $shop_id, $prepared_item?->id);
 
             if ($existing_update_item instanceof ProductUpdateItem) {
                 if ($existing_update_item->status === ProductUpdateItemsStatusEnum::FAILED->value) {
@@ -585,13 +607,18 @@ class ProductUpdateQueueService
             }
 
             $update_scope = ['mode' => ProductUpdateScopeService::MODE_REPLACE];
+            $row_link     = [];
 
-            if ($resolve_prepared_update_instructions) {
-                [$update_instructions, $touched_rows] = $this->resolvePreparedUpdate($batch_id, $product_id);
+            if ($prepared_item instanceof ProductUpdateItem) {
+                [$update_instructions, $touched_rows] = $this->readPreparedUpdate($prepared_item);
                 $update_scope                         = ['mode' => ProductUpdateScopeService::MODE_ROWS, 'touched_rows' => $touched_rows];
+                $row_link                             = [
+                    'prepared_item_id' => $prepared_item->id,
+                    'source_meta'      => ['row_number' => $prepared_item->getSourceRowNumber()],
+                ];
             }
 
-            DB::transaction(static function () use ($batch_id, $product_id, $shop_id, $external_product_id, $requested_by_user_id, $triggered_from, $update_instructions, $update_scope): void {
+            DB::transaction(static function () use ($batch_id, $product_id, $shop_id, $external_product_id, $requested_by_user_id, $triggered_from, $update_instructions, $update_scope, $row_link): void {
                 $update_item = ProductUpdateItem::query()->create([
                     'product_update_batch_id' => $batch_id,
                     'product_id'              => $product_id,
@@ -605,6 +632,7 @@ class ProductUpdateQueueService
                         'triggered_from'       => $triggered_from,
                         'update_instructions'  => $update_instructions,
                         'update_scope'         => $update_scope,
+                        ...$row_link,
                     ],
                     'status'        => ProductUpdateItemsStatusEnum::PROCESSING->value,
                     'error_message' => null,
@@ -675,20 +703,9 @@ class ProductUpdateQueueService
     /**
      * @return array{array<string, mixed>, array<string, mixed>|null}  Instructions, and the list rows the file row touched
      */
-    private function resolvePreparedUpdate(int $batch_id, int $product_id): array
+    private function readPreparedUpdate(ProductUpdateItem $prepared_item): array
     {
-        if ($batch_id <= 0 || $product_id <= 0) {
-            return [[], null];
-        }
-
-        $prepared_item = ProductUpdateItem::query()
-            ->where('product_update_batch_id', $batch_id)
-            ->where('product_id', $product_id)
-            ->where('payload->operation', 'prepare_update')
-            ->orderByDesc('id')
-            ->first();
-
-        $prepared_payload = normalize_array_payload($prepared_item?->payload);
+        $prepared_payload = normalize_array_payload($prepared_item->payload);
 
         return [
             ListProductUpdateBatches::sanitizeImmutableProductFieldsFromUpdateInstructions(

@@ -49,6 +49,7 @@ Durable decision history. Path pattern: `docs/adr/<YYYY>/<MM>/<NNNN>-<short-titl
 | [0041](2026/12/0041-recognize-file-header-variants.md)         | 2026-12-28 | Accepted | Update and delete files recognize the usual spellings of a column header |
 | [0042](2026/12/0042-recognize-import-header-variants.md)       | 2026-12-28 | Accepted | Import files use the same header rule as update and delete files |
 | [0043](2026/12/0043-import-real-number-values.md)              | 2026-12-29 | Accepted | Imports read real cell values and complete numbers in text; an unreadable number fails its row |
+| [0044](2026/12/0044-send-every-update-file-row.md)             | 2026-12-29 | Accepted | Every row of an update file is an update of its own, also for the same product |
 
 ## See Also
 
