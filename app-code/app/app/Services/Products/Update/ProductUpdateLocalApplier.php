@@ -9,7 +9,6 @@ use App\Models\Categories\CategoryProduct;
 use App\Models\Manufacturers\ManufacturerShop;
 use App\Models\Products\Product;
 use App\Models\Products\ProductDiscount;
-use App\Models\Products\ProductImage;
 use App\Models\Products\ProductSpecial;
 use App\Models\Products\ProductToAttribute;
 use App\Models\Products\ProductToManufacturerBrand;
@@ -42,11 +41,12 @@ class ProductUpdateLocalApplier
     public function __construct(
         private readonly ProductUpdateCatalogEntityResolver $entity_resolver,
         private readonly ProductUpdateDescriptionApplier $description_applier = new ProductUpdateDescriptionApplier(),
+        private readonly ProductUpdateImageApplier $image_applier = new ProductUpdateImageApplier(),
     ) {
     }
 
     /**
-     * @param  array<string, array{fields:array<string,array{action:string,value:mixed}>,language_code?:string}>  $row_instructions
+     * @param  array<string, array{fields:array<string,array{action:string,value:mixed}>,language_code?:string,current_image?:string}>  $row_instructions
      * @return array<string, non-empty-list<int>|non-empty-list<string>>  Sheet => the rows the document changed
      */
     public function apply(int $product_id, int $resolved_shop_id, array $row_instructions): array
@@ -55,7 +55,7 @@ class ProductUpdateLocalApplier
 
         $touched_rows                = [];
         $touched_rows['Description'] = $this->description_applier->apply($product_id, $resolved_shop_id, $row_instructions['Description'] ?? []);
-        $touched_rows['Image']       = $this->applyLocalImageUpdates($product_id, $row_instructions['Image']['fields'] ?? []);
+        $touched_rows['Image']       = $this->image_applier->apply($product_id, $row_instructions['Image'] ?? []);
 
         $touched_rows['Product Category'] = $this->applyLocalCategoryUpdates(
             $product_id,
@@ -125,72 +125,6 @@ class ProductUpdateLocalApplier
         Product::query()
             ->whereKey($product_id)
             ->update($updates);
-    }
-
-    /**
-     * @param  array<string,array{action:string,value:mixed}>  $image_fields
-     * @return list<string>  Paths of the image before and after the change
-     */
-    private function applyLocalImageUpdates(int $product_id, array $image_fields): array
-    {
-        if ($product_id <= 0 || $image_fields === []) {
-            return [];
-        }
-
-        $image_instruction = $image_fields[ProductUpdateSheet::normalizeHeaderKey('Image')] ?? ['action' => 'skip', 'value' => null];
-        $sort_instruction  = $image_fields[ProductUpdateSheet::normalizeHeaderKey('Sort Order')] ?? ['action' => 'skip', 'value' => null];
-
-        $image_action = (string) ($image_instruction['action'] ?? 'skip');
-        $sort_action  = (string) ($sort_instruction['action'] ?? 'skip');
-
-        if (in_array($image_action, ['skip', 'no_change'], true) && in_array($sort_action, ['skip', 'no_change'], true)) {
-            return [];
-        }
-
-        $existing_image = ProductImage::query()
-            ->where('product_id', $product_id)
-            ->orderBy('id')
-            ->first();
-
-        $old_paths = $existing_image instanceof ProductImage ? [(string) $existing_image->image] : [];
-
-        if ($image_action === 'delete') {
-            if ($existing_image instanceof ProductImage) {
-                $existing_image->delete();
-            }
-
-            return $old_paths;
-        }
-
-        $updates = [];
-
-        if ($image_action === 'set') {
-            $updates['image'] = Str::trim(string_value($image_instruction['value']));
-        }
-
-        if ($sort_action === 'set') {
-            $updates['sort_order'] = (int) ProductUpdateSheet::number('Image', 'Sort Order', $sort_instruction['value']);
-        } elseif ($sort_action === 'delete') {
-            $updates['sort_order'] = 0;
-        }
-
-        if ($updates === []) {
-            return [];
-        }
-
-        if ($existing_image instanceof ProductImage) {
-            $existing_image->update($updates);
-
-            return array_values(array_unique([...$old_paths, (string) $existing_image->image]));
-        }
-
-        ProductImage::query()->create([
-            'product_id' => $product_id,
-            'image'      => (string) ($updates['image'] ?? ''),
-            'sort_order' => (int) ($updates['sort_order'] ?? 0),
-        ]);
-
-        return [(string) ($updates['image'] ?? '')];
     }
 
     /**

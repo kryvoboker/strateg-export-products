@@ -183,7 +183,7 @@ class ProcessProductUpdateBatchJobDocumentTest extends TestCase
         $batch = $this->runDocument(ProductUpdateBatchesSourceTypeEnum::EXCEL_FILE->value, [
             'Product'           => [['Product Id', 'SKU'], [$product_id, 'NEW-SKU']],
             'Description'       => [['Name'], ['New name']],
-            'Image'             => [['Image'], ['x']],
+            'Image'             => [['Current Image', 'Image'], ['old.jpg', 'x']],
             'Product Category'  => [['Category Name'], ['Toys > Cars']],
             'Product Attribute' => [['Attribute Name'], ['x']],
             'Seo Url'           => [['Keyword'], ['x']],

@@ -99,6 +99,23 @@ A row changes the texts of one language ([ADR 0046](adr/2026/12/0046-choose-upda
 - `x` in a text column clears the text in this language only. The name cannot be deleted while the shop has another active language.
 - A product without a shop, or a shop without active languages, has no language to choose: leave the code empty, and the row changes all local texts.
 
+A row changes one image. The column `Current Image` in the sheet `Image` holds the path that the product has now:
+
+| `Current Image` | `Image` | `Sort Order` | Result |
+|---|---|---|---|
+| `b.jpg` | `c.jpg` | empty or a number | `c.jpg` replaces `b.jpg` and keeps its order, or gets the number |
+| `b.jpg` | `x` | any | `b.jpg` is deleted |
+| `b.jpg` | empty | a number or `x` | `b.jpg` gets the number, or 0 |
+| empty | `c.jpg` | empty or a number | `c.jpg` is added; if the product has it already, only its order changes |
+| empty | `x` | any | the row fails |
+| empty | empty | a number or `x` | the row fails |
+
+- To change two images of a product, use two rows. For example, `a.jpg` → `c.jpg` in one row and `b.jpg` → `d.jpg` in the next.
+- The path must match exactly, including the letter case. A path that the product does not have fails the row, and so does a new path that belongs to another image of the product.
+- A path that the product has several times is one image for the shop: a new path replaces all its copies with one image, and `x` deletes them all.
+- All rows change the local product before the first request goes out. When one row replaces `a.jpg` with `b.jpg` and the next replaces `b.jpg` with `c.jpg`, the shop gets only the last path.
+- Until this rule a file changed the first image of the product. A file without `Current Image` now adds its image to the others, so check older files before you use them again.
+
 An empty cell changes nothing. `FALSE` in `Is Active` deactivates the product, also as a boolean Excel cell or a formula result. In any other column of an Excel file a boolean `FALSE` counts as an empty cell ([ADR 0026](adr/2026/12/0026-false-cell-in-is-active.md)).
 
 Number columns of an update file are price, quantity, minimum, priority, sort order and user group ID ([ADR 0045](adr/2026/12/0045-read-complete-update-numbers.md)):

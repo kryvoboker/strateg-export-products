@@ -195,6 +195,7 @@ Parts of a document update (`Services/Products/Update/`):
 | `ProductUpdateBackupSnapshot` | Save the local product before the change; restore reads this snapshot |
 | `ProductUpdateLocalApplier` | Apply the instructions of a row to the local product and return the touched rows |
 | `ProductUpdateDescriptionApplier` | Change the texts of the language that the row names |
+| `ProductUpdateImageApplier` | Change the image that the row names, or add a new one |
 | `ProductUpdateCatalogEntityResolver` | Find or create the named categories, attributes, manufacturers and brands; it keeps found manufacturers and brands, so never register it as a singleton |
 
 ### Translation And SEO Module

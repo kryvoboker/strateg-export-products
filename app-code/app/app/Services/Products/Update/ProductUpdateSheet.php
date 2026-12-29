@@ -83,6 +83,9 @@ class ProductUpdateSheet
         'Description' => [
             'language_code' => ['Shop Language Code', 'Language Code'],
         ],
+        'Image' => [
+            'current_image' => ['Current Image'],
+        ],
     ];
 
     public static function normalizeHeaderKey(string $header): string
@@ -97,7 +100,7 @@ class ProductUpdateSheet
 
     /**
      * @param  array<string, array{headers:array<string,int>,rows:array<int,array<string,string>>}>  $normalized_document
-     * @return array<string, array{fields:array<string,array{action:string,value:mixed}>,language_code?:string}>
+     * @return array<string, array{fields:array<string,array{action:string,value:mixed}>,language_code?:string,current_image?:string}>
      */
     public static function buildRowInstructions(int $row_number, array $normalized_document): array
     {
@@ -142,7 +145,7 @@ class ProductUpdateSheet
      * They stand beside `fields`: every field becomes a directive for the shop, and the shop refuses unknown ones.
      *
      * @param  array<string, string>  $sheet_row
-     * @return array{language_code?:string}
+     * @return array{language_code?:string,current_image?:string}
      */
     private static function readIdentifiers(string $sheet_name, array $sheet_row): array
     {

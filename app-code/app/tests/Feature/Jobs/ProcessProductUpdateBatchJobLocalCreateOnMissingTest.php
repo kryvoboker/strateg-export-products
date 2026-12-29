@@ -278,7 +278,7 @@ class ProcessProductUpdateBatchJobLocalCreateOnMissingTest extends TestCase
             'Description' => ['fields' => [
                 'name' => ['action' => 'no_change', 'value' => null],
             ]],
-            'Image' => ['fields' => [
+            'Image' => ['current_image' => '/img/original.jpg', 'fields' => [
                 'image'      => ['action' => 'delete', 'value' => null],
                 'sort_order' => ['action' => 'no_change', 'value' => null],
             ]],

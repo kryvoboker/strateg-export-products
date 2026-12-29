@@ -47,5 +47,8 @@ class ProductUpdateSheetIdentifiersTest extends TestCase
         yield 'no language column' => ['Description', ['Name' => 'A'], []];
         yield 'only the language column' => ['Description', ['Language Code' => 'en'], ['language_code' => 'en']];
         yield 'an x is a code' => ['Description', ['Name' => 'A', 'Language Code' => 'x'], ['language_code' => 'x']];
+        yield 'current image keeps its letter case' => ['Image', ['Current Image' => ' A.jpg ', 'Image' => 'B.jpg'], ['current_image' => 'A.jpg']];
+        yield 'only the current image' => ['Image', ['Current Image' => 'a.jpg'], ['current_image' => 'a.jpg']];
+        yield 'an empty current image' => ['Image', ['Current Image' => ' ', 'Image' => 'b.jpg'], []];
     }
 }

@@ -114,7 +114,7 @@ class ProcessProductUpdateBatchJobTouchedRowsTest extends TestCase
 
         $payload = $this->prepare([
             'Product'          => ['Model' => 'MODEL', 'Shop Id' => (string) $this->shop_id, 'SKU' => 'NEW-SKU'],
-            'Image'            => ['Image' => 'new.jpg'],
+            'Image'            => ['Current Image' => 'old.jpg', 'Image' => 'new.jpg'],
             'Product Category' => ['Category Name' => 'Toys'],
             'Special'          => ['User Group Id' => '3', 'Price' => '5', 'Date Start' => '2026-01-01', 'Date End' => '2026-12-31'],
         ]);
