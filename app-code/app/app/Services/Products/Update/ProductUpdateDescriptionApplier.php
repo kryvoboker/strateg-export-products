@@ -7,7 +7,6 @@ namespace App\Services\Products\Update;
 use App\Models\Products\ProductDescription;
 use App\Models\Shops\ShopLanguage;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 use RuntimeException;
 
@@ -71,7 +70,7 @@ class ProductUpdateDescriptionApplier
             if ($action === 'delete') {
                 $updates[$column] = null;
             } elseif ($action === 'set') {
-                $updates[$column] = Str::trim(string_value($instruction['value']));
+                $updates[$column] = Str::trim(string_value($instruction['value'] ?? null));
             }
         }
 
@@ -139,7 +138,7 @@ class ProductUpdateDescriptionApplier
             : null;
 
         ProductDescription::query()->create([
-            ...Arr::only($unassigned?->attributesToArray() ?? [], self::COLUMNS),
+            ...($unassigned?->only(self::COLUMNS) ?? []),
             ...$updates,
             'product_id'       => $product_id,
             'shop_language_id' => $language->id,

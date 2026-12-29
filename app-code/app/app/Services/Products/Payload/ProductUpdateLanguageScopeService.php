@@ -97,8 +97,8 @@ class ProductUpdateLanguageScopeService
             }
         }
 
-        Arr::set($payload, 'update_directives.' . self::SHEET, $directives);
-        $payload['descriptions'] = $descriptions;
+        $payload['update_directives'] = [...array_value($payload['update_directives'] ?? null), self::SHEET => $directives];
+        $payload['descriptions']      = $descriptions;
 
         return $payload;
     }
