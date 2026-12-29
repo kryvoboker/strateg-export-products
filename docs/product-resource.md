@@ -26,6 +26,8 @@ Choosing a shop selects its default language and fills the empty fields of that 
 
 The API Update Settings tab provides Skip, Delete, and Update modes for each field. These modes become update_instructions for API updates. The catalog has the same choice: the row action and the bulk action "update in stores" open a form with all fields. Only the chosen fields change in the store; when none is chosen, nothing is queued ([ADR 0020](adr/2026/12/0020-point-product-updates.md)).
 
+The page and both catalog forms also offer the active languages of the shops, all selected at first. Update and Delete change the texts only in the selected languages; the other languages in the store stay as they are. The page still saves the texts of all languages locally. A text with no selected language is not queued. The name cannot be deleted in only some languages ([ADR 0046](adr/2026/12/0046-choose-update-language-and-image.md)).
+
 Update and Delete on a list (images, categories, attributes, specials, discounts) apply to the whole list: the list in the store becomes the list of the local product.
 
 ## List Columns and Indicators

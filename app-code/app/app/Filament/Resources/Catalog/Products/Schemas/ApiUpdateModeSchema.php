@@ -35,6 +35,7 @@ class ApiUpdateModeSchema
                 ->columns(2),
             Section::make(__('admin/product_imports/batches.product_edit.tabs.descriptions'))
                 ->schema([
+                    UpdateLanguageChoice::make(),
                     self::makeApiUpdateModeToggle('api_update_modes.description.name', __('admin/product_imports/batches.product_edit.fields.name')),
                     self::makeApiUpdateModeToggle('api_update_modes.description.description', __('admin/product_imports/batches.product_edit.fields.description')),
                     self::makeApiUpdateModeToggle('api_update_modes.description.meta_title', __('admin/product_imports/batches.product_edit.fields.meta_title')),

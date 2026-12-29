@@ -6,6 +6,7 @@ namespace App\Filament\Resources\Catalog\Products\Tables;
 
 use App\Enums\Product\Import\ProductImportItemsStatusEnum;
 use App\Filament\Resources\Catalog\Products\Schemas\ApiUpdateModeSchema;
+use App\Filament\Resources\Catalog\Products\Schemas\UpdateLanguageChoice;
 use App\Models\Products\Imports\ProductImportItem;
 use App\Models\Products\Product;
 use App\Models\Products\ProductShop;
@@ -22,6 +23,7 @@ use Filament\Actions\EditAction;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
@@ -301,6 +303,7 @@ class ProductsTable
                             new Collection([$record]),
                             $shop_ids,
                             $update_modes,
+                            self::resolveTouchedRowsOrHalt($data, $shop_ids, $action),
                         );
 
                         Notification::make()
@@ -386,7 +389,12 @@ class ProductsTable
                                 ->multiple()
                                 ->required()
                                 ->searchable()
-                                ->preload(),
+                                ->preload()
+                                ->live()
+                                ->afterStateUpdated(static fn (Set $set, mixed $state) => $set(
+                                    UpdateLanguageChoice::STATE_KEY,
+                                    UpdateLanguageChoice::allCodes(normalize_positive_int_list(array_value($state))),
+                                )),
                             ...ApiUpdateModeSchema::make(),
                         ])
                         ->action(function (Collection $records, array $data, BulkAction $action): void {
@@ -402,7 +410,8 @@ class ProductsTable
                                 return;
                             }
 
-                            $summary = self::queueUpdateForSelectedProducts($records, $shop_ids, $update_modes);
+                            $touched_rows = self::resolveTouchedRowsOrHalt($data, $shop_ids, $action);
+                            $summary      = self::queueUpdateForSelectedProducts($records, $shop_ids, $update_modes, $touched_rows);
 
                             Notification::make()
                                 ->title(__('admin/products/products.messages.bulk_update_queued'))
@@ -869,6 +878,24 @@ class ProductsTable
         return $update_modes;
     }
 
+    /**
+     * Keeps the form open when a text would change in no language.
+     *
+     * @param  array<string, mixed>  $data
+     * @param  list<int>  $shop_ids
+     * @return array<string, list<string>>
+     */
+    private static function resolveTouchedRowsOrHalt(array $data, array $shop_ids, Action $action): array
+    {
+        $touched_rows = UpdateLanguageChoice::resolveTouchedRows($data, $shop_ids);
+
+        if ($touched_rows === null) {
+            $action->halt();
+        }
+
+        return $touched_rows ?? [];
+    }
+
     private static function hasAnyExternalBinding(Product $product): bool
     {
         return ProductShop::hasAnyExternalBinding((int) $product->id);
@@ -886,11 +913,12 @@ class ProductsTable
      * @param  iterable<mixed>  $records
      * @param  list<int>  $shop_ids
      * @param  array<mixed>  $update_modes
+     * @param  array<string, list<string>>  $touched_rows
      * @return array<string, int>
      */
-    private static function queueUpdateForSelectedProducts(iterable $records, array $shop_ids, array $update_modes): array
+    private static function queueUpdateForSelectedProducts(iterable $records, array $shop_ids, array $update_modes, array $touched_rows): array
     {
-        return app(ProductTableActionService::class)->queueUpdateForSelectedProducts($records, $shop_ids, $update_modes);
+        return app(ProductTableActionService::class)->queueUpdateForSelectedProducts($records, $shop_ids, $update_modes, $touched_rows);
     }
 
     private static function hasValidExternalBackupForAnyBoundShop(Product $record): bool

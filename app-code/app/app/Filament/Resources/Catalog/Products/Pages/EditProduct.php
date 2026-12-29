@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Resources\Catalog\Products\Pages;
 
 use App\Filament\Resources\Catalog\Products\ProductResource;
+use App\Filament\Resources\Catalog\Products\Schemas\UpdateLanguageChoice;
 use App\Models\Products\Product;
 use App\Models\Products\ProductShop;
 use App\Services\Products\ProductEditPersistenceService;
@@ -52,6 +53,15 @@ class EditProduct extends EditRecord
      */
     public function saveAndQueueProductUpdateViaApi(): void
     {
+        // The choice is made for the shops that the product had when the page showed it.
+        $touched_rows = $this->record instanceof Product
+            ? UpdateLanguageChoice::resolveTouchedRows(array_value($this->data), UpdateLanguageChoice::productShopIds($this->record))
+            : [];
+
+        if ($touched_rows === null) {
+            return;
+        }
+
         try {
             $this->data = $this->sanitizeAttributesSelectionBeforeSave(is_array($this->data) ? $this->data : []);
             $this->save(false);
@@ -69,7 +79,7 @@ class EditProduct extends EditRecord
             return;
         }
 
-        $summary = $this->queueProductUpdateViaApi($this->record->refresh());
+        $summary = $this->queueProductUpdateViaApi($this->record->refresh(), $touched_rows);
 
         if (($summary['updates_queued'] ?? 0) > 0) {
             Notification::make()
@@ -168,6 +178,7 @@ class EditProduct extends EditRecord
         return [
             ...$data,
             ...app(ProductEditStateBuilderService::class)->buildForProduct($product),
+            UpdateLanguageChoice::STATE_KEY => UpdateLanguageChoice::allCodes(UpdateLanguageChoice::productShopIds($product)),
         ];
     }
 
@@ -227,9 +238,10 @@ class EditProduct extends EditRecord
     }
 
     /**
+     * @param  array<string, list<string>>  $touched_rows
      * @return array<string, int>
      */
-    private function queueProductUpdateViaApi(Product $product): array
+    private function queueProductUpdateViaApi(Product $product, array $touched_rows): array
     {
         $summary = [
             'products_total'              => 1,
@@ -269,6 +281,7 @@ class EditProduct extends EditRecord
             $shop_ids,
             $update_instructions,
             is_numeric(auth()->id()) ? (int) auth()->id() : null,
+            $touched_rows,
         );
     }
 }

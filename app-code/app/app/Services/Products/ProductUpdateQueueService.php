@@ -30,6 +30,7 @@ class ProductUpdateQueueService
      * @param  iterable<mixed>  $records
      * @param  list<int>  $shop_ids
      * @param  array<mixed>  $update_modes  State of `ApiUpdateModeSchema`; the values come from each product.
+     * @param  array<string, list<string>>  $touched_rows  Sheet => chosen rows. A sheet that is not named is sent whole.
      * @return array<string, int>
      */
     public function queueForCatalogProducts(
@@ -37,6 +38,7 @@ class ProductUpdateQueueService
         array $shop_ids,
         ?int $requested_by_user_id = null,
         array $update_modes = [],
+        array $touched_rows = [],
     ): array {
         $normalized_shop_ids = normalize_positive_int_list($shop_ids);
 
@@ -81,6 +83,7 @@ class ProductUpdateQueueService
                         $requested_by_user_id,
                         'catalog_products',
                         $update_instructions,
+                        $touched_rows,
                     );
 
                     $summary['updates_queued'] += $queued_result['updates_queued'] ?? 0;
@@ -143,10 +146,16 @@ class ProductUpdateQueueService
     /**
      * @param  list<int>  $shop_ids
      * @param  array<string, mixed>  $update_instructions
+     * @param  array<string, list<string>>  $touched_rows  Sheet => chosen rows. A sheet that is not named is sent whole.
      * @return array<string, int>
      */
-    public function queueForEditProductApi(Product $product, array $shop_ids, array $update_instructions, ?int $requested_by_user_id = null): array
-    {
+    public function queueForEditProductApi(
+        Product $product,
+        array $shop_ids,
+        array $update_instructions,
+        ?int $requested_by_user_id = null,
+        array $touched_rows = [],
+    ): array {
         $normalized_shop_ids = normalize_positive_int_list($shop_ids);
 
         $summary = [
@@ -185,6 +194,7 @@ class ProductUpdateQueueService
                 $requested_by_user_id,
                 'edit_product_page',
                 $update_instructions,
+                $touched_rows,
             );
 
             $summary['updates_queued'] += $queued_result['updates_queued'] ?? 0;
@@ -530,7 +540,8 @@ class ProductUpdateQueueService
 
     /**
      * @param  array<string, mixed>  $update_instructions
-     * @param  ProductUpdateItem|null  $prepared_item  The file row to send. It replaces the instructions.
+     * @param  array<string, list<string>>  $touched_rows
+     * @param  ProductUpdateItem|null  $prepared_item  The file row to send. It replaces the instructions and the rows.
      * @return array<string, int>
      */
     private function queueUpdateForBatchProductShop(
@@ -540,6 +551,7 @@ class ProductUpdateQueueService
         ?int $requested_by_user_id = null,
         string $triggered_from = 'product_update_items',
         array $update_instructions = [],
+        array $touched_rows = [],
         ?ProductUpdateItem $prepared_item = null,
     ): array {
         $summary = [
@@ -606,8 +618,11 @@ class ProductUpdateQueueService
                 return $summary;
             }
 
-            $update_scope = ['mode' => ProductUpdateScopeService::MODE_REPLACE];
-            $row_link     = [];
+            $update_scope = [
+                'mode' => ProductUpdateScopeService::MODE_REPLACE,
+                ...($touched_rows === [] ? [] : ['touched_rows' => $touched_rows]),
+            ];
+            $row_link = [];
 
             if ($prepared_item instanceof ProductUpdateItem) {
                 [$update_instructions, $touched_rows] = $this->readPreparedUpdate($prepared_item);

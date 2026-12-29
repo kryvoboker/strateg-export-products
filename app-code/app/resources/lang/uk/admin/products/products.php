@@ -57,6 +57,7 @@ return [
     'messages' => [
         'select_shops_required'  => 'Оберіть хоча б один інтернет-магазин.',
         'select_update_fields_required' => 'Оберіть хоча б одне поле для оновлення або видалення.',
+        'select_update_languages_required' => 'Оберіть хоча б одну мову для оновлення або видалення текстів.',
         'bulk_bind_queued'       => 'Прив\'язку товарів поставлено в чергу.',
         'bulk_bind_result'       => 'Товарів: :products_total; магазинів: :shops_total; задач у черзі: :jobs_queued.',
         'bulk_export_queued'     => 'Вивантаження товарів поставлено в чергу.',
@@ -86,6 +87,10 @@ return [
         ],
         'sections' => [
             'product' => 'Товар',
+        ],
+        'languages' => [
+            'label'  => 'Мови текстів',
+            'helper' => 'Тексти зміняться лише обраними мовами. Інші мови в магазині залишаться без змін.',
         ],
     ],
 

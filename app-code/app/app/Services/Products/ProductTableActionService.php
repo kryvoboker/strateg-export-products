@@ -26,9 +26,10 @@ class ProductTableActionService
      * @param  iterable<mixed>  $records
      * @param  list<int>  $shop_ids
      * @param  array<mixed>  $update_modes
+     * @param  array<string, list<string>>  $touched_rows
      * @return array<string, int>
      */
-    public function queueUpdateForSelectedProducts(iterable $records, array $shop_ids, array $update_modes): array
+    public function queueUpdateForSelectedProducts(iterable $records, array $shop_ids, array $update_modes, array $touched_rows = []): array
     {
         $requested_by_user_id = is_numeric(auth()->id()) ? (int) auth()->id() : null;
 
@@ -37,6 +38,7 @@ class ProductTableActionService
             $shop_ids,
             $requested_by_user_id,
             $update_modes,
+            $touched_rows,
         );
     }
 
