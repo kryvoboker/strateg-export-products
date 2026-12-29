@@ -285,35 +285,13 @@ class CreateProductImportBatch extends CreateRecord
 
         $this->validateRequiredHeadersFromRows($all_sheets_rows);
 
-        if (! $this->hasDataRows($all_sheets_rows['Product'] ?? [])) {
+        if (! ProductImportSheet::hasDataRows($all_sheets_rows['Product'] ?? [])) {
             $this->sendDangerAndHalt(__('admin/product_imports/batches.errors.product_sheet_has_no_data'));
         }
 
         $spreadsheet->disconnectWorksheets();
 
         unset($spreadsheet);
-    }
-
-    /**
-     * @param  list<array<int, mixed>>  $rows
-     */
-    private function hasDataRows(array $rows): bool
-    {
-        if (count($rows) <= 1) {
-            return false;
-        }
-
-        $data_rows = array_slice($rows, 1);
-
-        foreach ($data_rows as $row) {
-            foreach ($row as $cell) {
-                if (Str::trim((string) $cell) !== '') {
-                    return true;
-                }
-            }
-        }
-
-        return false;
     }
 
     /**

@@ -402,7 +402,7 @@ class ProcessProductImportBatchJob implements ShouldQueue
 
         $this->validateRequiredHeadersFromRows($all_sheets_rows);
 
-        if (! $this->hasDataRows($all_sheets_rows['Product'] ?? [])) {
+        if (! ProductImportSheet::hasDataRows($all_sheets_rows['Product'] ?? [])) {
             throw new RuntimeException('Google Sheets Product sheet has no data rows');
         }
 
@@ -2019,28 +2019,6 @@ class ProcessProductImportBatchJob implements ShouldQueue
         }
 
         throw new RuntimeException("Missing required columns in sheet {$problem['sheet']}: ".implode(', ', $problem['missing_headers']));
-    }
-
-    /**
-     * @param  list<array<int, string>>  $rows
-     */
-    private function hasDataRows(array $rows): bool
-    {
-        if (count($rows) <= 1) {
-            return false;
-        }
-
-        $data_rows = array_slice($rows, 1);
-
-        foreach ($data_rows as $row) {
-            foreach ($row as $cell) {
-                if (Str::trim((string) $cell) !== '') {
-                    return true;
-                }
-            }
-        }
-
-        return false;
     }
 
     /**

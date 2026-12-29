@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Products\Import;
 
 use App\Services\Products\Update\ProductUpdateSheet;
+use Illuminate\Support\Str;
 
 /**
  * The format of an import document: its required sheets and columns, and the check of them.
@@ -119,6 +120,24 @@ class ProductImportSheet
         }
 
         return null;
+    }
+
+    /**
+     * Tells whether a sheet has a filled cell below its header.
+     *
+     * @param  list<array<int, mixed>>  $rows
+     */
+    public static function hasDataRows(array $rows): bool
+    {
+        foreach (array_slice($rows, 1) as $row) {
+            foreach ($row as $cell) {
+                if (Str::trim(string_value($cell)) !== '') {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /**

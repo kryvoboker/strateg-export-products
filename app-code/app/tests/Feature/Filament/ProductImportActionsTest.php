@@ -364,9 +364,33 @@ class ProductImportActionsTest extends TestCase
     }
 
     /**
-     * @param  array<string, string>  $renamed_columns
+     * @param  list<list<string>>  $product_rows
      */
-    private function makeExcel(string $name, string $without_column = '', string $without_sheet = '', array $renamed_columns = []): string
+    #[TestWith([[]], 'only the header')]
+    #[TestWith([[['', ''], [' ', "\u{00a0}"]]], 'blank rows')]
+    public function test_an_excel_file_without_product_data_is_rejected(array $product_rows): void
+    {
+        Storage::fake();
+        $path = $this->makeExcel('no-data.xlsx', product_rows: $product_rows);
+
+        try {
+            (new ReflectionMethod(CreateProductImportBatch::class, 'validateExcelStructure'))->invoke(new CreateProductImportBatch(), $path);
+            self::fail('A file without product data was accepted');
+        } catch (Halt) {
+            Notification::assertNotified(
+                Notification::make()
+                    ->title(__('admin/default.errors.title'))
+                    ->body(__('admin/product_imports/batches.errors.product_sheet_has_no_data'))
+                    ->danger(),
+            );
+        }
+    }
+
+    /**
+     * @param  array<string, string>  $renamed_columns
+     * @param  list<list<string>>|null  $product_rows  The rows below the header of the Product sheet; null for one filled row
+     */
+    private function makeExcel(string $name, string $without_column = '', string $without_sheet = '', array $renamed_columns = [], ?array $product_rows = null): string
     {
         $spreadsheet = new Spreadsheet();
         $spreadsheet->removeSheetByIndex(0);
@@ -374,7 +398,8 @@ class ProductImportActionsTest extends TestCase
         foreach (array_diff(ProductImportSheet::sheetNames(), [$without_sheet]) as $sheet) {
             $columns = array_values(array_diff(ProductImportSheet::REQUIRED_HEADERS[$sheet], [$without_column]));
             $columns = array_map(static fn (string $column): string => $renamed_columns[$column] ?? $column, $columns);
-            $spreadsheet->createSheet()->setTitle($sheet)->fromArray([$columns, array_fill(0, count($columns), 'value')]);
+            $rows    = $sheet === 'Product' && $product_rows !== null ? $product_rows : [array_fill(0, count($columns), 'value')];
+            $spreadsheet->createSheet()->setTitle($sheet)->fromArray([$columns, ...$rows]);
         }
 
         Storage::put($name, '');

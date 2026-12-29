@@ -58,4 +58,17 @@ class ProductImportSheetTest extends TestCase
             ProductImportSheet::findHeaderProblem([...self::DOCUMENT, ...$changed_sheets]),
         );
     }
+
+    /**
+     * @param  list<list<string>>  $rows
+     */
+    #[TestWith([[], false], 'empty sheet')]
+    #[TestWith([[['Model', 'SKU']], false], 'only the header')]
+    #[TestWith([[['Model', 'SKU'], [], ['', ''], [' ', "\u{00a0}"]], false], 'blank rows')]
+    #[TestWith([[['Model', 'SKU'], ['', ''], ['', 'SKU-1']], true], 'data below a blank row')]
+    #[TestWith([[['Model', 'SKU'], ['0', '']], true], 'zero')]
+    public function test_it_finds_data_below_the_header(array $rows, bool $has_data): void
+    {
+        self::assertSame($has_data, ProductImportSheet::hasDataRows($rows));
+    }
 }

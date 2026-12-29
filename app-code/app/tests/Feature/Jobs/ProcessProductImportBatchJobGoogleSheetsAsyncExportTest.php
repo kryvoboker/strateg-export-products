@@ -152,6 +152,21 @@ class ProcessProductImportBatchJobGoogleSheetsAsyncExportTest extends TestCase
         $this->exportGoogleSheet([...$this->buildRowsBySheet(), ...$changed_sheets]);
     }
 
+    /**
+     * @param  list<list<string>>  $product_rows
+     */
+    #[TestWith([[]], 'only the header')]
+    #[TestWith([[['', ''], [' ', "\u{00a0}"], ['&nbsp;']]], 'blank rows')]
+    public function test_it_rejects_a_google_sheet_without_product_data(array $product_rows): void
+    {
+        $sheets            = $this->buildRowsBySheet();
+        $sheets['Product'] = [$sheets['Product'][0], ...$product_rows];
+
+        $this->expectExceptionObject(new RuntimeException('Google Sheets Product sheet has no data rows'));
+
+        $this->exportGoogleSheet($sheets);
+    }
+
     public function test_it_accepts_the_misspelled_attribute_text_column(): void
     {
         $sheets                            = $this->buildRowsBySheet();
