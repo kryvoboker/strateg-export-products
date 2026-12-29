@@ -299,7 +299,7 @@ class ProcessProductImportBatchJob implements ShouldQueue
         $options = $batch->options ?? [];
 
         $source_paths = array_values(array_filter(
-            array_map(static fn ($path): string => Str::trim((string) $path), Arr::wrap(Arr::get($options, 'exported_files', []))),
+            array_map(static fn (mixed $path): string => Str::trim(string_value($path)), Arr::wrap(Arr::get($options, 'exported_files', []))),
             static fn (string $path): bool => $path !== '',
         ));
 
@@ -321,7 +321,7 @@ class ProcessProductImportBatchJob implements ShouldQueue
             return $existing_source_paths;
         }
 
-        $spreadsheet_id = Str::trim((string) Arr::get($options, 'spreadsheet_id', ''));
+        $spreadsheet_id = Str::trim(string_value(Arr::get($options, 'spreadsheet_id')));
 
         if ($spreadsheet_id === '') {
             throw new RuntimeException('Google Sheets spreadsheet_id is missing');
@@ -362,7 +362,7 @@ class ProcessProductImportBatchJob implements ShouldQueue
     private function fetchGoogleSheetsRows(string $spreadsheet_id): array
     {
         try {
-            $sheet_names = array_values(Sheets::spreadsheet($spreadsheet_id)->sheetList());
+            $sheet_names = array_map(string_value(...), array_values(Sheets::spreadsheet($spreadsheet_id)->sheetList()));
         } catch (Throwable $exception) {
             Log::channel('stack')->error('Failed to fetch Google Sheets sheet list for import batch', [
                 'batch_id'       => $this->batch_id,
@@ -439,13 +439,13 @@ class ProcessProductImportBatchJob implements ShouldQueue
                 'date_added'     => null,
                 'note'           => Arr::get($raw_data, 'admin_note'),
             ],
-            'descriptions' => array_values(Arr::get($raw_data, 'admin_descriptions', [])),
-            'images'       => array_values(Arr::get($raw_data, 'admin_images', [])),
-            'categories'   => array_values(Arr::get($raw_data, 'admin_categories', [])),
-            'attributes'   => array_values(Arr::get($raw_data, 'admin_attributes', [])),
-            'seo_urls'     => array_values(Arr::get($raw_data, 'admin_seo_urls', [])),
-            'specials'     => array_values(Arr::get($raw_data, 'admin_specials', [])),
-            'discounts'    => array_values(Arr::get($raw_data, 'admin_discounts', [])),
+            'descriptions' => list_value(Arr::get($raw_data, 'admin_descriptions')),
+            'images'       => list_value(Arr::get($raw_data, 'admin_images')),
+            'categories'   => list_value(Arr::get($raw_data, 'admin_categories')),
+            'attributes'   => list_value(Arr::get($raw_data, 'admin_attributes')),
+            'seo_urls'     => list_value(Arr::get($raw_data, 'admin_seo_urls')),
+            'specials'     => list_value(Arr::get($raw_data, 'admin_specials')),
+            'discounts'    => list_value(Arr::get($raw_data, 'admin_discounts')),
             'source_meta'  => [
                 'type' => ProductImportBatchesSourceTypeEnum::ADMIN_PANEL->value,
             ],
@@ -526,15 +526,15 @@ class ProcessProductImportBatchJob implements ShouldQueue
         $headers_by_sheet = [];
 
         foreach (ProductImportSheet::sheetNames() as $sheet_name) {
-            $headers_by_sheet[$sheet_name] = $this->extractHeader(Arr::get($sheets_rows, $sheet_name, []));
+            $headers_by_sheet[$sheet_name] = $this->extractHeader($sheets_rows[$sheet_name] ?? []);
         }
 
-        $product_rows   = Arr::get($sheets_rows, 'Product', []);
+        $product_rows   = $sheets_rows['Product'] ?? [];
         $product_header = $headers_by_sheet['Product'];
         $rows_total     = count($product_rows);
 
         for ($row_index = 1; $row_index < $rows_total; $row_index++) {
-            $product_row   = Arr::get($product_rows, $row_index, []);
+            $product_row   = $product_rows[$row_index];
             $product_assoc = $this->rowToAssoc($product_header, $product_row);
 
             if ($this->isAssocRowEmpty($product_assoc)) {
@@ -573,9 +573,9 @@ class ProcessProductImportBatchJob implements ShouldQueue
             ];
 
             foreach (self::SHEET_TO_PAYLOAD_LIST as $sheet_name => $payload_key) {
-                $sheet_rows   = Arr::get($sheets_rows, $sheet_name, []);
+                $sheet_rows   = $sheets_rows[$sheet_name] ?? [];
                 $sheet_header = $headers_by_sheet[$sheet_name];
-                $sheet_row    = Arr::get($sheet_rows, $row_index, []);
+                $sheet_row    = $sheet_rows[$row_index] ?? [];
                 $sheet_assoc  = $this->rowToAssoc($sheet_header, $sheet_row);
 
                 if ($this->isAssocRowEmpty($sheet_assoc)) {
@@ -669,9 +669,9 @@ class ProcessProductImportBatchJob implements ShouldQueue
         $language_codes        = $this->resolveLanguageCodes($payload);
         $default_language_code = $language_codes[0] ?? 'uk';
 
-        $seo_urls   = array_values(Arr::get($payload, 'seo_urls', []));
+        $seo_urls   = list_value(Arr::get($payload, 'seo_urls'));
         $base_text  = $this->resolveBaseTextForSlug($payload);
-        $product_id = (string) (Arr::get($payload, 'product.product_id') ?? '');
+        $product_id = string_value(Arr::get($payload, 'product.product_id'));
         $uk_keyword = $this->generateKeywordForLanguage($base_text, 'uk');
 
         if ($uk_keyword === '') {
@@ -706,7 +706,7 @@ class ProcessProductImportBatchJob implements ShouldQueue
                 $language_code = $default_language_code;
             }
 
-            $keyword = $this->normalizeSeoKeyword((string) Arr::get($seo_row, 'keyword', ''));
+            $keyword = $this->normalizeSeoKeyword(string_value(Arr::get($seo_row, 'keyword', '')));
 
             if ($keyword === '') {
                 $keyword = $uk_keyword;
@@ -725,7 +725,7 @@ class ProcessProductImportBatchJob implements ShouldQueue
 
         $payload['seo_urls'] = array_values(array_filter(
             $seo_urls,
-            static fn ($seo_row) => Str::trim((string) Arr::get($seo_row, 'keyword', '')) !== ''
+            static fn ($seo_row) => Str::trim(string_value(Arr::get($seo_row, 'keyword', ''))) !== ''
         ));
 
         return $payload;
@@ -739,7 +739,7 @@ class ProcessProductImportBatchJob implements ShouldQueue
     {
         $codes = [];
 
-        foreach (Arr::get($payload, 'descriptions', []) as $description_row) {
+        foreach (array_value(Arr::get($payload, 'descriptions')) as $description_row) {
             if (! is_array($description_row)) {
                 continue;
             }
@@ -751,7 +751,7 @@ class ProcessProductImportBatchJob implements ShouldQueue
             }
         }
 
-        foreach (Arr::get($payload, 'seo_urls', []) as $seo_row) {
+        foreach (array_value(Arr::get($payload, 'seo_urls')) as $seo_row) {
             if (! is_array($seo_row)) {
                 continue;
             }
@@ -802,31 +802,31 @@ class ProcessProductImportBatchJob implements ShouldQueue
      */
     private function resolveBaseTextForSlug(array $payload): string
     {
-        foreach (Arr::get($payload, 'descriptions', []) as $description_row) {
+        foreach (array_value(Arr::get($payload, 'descriptions')) as $description_row) {
             if (! is_array($description_row)) {
                 continue;
             }
 
-            $name = Str::trim((string) Arr::get($description_row, 'name', ''));
+            $name = Str::trim(string_value(Arr::get($description_row, 'name', '')));
 
             if ($name !== '') {
                 return $name;
             }
         }
 
-        $model = Str::trim((string) Arr::get($payload, 'product.model', ''));
+        $model = Str::trim(string_value(Arr::get($payload, 'product.model', '')));
 
         if ($model !== '') {
             return $model;
         }
 
-        $sku = Str::trim((string) Arr::get($payload, 'product.sku', ''));
+        $sku = Str::trim(string_value(Arr::get($payload, 'product.sku', '')));
 
         if ($sku !== '') {
             return $sku;
         }
 
-        return Str::trim((string) Arr::get($payload, 'product.product_id', 'product'));
+        return Str::trim(string_value(Arr::get($payload, 'product.product_id', 'product')));
     }
 
     private function generateKeywordForLanguage(string $base_text, string $language_code): string
@@ -879,7 +879,7 @@ class ProcessProductImportBatchJob implements ShouldQueue
 
     private function normalizeLanguageCode(mixed $language_code): string
     {
-        return Str::lower(Str::trim((string) $language_code));
+        return Str::lower(Str::trim(string_value($language_code)));
     }
 
     private function normalizeBooleanValue(mixed $value): bool
@@ -892,9 +892,25 @@ class ProcessProductImportBatchJob implements ShouldQueue
             return (int) $value > 0;
         }
 
-        $normalized = Str::lower(Str::trim((string) $value));
+        $normalized = Str::lower(Str::trim(string_value($value)));
 
         return in_array($normalized, ['1', 'true', 'yes', 'on'], true);
+    }
+
+    /**
+     * Reads '12 pcs' as 12. integer_value() would give 0.
+     */
+    private function leadingInteger(mixed $value): int
+    {
+        return is_scalar($value) ? (int) $value : 0;
+    }
+
+    /**
+     * Reads '199,50' as 199. float_value() would give 0, and the product would be free.
+     */
+    private function leadingFloat(mixed $value): float
+    {
+        return is_scalar($value) ? (float) $value : 0.0;
     }
 
     /**
@@ -1068,7 +1084,7 @@ class ProcessProductImportBatchJob implements ShouldQueue
         DB::beginTransaction();
 
         try {
-            // @phpstan-ignore larastan.dispatchInTransactionAfterCommit (the job must be committed together with its row)
+            // beforeCommit(): the job must be committed together with its row.
             ProcessProductShopBindingJob::dispatch(
                 $product_id,
                 [$resolved_shop_id],
@@ -1110,7 +1126,7 @@ class ProcessProductImportBatchJob implements ShouldQueue
      */
     private function resolveAutoBindShopIdFromPayload(array $payload): int
     {
-        $raw_shop_id = Str::trim((string) Arr::get($payload, 'product.shop_id', ''));
+        $raw_shop_id = Str::trim(string_value(Arr::get($payload, 'product.shop_id', '')));
 
         if ($raw_shop_id === '') {
             return 0;
@@ -1177,17 +1193,17 @@ class ProcessProductImportBatchJob implements ShouldQueue
      */
     private function buildProductAttributesForInsert(array $payload): array
     {
-        $product_data = Arr::get($payload, 'product', []);
+        $product_data = array_value(Arr::get($payload, 'product'));
 
         return [
             'marked_to_shop' => null,
-            'model'          => Str::trim((string) Arr::get($product_data, 'model')),
-            'sku'            => Str::trim((string) Arr::get($product_data, 'sku')),
-            'ean'            => Str::trim((string) Arr::get($product_data, 'ean')),
-            'quantity'       => (int) Arr::get($product_data, 'quantity', 0),
-            'minimum'        => max((int) Arr::get($product_data, 'minimum', 1), 1),
-            'image'          => Str::trim((string) Arr::get($product_data, 'image')),
-            'price'          => (float) Arr::get($product_data, 'price', 0),
+            'model'          => Str::trim(string_value(Arr::get($product_data, 'model'))),
+            'sku'            => Str::trim(string_value(Arr::get($product_data, 'sku'))),
+            'ean'            => Str::trim(string_value(Arr::get($product_data, 'ean'))),
+            'quantity'       => $this->leadingInteger(Arr::get($product_data, 'quantity', 0)),
+            'minimum'        => max($this->leadingInteger(Arr::get($product_data, 'minimum', 1)), 1),
+            'image'          => Str::trim(string_value(Arr::get($product_data, 'image'))),
+            'price'          => $this->leadingFloat(Arr::get($product_data, 'price', 0)),
             'is_active'      => $this->normalizeBooleanValue(Arr::get($product_data, 'is_active', false)),
             'date_available' => Arr::get($product_data, 'date_available'),
             'date_added'     => Arr::get($product_data, 'date_added'),
@@ -1235,7 +1251,7 @@ class ProcessProductImportBatchJob implements ShouldQueue
         $this->replaceProductImages($product_id, Arr::get($payload, 'images', []));
         $this->syncProductCategories($product_id, Arr::get($payload, 'categories', []));
         $this->upsertProductAttributes($product_id, Arr::get($payload, 'attributes', []), $payload);
-        $this->upsertProductManufacturerBrandBinding($product_id, Arr::get($payload, 'product', []));
+        $this->upsertProductManufacturerBrandBinding($product_id, normalize_array_payload(Arr::get($payload, 'product')));
         $this->upsertSeoUrls($product_id, $payload, Arr::get($payload, 'seo_urls', []));
         $this->upsertProductSpecials($product_id, Arr::get($payload, 'specials', []));
         $this->upsertProductDiscounts($product_id, Arr::get($payload, 'discounts', []));
@@ -1281,7 +1297,7 @@ class ProcessProductImportBatchJob implements ShouldQueue
                 continue;
             }
 
-            $image_path = Str::trim((string) Arr::get($image_row, 'image', ''));
+            $image_path = Str::trim(string_value(Arr::get($image_row, 'image', '')));
             if ($image_path === '') {
                 continue;
             }
@@ -1289,7 +1305,7 @@ class ProcessProductImportBatchJob implements ShouldQueue
             ProductImage::query()->create([
                 'product_id' => $product_id,
                 'image'      => $image_path,
-                'sort_order' => (int) Arr::get($image_row, 'sort_order', 1),
+                'sort_order' => $this->leadingInteger(Arr::get($image_row, 'sort_order', 1)),
             ]);
         }
     }
@@ -1307,12 +1323,12 @@ class ProcessProductImportBatchJob implements ShouldQueue
                 continue;
             }
 
-            $direct_category_id = (int) Arr::get($category_row, 'category_id', 0);
+            $direct_category_id = $this->leadingInteger(Arr::get($category_row, 'category_id', 0));
             if ($direct_category_id > 0) {
                 $resolved_category_ids[] = $direct_category_id;
             }
 
-            $category_name = Str::trim((string) Arr::get($category_row, 'category_name', ''));
+            $category_name = Str::trim(string_value(Arr::get($category_row, 'category_name', '')));
             if ($category_name === '') {
                 continue;
             }
@@ -1353,7 +1369,7 @@ class ProcessProductImportBatchJob implements ShouldQueue
 
             $attribute_pairs = $this->resolveAttributeNameValuePairs(
                 $product_id,
-                $attribute_row,
+                normalize_array_payload($attribute_row),
                 $payload
             );
 
@@ -1394,8 +1410,8 @@ class ProcessProductImportBatchJob implements ShouldQueue
         array $attribute_row,
         array $payload
     ): array {
-        $raw_attribute_names = normalize_str((string) Arr::get($attribute_row, 'attribute_name', ''));
-        $raw_attribute_texts = normalize_str((string) Arr::get($attribute_row, 'attribute_text', Arr::get($attribute_row, 'text', '')));
+        $raw_attribute_names = normalize_str(string_value(Arr::get($attribute_row, 'attribute_name', '')));
+        $raw_attribute_texts = normalize_str(string_value(Arr::get($attribute_row, 'attribute_text', Arr::get($attribute_row, 'text', ''))));
 
         if ($raw_attribute_names === '' && $raw_attribute_texts === '') {
             return [];
@@ -1493,8 +1509,8 @@ class ProcessProductImportBatchJob implements ShouldQueue
             return;
         }
 
-        $manufacturer_name = Str::trim((string) Arr::get($product_row, 'manufacturer', ''));
-        $brand_name        = Str::trim((string) Arr::get($product_row, 'brand', ''));
+        $manufacturer_name = Str::trim(string_value(Arr::get($product_row, 'manufacturer', '')));
+        $brand_name        = Str::trim(string_value(Arr::get($product_row, 'brand', '')));
 
         $manufacturer_id = $manufacturer_name !== ''
             ? $this->resolveOrCreateManufacturerIdByName($manufacturer_name)
@@ -1548,18 +1564,18 @@ class ProcessProductImportBatchJob implements ShouldQueue
             }
 
             $query_value      = (string) $product_id;
-            $language_code    = $this->normalizeLanguageCode((string) Arr::get($seo_row, 'shop_language_code', ''));
+            $language_code    = $this->normalizeLanguageCode(string_value(Arr::get($seo_row, 'shop_language_code', '')));
             $shop_language_id = null;
-            $shop_id          = (int) Arr::get($payload, 'product.shop_id', 0);
+            $shop_id          = $this->leadingInteger(Arr::get($payload, 'product.shop_id', 0));
             if ($shop_id > 0 && $language_code !== '') {
                 $shop_language_id = ShopLanguage::query()
                     ->where('shop_id', $shop_id)
                     ->whereRaw('LOWER(code) = ?', [$language_code])
                     ->value('id');
-                $shop_language_id = $shop_language_id !== null ? (int) $shop_language_id : null;
+                $shop_language_id = $shop_language_id !== null ? integer_value($shop_language_id) : null;
             }
 
-            $keyword = $this->normalizeSeoKeyword((string) Arr::get($seo_row, 'keyword', ''));
+            $keyword = $this->normalizeSeoKeyword(string_value(Arr::get($seo_row, 'keyword', '')));
 
             if ($keyword === '') {
                 $resolved_language_code = $language_code !== '' ? $language_code : 'uk';
@@ -1573,7 +1589,7 @@ class ProcessProductImportBatchJob implements ShouldQueue
                     'batch_id'      => $this->batch_id,
                     'product_id'    => $product_id,
                     'row_number'    => Arr::get($payload, 'source_meta.row_number'),
-                    'product_model' => (string) Arr::get($payload, 'product.model', ''),
+                    'product_model' => string_value(Arr::get($payload, 'product.model', '')),
                     'language_code' => $resolved_language_code,
                     'strategy'      => 'fallback_generated',
                 ]);
@@ -1589,7 +1605,7 @@ class ProcessProductImportBatchJob implements ShouldQueue
                 [
                     'query_key'  => Arr::get($seo_row, 'query_key'),
                     'keyword'    => $keyword,
-                    'sort_order' => (int) Arr::get($seo_row, 'sort_order', 1) ?: 1,
+                    'sort_order' => $this->leadingInteger(Arr::get($seo_row, 'sort_order', 1)) ?: 1,
                 ]
             );
         }
@@ -1609,11 +1625,11 @@ class ProcessProductImportBatchJob implements ShouldQueue
             ProductSpecial::query()->updateOrCreate(
                 [
                     'product_id'    => $product_id,
-                    'user_group_id' => (int) Arr::get($special_row, 'user_group_id', 1),
+                    'user_group_id' => $this->leadingInteger(Arr::get($special_row, 'user_group_id', 1)),
                 ],
                 [
-                    'price'      => (float) Arr::get($special_row, 'price', 0),
-                    'priority'   => (int) Arr::get($special_row, 'priority', 1),
+                    'price'      => $this->leadingFloat(Arr::get($special_row, 'price', 0)),
+                    'priority'   => $this->leadingInteger(Arr::get($special_row, 'priority', 1)),
                     'date_start' => Arr::get($special_row, 'date_start') ?: now()->toDateTimeString(),
                     'date_end'   => Arr::get($special_row, 'date_end') ?: now()->toDateTimeString(),
                 ]
@@ -1635,12 +1651,12 @@ class ProcessProductImportBatchJob implements ShouldQueue
             ProductDiscount::query()->updateOrCreate(
                 [
                     'product_id'    => $product_id,
-                    'user_group_id' => (int) Arr::get($discount_row, 'user_group_id', 1),
+                    'user_group_id' => $this->leadingInteger(Arr::get($discount_row, 'user_group_id', 1)),
                 ],
                 [
-                    'quantity'   => max((int) Arr::get($discount_row, 'quantity', 1), 1),
-                    'price'      => (float) Arr::get($discount_row, 'price', 0),
-                    'priority'   => (int) Arr::get($discount_row, 'priority', 1),
+                    'quantity'   => max($this->leadingInteger(Arr::get($discount_row, 'quantity', 1)), 1),
+                    'price'      => $this->leadingFloat(Arr::get($discount_row, 'price', 0)),
+                    'priority'   => $this->leadingInteger(Arr::get($discount_row, 'priority', 1)),
                     'date_start' => Arr::get($discount_row, 'date_start') ?: now()->toDateTimeString(),
                     'date_end'   => Arr::get($discount_row, 'date_end') ?: now()->toDateTimeString(),
                 ]
@@ -1715,7 +1731,7 @@ class ProcessProductImportBatchJob implements ShouldQueue
         $query = Category::query()
             ->select('categories.id')
             ->join('category_descriptions', 'category_descriptions.category_id', '=', 'categories.id')
-            ->whereRaw('LOWER('.config('database.db_prefix').'category_descriptions.name) = ?', [$normalized_category_name])
+            ->whereRaw('LOWER(name) = ?', [$normalized_category_name])
             ->when(
                 $parent_category_id === null,
                 static fn ($builder) => $builder->whereNull('categories.parent_id'),
@@ -1724,13 +1740,11 @@ class ProcessProductImportBatchJob implements ShouldQueue
             ->whereNull('categories.shop_id');
 
         $category_id = $query
-            ->orderByRaw(
-                'CASE WHEN '.config('database.db_prefix').'category_descriptions.shop_language_id IS NULL THEN 0 ELSE 1 END'
-            )
+            ->orderByRaw('CASE WHEN shop_language_id IS NULL THEN 0 ELSE 1 END')
             ->orderBy('categories.id')
             ->value('categories.id');
 
-        return $category_id !== null ? (int) $category_id : null;
+        return $category_id !== null ? integer_value($category_id) : null;
     }
 
     private function ensureCategoryDescription(
@@ -1783,11 +1797,6 @@ class ProcessProductImportBatchJob implements ShouldQueue
         }
 
         return $category_paths;
-    }
-
-    private function resolveOrCreateAttributeIdByName(string $attribute_name): int
-    {
-        return $this->resolveOrCreateAttributeIdByPath([$attribute_name]);
     }
 
     /**
@@ -1948,11 +1957,11 @@ class ProcessProductImportBatchJob implements ShouldQueue
         $query = AttributeDescription::query()
             ->select('attribute_descriptions.attribute_id')
             ->join('attributes', 'attributes.id', '=', 'attribute_descriptions.attribute_id')
-            ->whereRaw('LOWER('.config('database.db_prefix').'attribute_descriptions.name) = ?', [Str::lower($clean_attribute_name)])
+            ->whereRaw('LOWER(name) = ?', [Str::lower($clean_attribute_name)])
             ->whereNull('attribute_descriptions.shop_language_id')
             ->whereNull('attributes.shop_id');
 
-        return (int) ($query->value('attribute_descriptions.attribute_id') ?? 0);
+        return integer_value($query->value('attribute_descriptions.attribute_id'));
     }
 
     private function findGlobalManufacturerIdByName(string $manufacturer_name): int
@@ -1965,11 +1974,11 @@ class ProcessProductImportBatchJob implements ShouldQueue
         $query = ManufacturerDescription::query()
             ->select('manufacturer_descriptions.manufacturer_id')
             ->join('manufacturers', 'manufacturers.id', '=', 'manufacturer_descriptions.manufacturer_id')
-            ->whereRaw('LOWER('.config('database.db_prefix').'manufacturer_descriptions.name) = ?', [Str::lower($clean_name)])
+            ->whereRaw('LOWER(name) = ?', [Str::lower($clean_name)])
             ->whereNull('manufacturer_descriptions.shop_language_id')
             ->whereNull('manufacturers.shop_id');
 
-        return (int) ($query->value('manufacturer_descriptions.manufacturer_id') ?? 0);
+        return integer_value($query->value('manufacturer_descriptions.manufacturer_id'));
     }
 
     private function findGlobalBrandIdByName(string $brand_name): int
@@ -1982,11 +1991,11 @@ class ProcessProductImportBatchJob implements ShouldQueue
         $query = BrandDescription::query()
             ->select('brand_descriptions.brand_id')
             ->join('brands', 'brands.id', '=', 'brand_descriptions.brand_id')
-            ->whereRaw('LOWER('.config('database.db_prefix').'brand_descriptions.name) = ?', [Str::lower($clean_name)])
+            ->whereRaw('LOWER(name) = ?', [Str::lower($clean_name)])
             ->whereNull('brand_descriptions.shop_language_id')
             ->whereNull('brands.shop_id');
 
-        return (int) ($query->value('brand_descriptions.brand_id') ?? 0);
+        return integer_value($query->value('brand_descriptions.brand_id'));
     }
 
     /**
@@ -2103,7 +2112,7 @@ class ProcessProductImportBatchJob implements ShouldQueue
 
     private function sanitizeSheetTitle(string $sheet_title): string
     {
-        $sanitized_sheet_title = Str::replaceMatches('~[:\\\\/?*\\[\\]]~', '_', Str::trim($sheet_title));
+        $sanitized_sheet_title = Str::replaceMatches('~[:\\\\/?*\\[\\]]~', '_', Str::trim($sheet_title)) ?? '';
         $sanitized_sheet_title = $sanitized_sheet_title === '' ? 'Sheet' : $sanitized_sheet_title;
 
         return Str::substr($sanitized_sheet_title, 0, 31);
@@ -2111,7 +2120,7 @@ class ProcessProductImportBatchJob implements ShouldQueue
 
     /**
      * @param  list<array<int, string>>  $rows
-     * @return list<string>
+     * @return array<int, string>
      */
     private function extractHeader(array $rows): array
     {
@@ -2121,7 +2130,7 @@ class ProcessProductImportBatchJob implements ShouldQueue
     }
 
     /**
-     * @param  list<string>  $header
+     * @param  array<int, string>  $header
      * @param  array<int, string>  $row
      * @return array<string, string>
      */
@@ -2152,7 +2161,7 @@ class ProcessProductImportBatchJob implements ShouldQueue
     }
 
     /**
-     * @param  array<int, array<int, mixed>>  $rows
+     * @param  array<mixed>  $rows
      * @return list<array<int, string>>
      */
     private function normalizeRows(array $rows): array
@@ -2174,8 +2183,10 @@ class ProcessProductImportBatchJob implements ShouldQueue
     }
 
     /**
-     * @param  array<string, mixed>  $data
-     * @return array<string, mixed>
+     * @template TKey of array-key
+     *
+     * @param  array<TKey, mixed>  $data
+     * @return array<TKey, mixed>
      */
     private function removeEmptyValues(array $data): array
     {
