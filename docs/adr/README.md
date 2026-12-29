@@ -52,6 +52,7 @@ Durable decision history. Path pattern: `docs/adr/<YYYY>/<MM>/<NNNN>-<short-titl
 | [0044](2026/12/0044-send-every-update-file-row.md)             | 2026-12-29 | Accepted | Every row of an update file is an update of its own, also for the same product |
 | [0045](2026/12/0045-read-complete-update-numbers.md)           | 2026-12-29 | Accepted | Update files read complete numbers in text by the import rule; an unreadable number fails its row |
 | [0046](2026/12/0046-choose-update-language-and-image.md)       | 2026-12-29 | Accepted | An update can name one language and one image; a file row without a language code changes the default language |
+| [0047](2026/12/0047-import-categories-of-the-manual-form.md)  | 2026-12-29 | Accepted | The categories of the manual import form reach the product; a row that would lose data is an error |
 
 ## See Also
 

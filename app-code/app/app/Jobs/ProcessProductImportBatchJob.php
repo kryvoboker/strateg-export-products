@@ -29,6 +29,7 @@ use App\Models\Products\ProductToManufacturerBrand;
 use App\Models\Seo\SeoUrl;
 use App\Models\Shops\Shop;
 use App\Models\Shops\ShopLanguage;
+use App\Services\Products\Import\ManualCategoryRows;
 use App\Services\Products\Import\ProductImportSheet;
 use App\Services\Products\Import\ProductImportWorksheetReader;
 use App\Services\Products\ProductBatchErrorAuditService;
@@ -442,7 +443,7 @@ class ProcessProductImportBatchJob implements ShouldQueue
             ],
             'descriptions' => list_value(Arr::get($raw_data, 'admin_descriptions')),
             'images'       => list_value(Arr::get($raw_data, 'admin_images')),
-            'categories'   => list_value(Arr::get($raw_data, 'admin_categories')),
+            'categories'   => ManualCategoryRows::toImportRows(list_value(Arr::get($raw_data, 'admin_categories'))),
             'attributes'   => list_value(Arr::get($raw_data, 'admin_attributes')),
             'seo_urls'     => list_value(Arr::get($raw_data, 'admin_seo_urls')),
             'specials'     => list_value(Arr::get($raw_data, 'admin_specials')),

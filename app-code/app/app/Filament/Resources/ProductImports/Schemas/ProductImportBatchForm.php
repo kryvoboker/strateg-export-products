@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\ProductImports\Schemas;
 
+use App\Services\Products\Import\ManualCategoryRows;
+use Closure;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Repeater;
@@ -151,8 +153,28 @@ class ProductImportBatchForm
                                     ->schema([
                                         Repeater::make('admin_categories')
                                             ->schema([
-                                                TextInput::make('name')->label('Назва категорії')->maxLength(255),
-                                                TextInput::make('parent_name')->label('Батьківська категорія')->maxLength(255),
+                                                TextInput::make('name')
+                                                    ->label('Назва категорії')
+                                                    ->maxLength(255)
+                                                    ->requiredWith('parent_name')
+                                                    ->notRegex('/\|/')
+                                                    ->rule(static fn (): Closure => static function (string $attribute, mixed $value, Closure $fail): void {
+                                                        if (! ManualCategoryRows::hasText(string_value($value))) {
+                                                            $fail(__('admin/product_imports/batches.errors.category_name_no_text'));
+                                                        }
+                                                    })
+                                                    ->validationMessages([
+                                                        'required_with' => __('admin/product_imports/batches.errors.category_name_required'),
+                                                        'not_regex'     => __('admin/product_imports/batches.errors.category_list_forbidden'),
+                                                    ]),
+                                                TextInput::make('parent_name')
+                                                    ->label('Батьківська категорія')
+                                                    ->helperText(__('admin/product_imports/batches.helpers.category_parent'))
+                                                    ->maxLength(255)
+                                                    ->notRegex('/\|/')
+                                                    ->validationMessages([
+                                                        'not_regex' => __('admin/product_imports/batches.errors.category_list_forbidden'),
+                                                    ]),
                                             ])->columns(2),
                                     ]),
                             ]),

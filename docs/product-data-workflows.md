@@ -41,6 +41,13 @@ The Product Imports form accepts three input modes:
 
 Excel imports are checked before the batch is created. The required worksheets are `Product`, `Description`, `Image`, `Product Category`, `Product Attribute`, `Seo Url`, `Special`, and `Discount`. The import job performs the same sheet and header checks for Google Sheets and records row-level failures. The accepted spellings of a column header are the same as in [update files](#update-products).
 
+Each category row of the admin form links the product to one category ([ADR 0047](adr/2026/12/0047-import-categories-of-the-manual-form.md)):
+
+- The parent category is optional. `>` separates levels in both fields: the category `Android` with the parent `Electronics > Phones` is `Electronics > Phones > Android`. The product is linked to the last level only, and missing levels are created.
+- An empty row has no effect.
+- The form refuses a parent without a category name, a name of only spaces and `>`, and the character `|`. An import that was stored with such a row fails with a message, and no product is created.
+- Known limitation: the import finds only categories that belong to no shop. If the same category exists in a shop, a second one is created (Beads `strateg-export-products-tfi`). File imports do the same.
+
 Number columns of an import are price, quantity, minimum, priority, sort order and user group ID ([ADR 0043](adr/2026/12/0043-import-real-number-values.md)):
 
 - A numeric Excel cell is imported with its real value, whatever its number format. This also holds for `Shop Id`.
