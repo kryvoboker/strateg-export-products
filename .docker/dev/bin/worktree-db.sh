@@ -15,7 +15,9 @@ docker network inspect "$NET" >/dev/null \
   || fail "network $NET cannot be read: see the message above and docs/setup/README.md"
 
 IDS="uid=$(id -u),gid=$(id -g)"
+# The label agent.session lets the agent session that started a container stop it without a question (shared ADR 0169).
 SAFE=(--rm -d --user "$(id -u):$(id -g)" --network "$NET" --label "$LABEL"
+  --label "agent.session=${CLAUDE_CODE_SESSION_ID:-}"
   --cap-drop ALL --security-opt no-new-privileges:true)
 
 if [ "$(container_state "$REDIS_HOST")" = gone ]; then
