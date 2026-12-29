@@ -49,6 +49,16 @@ class ProductShopBindingService
 {
     use NormalizesProductServiceInput;
 
+    private const int BINDING_ATTEMPTS = 3;
+
+    private const string CATALOG_STRATEGY_NONE = 'none';
+
+    private const string CATALOG_STRATEGY_ASSIGN = 'assign';
+
+    private const string CATALOG_STRATEGY_REUSE = 'reuse';
+
+    private const string CATALOG_STRATEGY_DUPLICATE = 'duplicate';
+
     private const array EMPTY_CATALOG_SYNC_SUMMARY = [
         'categories_relinked'    => 0,
         'categories_assigned'    => 0,
@@ -284,7 +294,11 @@ class ProductShopBindingService
             $source_product,
             $target_shop_id,
             fn (): array => DB::transaction(function () use ($source_product, $target_shop_id, $product_import_batch_id): array {
-                $shop_name         = (string) (Shop::query()->whereKey($target_shop_id)->value('name') ?? $target_shop_id);
+                // Bindings to one shop wait for each other here, so each sees the records of the one before.
+                // The lock does not block inserts that refer to the shop.
+                $shop_name = (string) (Shop::query()->whereKey($target_shop_id)->lock('for no key update')->value('name') ?? $target_shop_id);
+                // A repeated attempt must not use the values of the attempt that was rolled back.
+                $source_product    = Product::query()->findOrFail($source_product->id);
                 $resolved_batch_id = $this->resolveProductImportBatchId($source_product, $product_import_batch_id);
                 if ($resolved_batch_id <= 0) {
                     return [
@@ -382,7 +396,7 @@ class ProductShopBindingService
                     'duplicated'           => 1,
                     'catalog_sync_summary' => $catalog_sync_summary,
                 ];
-            }),
+            }, self::BINDING_ATTEMPTS),
         );
     }
 
@@ -790,18 +804,11 @@ class ProductShopBindingService
             if (! $source_category instanceof Category) {
                 continue;
             }
-            $source_shop_id_before = (int) ($source_category->shop_id ?? 0);
 
-            $source_family_ulid       = Str::trim((string) ($source_category->family_ulid ?? ''));
-            $existing_target_category = $source_family_ulid !== ''
-                ? Category::findByFamilyAndShop($source_family_ulid, $target_shop_id)
-                : null;
-
-            $target_category_id = $this->resolveShopScopedCategoryId($source_category_id, $target_shop_id, $category_map);
+            $resolved           = $this->resolveShopScopedCategory($source_category_id, $target_shop_id, $category_map);
+            $target_category_id = $resolved['id'];
             if ($target_category_id <= 0 || $target_category_id === $source_category_id) {
-                $assigned_to_shop = $source_shop_id_before <= 0
-                    && (int) (Category::query()->whereKey($source_category_id)->value('shop_id') ?? 0) === $target_shop_id;
-                if ($assigned_to_shop) {
+                if ($resolved['strategy'] === self::CATALOG_STRATEGY_ASSIGN) {
                     $summary['assigned']++;
                     Log::channel('daily')->info('Catalog binding strategy resolved', [
                         'strategy'       => 'assign',
@@ -830,7 +837,7 @@ class ProductShopBindingService
             ]);
             $summary['relinked']++;
 
-            if ($existing_target_category instanceof Category && (int) $existing_target_category->id === $target_category_id) {
+            if ($resolved['strategy'] === self::CATALOG_STRATEGY_REUSE) {
                 $summary['reused']++;
                 Log::channel('daily')->info('Catalog binding strategy resolved', [
                     'strategy'       => 'reuse',
@@ -855,7 +862,7 @@ class ProductShopBindingService
                 'shop_id'            => $target_shop_id,
                 'source_category_id' => $source_category_id,
                 'target_category_id' => $target_category_id,
-                'is_reused'          => $existing_target_category instanceof Category && (int) $existing_target_category->id === $target_category_id,
+                'is_reused'          => $resolved['strategy'] === self::CATALOG_STRATEGY_REUSE,
             ]);
         }
 
@@ -863,53 +870,59 @@ class ProductShopBindingService
     }
 
     /**
-     * @param  array<int, int>  $category_map
+     * Order: the own record of the shop, a copy of the same family, an equal name under the same parent, a new record.
+     *
+     * @param  array<int, array{id:int, strategy:string}>  $category_map
+     * @return array{id:int, strategy:string}
      */
-    private function resolveShopScopedCategoryId(int $category_id, int $target_shop_id, array &$category_map): int
+    private function resolveShopScopedCategory(int $category_id, int $target_shop_id, array &$category_map): array
     {
         if (array_key_exists($category_id, $category_map)) {
             return $category_map[$category_id];
         }
 
-        $category = Category::query()
-            ->with('descriptions')
-            ->find($category_id);
+        $category = Category::query()->find($category_id);
 
         if (! $category instanceof Category) {
-            return 0;
+            return ['id' => 0, 'strategy' => self::CATALOG_STRATEGY_NONE];
         }
 
         $source_shop_id = (int) ($category->shop_id ?? 0);
 
         if ($source_shop_id === $target_shop_id) {
-            $category_map[$category_id] = (int) $category->id;
+            return $category_map[$category_id] = ['id' => (int) $category->id, 'strategy' => self::CATALOG_STRATEGY_NONE];
+        }
 
-            return (int) $category->id;
+        // The copy keeps its own parent, so the parent of the source is not resolved for it.
+        $family_category = Category::findByFamilyAndShop((string) ($category->family_ulid ?? ''), $target_shop_id);
+        if ($family_category instanceof Category) {
+            return $category_map[$category_id] = ['id' => (int) $family_category->id, 'strategy' => self::CATALOG_STRATEGY_REUSE];
         }
 
         $target_parent_id = null;
         $parent_id        = (int) ($category->parent_id ?? 0);
         if ($parent_id > 0) {
-            $resolved_parent_id = $this->resolveShopScopedCategoryId($parent_id, $target_shop_id, $category_map);
+            $resolved_parent_id = $this->resolveShopScopedCategory($parent_id, $target_shop_id, $category_map)['id'];
             $target_parent_id   = $resolved_parent_id > 0 ? $resolved_parent_id : null;
         }
 
-        if ($source_shop_id <= 0) {
-            $category->update([
-                'shop_id'   => $target_shop_id,
-                'parent_id' => $target_parent_id,
-            ]);
-
-            $assigned_category_id       = (int) ($category->fresh()?->id ?? $category->id);
-            $category_map[$category_id] = $assigned_category_id;
-
-            return $assigned_category_id;
+        $equal_category_id = (new ShopCatalogEntityMatcher())->findCategoryId($category, $target_shop_id, $target_parent_id);
+        if ($equal_category_id !== null) {
+            return $category_map[$category_id] = ['id' => $equal_category_id, 'strategy' => self::CATALOG_STRATEGY_REUSE];
         }
 
-        $target_category            = $category->duplicateForShop($target_shop_id, $target_parent_id);
-        $category_map[$category_id] = (int) $target_category->id;
+        if ($source_shop_id <= 0) {
+            if (! $this->handOverToShop($category, ['shop_id' => $target_shop_id, 'parent_id' => $target_parent_id])) {
+                return $this->resolveShopScopedCategory($category_id, $target_shop_id, $category_map);
+            }
 
-        return (int) $target_category->id;
+            return $category_map[$category_id] = ['id' => (int) $category->id, 'strategy' => self::CATALOG_STRATEGY_ASSIGN];
+        }
+
+        return $category_map[$category_id] = [
+            'id'       => (int) $category->duplicateForShop($target_shop_id, $target_parent_id)->id,
+            'strategy' => self::CATALOG_STRATEGY_DUPLICATE,
+        ];
     }
 
     /**
@@ -940,19 +953,11 @@ class ProductShopBindingService
             if (! $source_attribute instanceof Attribute) {
                 continue;
             }
-            $source_shop_id_before = (int) ($source_attribute->shop_id ?? 0);
 
-            $source_family_ulid        = Str::trim((string) ($source_attribute->family_ulid ?? ''));
-            $existing_target_attribute = $source_family_ulid !== ''
-                ? Attribute::findByFamilyAndShop($source_family_ulid, $shop_id)
-                : null;
-
-            $target_attribute_id = $this->resolveShopScopedAttributeId($source_attribute, $shop_id);
-
+            $resolved            = $this->resolveShopScopedRecord($source_attribute, $shop_id);
+            $target_attribute_id = $resolved['id'];
             if ($target_attribute_id <= 0 || $target_attribute_id === $source_attribute_id) {
-                $assigned_to_shop = $source_shop_id_before <= 0
-                    && (int) (Attribute::query()->whereKey($source_attribute_id)->value('shop_id') ?? 0) === $shop_id;
-                if ($assigned_to_shop) {
+                if ($resolved['strategy'] === self::CATALOG_STRATEGY_ASSIGN) {
                     $summary['assigned']++;
                     Log::channel('daily')->info('Catalog binding strategy resolved', [
                         'strategy'       => 'assign',
@@ -996,7 +1001,7 @@ class ProductShopBindingService
             ]);
             $summary['relinked']++;
 
-            if ($existing_target_attribute instanceof Attribute && (int) $existing_target_attribute->id === $target_attribute_id) {
+            if ($resolved['strategy'] === self::CATALOG_STRATEGY_REUSE) {
                 $summary['reused']++;
                 Log::channel('daily')->info('Catalog binding strategy resolved', [
                     'strategy'       => 'reuse',
@@ -1021,7 +1026,7 @@ class ProductShopBindingService
                 'shop_id'             => $shop_id,
                 'source_attribute_id' => $source_attribute_id,
                 'target_attribute_id' => $target_attribute_id,
-                'is_reused'           => $existing_target_attribute instanceof Attribute && (int) $existing_target_attribute->id === $target_attribute_id,
+                'is_reused'           => $resolved['strategy'] === self::CATALOG_STRATEGY_REUSE,
             ]);
         }
 
@@ -1061,17 +1066,12 @@ class ProductShopBindingService
         if ($manufacturer_id > 0) {
             $manufacturer = Manufacturer::query()->find($manufacturer_id);
             if ($manufacturer instanceof Manufacturer) {
-                $source_shop_id_before        = (int) ($manufacturer->shop_id ?? 0);
-                $source_family_ulid           = Str::trim((string) ($manufacturer->family_ulid ?? ''));
-                $existing_target_manufacturer = $source_family_ulid !== ''
-                    ? Manufacturer::findByFamilyAndShop($source_family_ulid, $shop_id)
-                    : null;
-
-                $target_manufacturer_id     = $this->resolveShopScopedManufacturerId($manufacturer, $shop_id);
+                $resolved                   = $this->resolveShopScopedRecord($manufacturer, $shop_id);
+                $target_manufacturer_id     = $resolved['id'];
                 $updates['manufacturer_id'] = $target_manufacturer_id;
                 if ($target_manufacturer_id > 0 && $target_manufacturer_id !== $manufacturer_id) {
                     $manufacturer_relinked++;
-                    if ($existing_target_manufacturer instanceof Manufacturer && (int) $existing_target_manufacturer->id === $target_manufacturer_id) {
+                    if ($resolved['strategy'] === self::CATALOG_STRATEGY_REUSE) {
                         $manufacturers_reused++;
                         Log::channel('daily')->info('Catalog binding strategy resolved', [
                             'strategy'       => 'reuse',
@@ -1090,7 +1090,7 @@ class ProductShopBindingService
                             'target_id'      => $target_manufacturer_id,
                         ]);
                     }
-                } elseif ($target_manufacturer_id > 0 && $source_shop_id_before <= 0) {
+                } elseif ($resolved['strategy'] === self::CATALOG_STRATEGY_ASSIGN) {
                     $manufacturers_assigned++;
                     Log::channel('daily')->info('Catalog binding strategy resolved', [
                         'strategy'       => 'assign',
@@ -1106,17 +1106,12 @@ class ProductShopBindingService
         if ($brand_id > 0) {
             $brand = Brand::query()->find($brand_id);
             if ($brand instanceof Brand) {
-                $source_shop_id_before = (int) ($brand->shop_id ?? 0);
-                $source_family_ulid    = Str::trim((string) ($brand->family_ulid ?? ''));
-                $existing_target_brand = $source_family_ulid !== ''
-                    ? Brand::findByFamilyAndShop($source_family_ulid, $shop_id)
-                    : null;
-
-                $target_brand_id     = $this->resolveShopScopedBrandId($brand, $shop_id);
+                $resolved            = $this->resolveShopScopedRecord($brand, $shop_id);
+                $target_brand_id     = $resolved['id'];
                 $updates['brand_id'] = $target_brand_id;
                 if ($target_brand_id > 0 && $target_brand_id !== $brand_id) {
                     $brand_relinked++;
-                    if ($existing_target_brand instanceof Brand && (int) $existing_target_brand->id === $target_brand_id) {
+                    if ($resolved['strategy'] === self::CATALOG_STRATEGY_REUSE) {
                         $brands_reused++;
                         Log::channel('daily')->info('Catalog binding strategy resolved', [
                             'strategy'       => 'reuse',
@@ -1135,7 +1130,7 @@ class ProductShopBindingService
                             'target_id'      => $target_brand_id,
                         ]);
                     }
-                } elseif ($target_brand_id > 0 && $source_shop_id_before <= 0) {
+                } elseif ($resolved['strategy'] === self::CATALOG_STRATEGY_ASSIGN) {
                     $brands_assigned++;
                     Log::channel('daily')->info('Catalog binding strategy resolved', [
                         'strategy'       => 'assign',
@@ -1169,73 +1164,56 @@ class ProductShopBindingService
         ];
     }
 
-    private function resolveShopScopedAttributeId(Attribute $attribute, int $target_shop_id): int
+    /**
+     * Order: the own record of the shop, a copy of the same family, an equal name, a new record.
+     *
+     * @return array{id:int, strategy:string}
+     */
+    private function resolveShopScopedRecord(Attribute|Brand|Manufacturer $record, int $target_shop_id): array
     {
         if ($target_shop_id <= 0) {
-            return 0;
+            return ['id' => 0, 'strategy' => self::CATALOG_STRATEGY_NONE];
         }
 
-        $source_shop_id = (int) ($attribute->shop_id ?? 0);
+        $source_shop_id = (int) ($record->shop_id ?? 0);
 
         if ($source_shop_id === $target_shop_id) {
-            return (int) $attribute->id;
+            return ['id' => (int) $record->id, 'strategy' => self::CATALOG_STRATEGY_NONE];
+        }
+
+        $matcher     = new ShopCatalogEntityMatcher();
+        $existing_id = $record::findByFamilyAndShop((string) ($record->family_ulid ?? ''), $target_shop_id)->id ?? match (true) {
+            $record instanceof Attribute    => $matcher->findAttributeId($record, $target_shop_id),
+            $record instanceof Manufacturer => $matcher->findManufacturerId($record, $target_shop_id),
+            $record instanceof Brand        => $matcher->findBrandId($record, $target_shop_id),
+        };
+
+        if ($existing_id !== null) {
+            return ['id' => (int) $existing_id, 'strategy' => self::CATALOG_STRATEGY_REUSE];
         }
 
         if ($source_shop_id <= 0) {
-            $attribute->update([
-                'shop_id' => $target_shop_id,
-            ]);
+            if (! $this->handOverToShop($record, ['shop_id' => $target_shop_id])) {
+                return $this->resolveShopScopedRecord($record->refresh(), $target_shop_id);
+            }
 
-            return (int) ($attribute->fresh()?->id ?? $attribute->id);
+            return ['id' => (int) $record->id, 'strategy' => self::CATALOG_STRATEGY_ASSIGN];
         }
 
-        return (int) $attribute->duplicateForShop($target_shop_id)->id;
+        return [
+            'id'       => (int) $record->duplicateForShop($target_shop_id)->id,
+            'strategy' => self::CATALOG_STRATEGY_DUPLICATE,
+        ];
     }
 
-    private function resolveShopScopedManufacturerId(Manufacturer $manufacturer, int $target_shop_id): int
+    /**
+     * Gives a record without a shop to the shop, unless a binding to another shop took it after it was read.
+     *
+     * @param  array<string, int|null>  $values
+     */
+    private function handOverToShop(Attribute|Brand|Category|Manufacturer $record, array $values): bool
     {
-        if ($target_shop_id <= 0) {
-            return 0;
-        }
-
-        $source_shop_id = (int) ($manufacturer->shop_id ?? 0);
-
-        if ($source_shop_id === $target_shop_id) {
-            return (int) $manufacturer->id;
-        }
-
-        if ($source_shop_id <= 0) {
-            $manufacturer->update([
-                'shop_id' => $target_shop_id,
-            ]);
-
-            return (int) ($manufacturer->fresh()?->id ?? $manufacturer->id);
-        }
-
-        return (int) $manufacturer->duplicateForShop($target_shop_id)->id;
-    }
-
-    private function resolveShopScopedBrandId(Brand $brand, int $target_shop_id): int
-    {
-        if ($target_shop_id <= 0) {
-            return 0;
-        }
-
-        $source_shop_id = (int) ($brand->shop_id ?? 0);
-
-        if ($source_shop_id === $target_shop_id) {
-            return (int) $brand->id;
-        }
-
-        if ($source_shop_id <= 0) {
-            $brand->update([
-                'shop_id' => $target_shop_id,
-            ]);
-
-            return (int) ($brand->fresh()?->id ?? $brand->id);
-        }
-
-        return (int) $brand->duplicateForShop($target_shop_id)->id;
+        return $record->newQuery()->whereKey($record->id)->whereNull('shop_id')->update($values) === 1;
     }
 
     private function ensureShopLinksForProduct(int $product_id, int $shop_id): void
@@ -2449,10 +2427,21 @@ class ProductShopBindingService
             $created_attribute_ids = [];
 
             foreach ($source_attribute_name_parts as $part_index => $source_attribute_name_part) {
-                $resolved_attribute_id = $this->resolveOrCreateAttributeIdByName(
-                    $source_attribute_name_part,
-                    $default_shop_language_id
-                );
+                $is_whole_name         = $source_attribute_name_part === Str::trim($source_attribute_name);
+                $resolved_attribute_id = $is_whole_name
+                    ? AttributeDescription::findAttributeIdByNameForLanguage($source_attribute_name_part, $default_shop_language_id)
+                    : 0;
+
+                if ($resolved_attribute_id > 0) {
+                    // The name was not split: the binding has already chosen the attribute, an equal older one must not replace it.
+                    $resolved_attribute_id = $source_attribute_id;
+                    AttributeDescription::upsertName($source_attribute_id, $default_shop_language_id, $source_attribute_name_part);
+                } else {
+                    $resolved_attribute_id = $this->resolveOrCreateAttributeIdByName(
+                        $source_attribute_name_part,
+                        $default_shop_language_id,
+                    );
+                }
 
                 $source_attribute_text_part = Str::trim(
                     $source_attribute_text_parts[$part_index] ?? $source_attribute_text_parts[0] ?? ''

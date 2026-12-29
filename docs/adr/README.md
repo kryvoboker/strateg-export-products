@@ -53,6 +53,7 @@ Durable decision history. Path pattern: `docs/adr/<YYYY>/<MM>/<NNNN>-<short-titl
 | [0045](2026/12/0045-read-complete-update-numbers.md)           | 2026-12-29 | Accepted | Update files read complete numbers in text by the import rule; an unreadable number fails its row |
 | [0046](2026/12/0046-choose-update-language-and-image.md)       | 2026-12-29 | Accepted | An update can name one language and one image; a file row without a language code changes the default language |
 | [0047](2026/12/0047-import-categories-of-the-manual-form.md)  | 2026-12-29 | Accepted | The categories of the manual import form reach the product; a row that would lose data is an error |
+| [0048](2026/12/0048-reuse-equal-shop-catalog-records.md)  | 2026-12-29 | Accepted | A binding uses the equal categories, attributes, manufacturers and brands of the shop instead of adding new ones |
 
 ## See Also
 

@@ -46,7 +46,14 @@ Each category row of the admin form links the product to one category ([ADR 0047
 - The parent category is optional. `>` separates levels in both fields: the category `Android` with the parent `Electronics > Phones` is `Electronics > Phones > Android`. The product is linked to the last level only, and missing levels are created.
 - An empty row has no effect.
 - The form refuses a parent without a category name, a name of only spaces and `>`, and the character `|`. An import that was stored with such a row fails with a message, and no product is created.
-- Known limitation: the import finds only categories that belong to no shop. If the same category exists in a shop, a second one is created (Beads `strateg-export-products-tfi`). File imports do the same.
+- The import finds only categories that belong to no shop. When the product is bound, an equal category of the shop is used instead of a second one (see below).
+
+A binding uses the categories, attributes, manufacturers and brands that the shop already has ([ADR 0048](adr/2026/12/0048-reuse-equal-shop-catalog-records.md)). This holds for every import source:
+
+- Names are equal when they differ only in case or outer spaces. A category must also have the same parent.
+- The record of the shop keeps its texts, parent, external ID, sort order and active flag. Only empty translations are filled.
+- When the shop has several equal records, one with an external ID is preferred, then the oldest.
+- Known limitation: equal records that a shop already had before this rule are not merged.
 
 Number columns of an import are price, quantity, minimum, priority, sort order and user group ID ([ADR 0043](adr/2026/12/0043-import-real-number-values.md)):
 

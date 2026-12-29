@@ -129,6 +129,7 @@ The complete function and method inventory is maintained in [Supports Reference]
 - Main code:
   - `ProcessProductShopBindingJob`
   - `ProductShopBindingService`
+  - `ShopCatalogEntityMatcher`
   - `ProductShopBindingQueueService`
   - `ProductShop`
 - Responsibility:
@@ -206,6 +207,7 @@ Parts of a document update (`Services/Products/Update/`):
   - `AiTranslationService`
   - `ProductImportPayloadTranslationService`
   - `ProductShopBindingService`
+  - `ShopCatalogEntityMatcher`
   - `ShopLanguage`
   - `SeoUrl`
 - Responsibility:
@@ -250,6 +252,8 @@ Parts of a document update (`Services/Products/Update/`):
 - `spme_product_shop` is the authoritative local-to-shop binding table.
 - `family_ulid` is the authoritative identity for one logical product family across duplicated local product rows.
 - `shop_id` on category/attribute/manufacturer/brand tables defines shop-scoped catalog entities.
+- A binding gives a catalog entity to a shop only when the shop has no own record, no copy of the same family and no record with an equal name; `ShopCatalogEntityMatcher` finds the equal name ([ADR 0048](adr/2026/12/0048-reuse-equal-shop-catalog-records.md)).
+- The binding transaction starts with a `FOR NO KEY UPDATE` lock on the shop row, so the catalog part of bindings to one shop runs one at a time. Keep AI and HTTP calls out of this transaction. `shop_id` of a catalog entity is set only while it is empty. The transaction can run up to 3 times, so its closure must read what it changes.
 - `*_shop` mapping tables hold external IDs for remote catalogs and must be kept in sync during export/update flows.
 - Tables use the `spme_` prefix.
 - `spme_product_shop.external_product_id` holds the remote product ID; update, delete, and restore require it.
