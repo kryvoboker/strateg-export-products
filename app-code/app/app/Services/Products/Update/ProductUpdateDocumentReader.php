@@ -7,10 +7,13 @@ namespace App\Services\Products\Update;
 use App\Enums\Product\Update\ProductUpdateBatchesSourceTypeEnum;
 use App\Models\Products\Product;
 use App\Models\Products\Updates\ProductUpdateBatch;
+use App\Services\Products\Import\ProductImportSheet;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use PhpOffice\PhpSpreadsheet\Cell\Cell;
 use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Shared\Date;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use Revolution\Google\Sheets\Facades\Sheets;
 use RuntimeException;
@@ -59,7 +62,7 @@ class ProductUpdateDocumentReader
                 $has_any_value = false;
 
                 foreach ($headers as $normalized_header => $col_index) {
-                    $cell_value = $worksheet->getCell([$col_index, $row_index])->getCalculatedValue();
+                    $cell_value = $this->excelCellValue($worksheet->getCell([$col_index, $row_index]), $normalized_header);
 
                     // Only here: in other columns FALSE is usually a formula without a result, which means "no change".
                     // The row does not count as filled: the column is often filled down below the last product.
@@ -112,6 +115,20 @@ class ProductUpdateDocumentReader
         }
 
         return $headers;
+    }
+
+    /**
+     * A date in a number column is passed on as a full date, which is never read as a number, so the row fails.
+     */
+    private function excelCellValue(Cell $cell, string $normalized_header): mixed
+    {
+        $value = $cell->getCalculatedValue();
+
+        if ((! is_int($value) && ! is_float($value)) || ! in_array($normalized_header, ProductImportSheet::NUMBER_COLUMNS, true)) {
+            return $value;
+        }
+
+        return Date::isDateTime($cell, $value) ? Date::excelToDateTimeObject($value)->format('Y-m-d') : $value;
     }
 
     /**

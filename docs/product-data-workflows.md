@@ -93,6 +93,13 @@ A file changes only the list rows it names: other categories, attributes, images
 
 An empty cell changes nothing. `FALSE` in `Is Active` deactivates the product, also as a boolean Excel cell or a formula result. In any other column of an Excel file a boolean `FALSE` counts as an empty cell ([ADR 0026](adr/2026/12/0026-false-cell-in-is-active.md)).
 
+Number columns of an update file are price, quantity, minimum, priority, sort order and user group ID ([ADR 0045](adr/2026/12/0045-read-complete-update-numbers.md)):
+
+- A number written as text is read by the same rule as in an [import](#import-and-create-products): `199,50`, `1 234,50`, `$1,234.50`, `12 pcs`. The shop gets the same value.
+- Any other value (`abc`, `10-20`, `#DIV/0!`, an Excel date) fails its row with a message that names the sheet, the column and the value. Correct the row in the file and send it again.
+- A number that the row does not use is not checked, for example `Sort Order` next to `x` in `Image`.
+- A Google Sheets price that is displayed rounded is stored rounded, so show all decimals in the sheet.
+
 An item without a field to set or delete fails before any request. The API update job creates an external backup before the remote update, builds a shop-scoped payload, and calls the configured update endpoint. Products without a shop binding or external ID are skipped and reported in the action summary.
 
 The catalog edit page and both catalog update actions use the same update queue service for field-level API modes. Each field can be skipped, deleted, or updated, and the resulting instructions are stored with the update item.

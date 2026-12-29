@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Services\Products\Update;
 
+use App\Services\Products\ProductNumberText;
 use Illuminate\Support\Str;
 use PhpOffice\PhpSpreadsheet\Shared\Date;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -162,13 +164,22 @@ class ProductUpdateSheet
             ?? null;
     }
 
+    /**
+     * Reads a number by the same rule as the import. The exception fails the row, so an unreadable value never becomes 0.
+     */
+    public static function number(string $sheet, string $column, mixed $value): float
+    {
+        $text = Str::trim(string_value($value));
+
+        return ProductNumberText::parse($text)
+            ?? throw new RuntimeException(sprintf('The value of the column "%s" on the sheet "%s" is not a number: %s', $column, $sheet, $text));
+    }
+
     public static function normalizeValueByType(string $type, mixed $value): mixed
     {
         $raw_value = Str::trim(string_value($value));
 
         return match ($type) {
-            'int'      => is_numeric($raw_value) ? (int) $raw_value : 0,
-            'float'    => is_numeric($raw_value) ? (float) $raw_value : 0,
             'bool'     => self::normalizeBooleanValue($raw_value),
             'datetime' => self::normalizeDateTimeValue($raw_value),
             default    => $raw_value !== '' ? $raw_value : null,

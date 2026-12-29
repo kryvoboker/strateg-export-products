@@ -113,10 +113,7 @@ class ProductUpdateLocalApplier
             }
 
             if ($action === 'set') {
-                $updates[$column] = ProductUpdateSheet::normalizeValueByType(
-                    (string) $field_config['type'],
-                    $instruction['value'],
-                );
+                $updates[$column] = $this->typedValue('Product', $normalized_header, (string) $field_config['type'], $instruction['value']);
             }
         }
 
@@ -236,7 +233,7 @@ class ProductUpdateLocalApplier
         }
 
         if ($sort_action === 'set') {
-            $updates['sort_order'] = integer_value($sort_instruction['value']);
+            $updates['sort_order'] = (int) ProductUpdateSheet::number('Image', 'Sort Order', $sort_instruction['value']);
         } elseif ($sort_action === 'delete') {
             $updates['sort_order'] = 0;
         }
@@ -623,7 +620,7 @@ class ProductUpdateLocalApplier
         }
 
         if ($sort_instruction['action'] === 'set') {
-            $updates['sort_order'] = integer_value($sort_instruction['value']);
+            $updates['sort_order'] = (int) ProductUpdateSheet::number('Seo Url', 'Sort Order', $sort_instruction['value']);
         } elseif ($sort_instruction['action'] === 'delete') {
             $updates['sort_order'] = 0;
         }
@@ -641,7 +638,7 @@ class ProductUpdateLocalApplier
             return [];
         }
 
-        $special_updates = $this->buildPriceRuleUpdates($special_fields, false);
+        $special_updates = $this->buildPriceRuleUpdates('Special', $special_fields);
         if ($special_updates === null) {
             return [];
         }
@@ -677,7 +674,7 @@ class ProductUpdateLocalApplier
             return [];
         }
 
-        $discount_updates = $this->buildPriceRuleUpdates($discount_fields, true);
+        $discount_updates = $this->buildPriceRuleUpdates('Discount', $discount_fields);
         if ($discount_updates === null) {
             return [];
         }
@@ -707,7 +704,7 @@ class ProductUpdateLocalApplier
      * @param  array<string,array{action:string,value:mixed}>  $fields
      * @return array<string, mixed>|null
      */
-    private function buildPriceRuleUpdates(array $fields, bool $with_quantity): ?array
+    private function buildPriceRuleUpdates(string $sheet, array $fields): ?array
     {
         $field_map = [
             ProductUpdateSheet::normalizeHeaderKey('User Group Id') => ['column' => 'user_group_id', 'type' => 'int', 'default' => 1],
@@ -717,7 +714,7 @@ class ProductUpdateLocalApplier
             ProductUpdateSheet::normalizeHeaderKey('Date End')      => ['column' => 'date_end', 'type' => 'datetime', 'default' => null],
         ];
 
-        if ($with_quantity) {
+        if ($sheet === 'Discount') {
             $field_map[ProductUpdateSheet::normalizeHeaderKey('Quantity')] = ['column' => 'quantity', 'type' => 'int', 'default' => 1];
         }
 
@@ -752,10 +749,7 @@ class ProductUpdateLocalApplier
             }
 
             if ($action === 'set') {
-                $updates[(string) $config['column']] = ProductUpdateSheet::normalizeValueByType(
-                    (string) $config['type'],
-                    $instruction['value'] ?? null,
-                );
+                $updates[(string) $config['column']] = $this->typedValue($sheet, $normalized_header, (string) $config['type'], $instruction['value'] ?? null);
             }
         }
 
@@ -772,6 +766,15 @@ class ProductUpdateLocalApplier
         }
 
         return $updates;
+    }
+
+    private function typedValue(string $sheet, string $normalized_header, string $type, mixed $value): mixed
+    {
+        return match ($type) {
+            'int'   => (int) ProductUpdateSheet::number($sheet, Str::headline($normalized_header), $value),
+            'float' => ProductUpdateSheet::number($sheet, Str::headline($normalized_header), $value),
+            default => ProductUpdateSheet::normalizeValueByType($type, $value),
+        };
     }
 
     private function resolveDefaultShopLanguageId(int $shop_id): int

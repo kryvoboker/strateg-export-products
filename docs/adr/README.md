@@ -50,6 +50,7 @@ Durable decision history. Path pattern: `docs/adr/<YYYY>/<MM>/<NNNN>-<short-titl
 | [0042](2026/12/0042-recognize-import-header-variants.md)       | 2026-12-28 | Accepted | Import files use the same header rule as update and delete files |
 | [0043](2026/12/0043-import-real-number-values.md)              | 2026-12-29 | Accepted | Imports read real cell values and complete numbers in text; an unreadable number fails its row |
 | [0044](2026/12/0044-send-every-update-file-row.md)             | 2026-12-29 | Accepted | Every row of an update file is an update of its own, also for the same product |
+| [0045](2026/12/0045-read-complete-update-numbers.md)           | 2026-12-29 | Accepted | Update files read complete numbers in text by the import rule; an unreadable number fails its row |
 
 ## See Also
 
