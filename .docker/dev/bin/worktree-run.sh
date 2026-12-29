@@ -34,7 +34,9 @@ docker version >/dev/null # its error says why Docker cannot be reached
 APP_URL=http://dev.strateg-export-products.com
 WEB="$PREFIX-web"
 PROXY="$PREFIX-proxy"
+# The label agent.session lets the agent session that started a container stop it without a question (shared ADR 0169).
 SAFE=(--rm --user "$(id -u):$(id -g)" --label "$LABEL" --cap-drop ALL
+  --label "agent.session=${CLAUDE_CODE_SESSION_ID:-}"
   --security-opt no-new-privileges:true)
 
 if [ "$MODE" = serve ]; then

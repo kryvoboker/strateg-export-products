@@ -56,6 +56,7 @@ Every agent task has its own git worktree in `.claude/worktrees/<name>`. The run
 - **Reset the data:** stop both containers and run `worktree-up.sh <name>` again.
 - **After a change of `composer.lock` or the built assets** in the main checkout, an existing worktree keeps its old copy.
 - **Clean up**, before `agent worktree-remove <name>`: `docker stop spme-wt-<name>-db spme-wt-<name>-redis` (a dot in the name becomes `_`), and the site when it runs. `docker ps --filter label=spme.worktree=<name>` shows what is left.
+- Every container of these scripts gets the label `agent.session` with the id of the Claude Code session that started it (empty outside Claude Code), so that session stops it without a question, also from the main checkout (shared ADR 0169).
 - The scripts need Docker, so they run outside the Claude Code sandbox: the developer excludes them in `.claude/settings.local.json` by their absolute paths only.
 
 ## Tool Health Gate
