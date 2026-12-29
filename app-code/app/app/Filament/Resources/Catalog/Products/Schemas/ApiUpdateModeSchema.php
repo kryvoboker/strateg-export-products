@@ -14,9 +14,10 @@ use Filament\Support\Icons\Heroicon;
 class ApiUpdateModeSchema
 {
     /**
+     * @param  bool  $has_image_choice  True for the edit page: the catalog has no form with the images of the product.
      * @return array<Section>
      */
-    public static function make(): array
+    public static function make(bool $has_image_choice = false): array
     {
         return [
             Section::make(__('admin/products/products.api_update.sections.product'))
@@ -45,6 +46,7 @@ class ApiUpdateModeSchema
                 ->columns(2),
             Section::make(__('admin/product_imports/batches.product_edit.tabs.images'))
                 ->schema([
+                    ...($has_image_choice ? [UpdateImageChoice::make()] : []),
                     self::makeApiUpdateModeToggle('api_update_modes.image.image', __('admin/product_imports/batches.product_edit.fields.image_path')),
                     self::makeApiUpdateModeToggle('api_update_modes.image.sort_order', __('admin/product_imports/batches.product_edit.fields.sort_order')),
                 ])

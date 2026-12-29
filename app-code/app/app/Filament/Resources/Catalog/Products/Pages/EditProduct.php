@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Resources\Catalog\Products\Pages;
 
 use App\Filament\Resources\Catalog\Products\ProductResource;
+use App\Filament\Resources\Catalog\Products\Schemas\UpdateImageChoice;
 use App\Filament\Resources\Catalog\Products\Schemas\UpdateLanguageChoice;
 use App\Models\Products\Product;
 use App\Models\Products\ProductShop;
@@ -79,7 +80,13 @@ class EditProduct extends EditRecord
             return;
         }
 
-        $summary = $this->queueProductUpdateViaApi($this->record->refresh(), $touched_rows);
+        $touched_images = UpdateImageChoice::resolveTouchedRows(array_value($this->data), $this->record);
+
+        if ($touched_images === null) {
+            return;
+        }
+
+        $summary = $this->queueProductUpdateViaApi($this->record->refresh(), [...$touched_rows, ...$touched_images]);
 
         if (($summary['updates_queued'] ?? 0) > 0) {
             Notification::make()
@@ -178,6 +185,7 @@ class EditProduct extends EditRecord
         return [
             ...$data,
             ...app(ProductEditStateBuilderService::class)->buildForProduct($product),
+            UpdateImageChoice::STATE_KEY    => [],
             UpdateLanguageChoice::STATE_KEY => UpdateLanguageChoice::allCodes(UpdateLanguageChoice::productShopIds($product)),
         ];
     }

@@ -144,7 +144,9 @@ class ProductForm
                                     ->schema([
                                         TextInput::make('image')
                                             ->label(__('admin/product_imports/batches.product_edit.fields.image_path'))
-                                            ->maxLength(3000),
+                                            ->maxLength(3000)
+                                            // The image choice of the update tab lists these paths.
+                                            ->live(onBlur: true),
                                         TextInput::make('sort_order')
                                             ->label(__('admin/product_imports/batches.product_edit.fields.sort_order'))
                                             ->numeric()
@@ -274,7 +276,7 @@ class ProductForm
                             ->schema(array_map(
                                 static fn (Section $section): Section => $section
                                     ->visible(static fn (?Product $record): bool => $record instanceof Product && $record->exists),
-                                ApiUpdateModeSchema::make(),
+                                ApiUpdateModeSchema::make(has_image_choice: true),
                             ))
                             ->columns(1),
                     ])

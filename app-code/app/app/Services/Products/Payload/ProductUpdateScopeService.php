@@ -14,8 +14,9 @@ use RuntimeException;
 /**
  * Tells the shop how the lists of an update payload apply to the lists it has.
  *
- * The edit page and the catalog send whole lists (`replace`). A file names single rows, so its payload keeps only those
- * rows (`rows`), and the rows that are gone from the local catalog are listed as removed.
+ * The edit page and the catalog send whole lists (`replace`), except a list in which the user has chosen rows. A file
+ * names single rows. In both cases the payload keeps only these rows (`rows`), and the ones that must leave the shop are
+ * listed as removed.
  */
 class ProductUpdateScopeService
 {
@@ -23,11 +24,13 @@ class ProductUpdateScopeService
 
     public const string MODE_ROWS = 'rows';
 
+    public const string SHEET_IMAGE = 'Image';
+
     /**
      * @var array<string, array{list: string, key: string}>
      */
     private const array LISTS = [
-        'Image'             => ['list' => 'images', 'key' => 'image'],
+        self::SHEET_IMAGE   => ['list' => 'images', 'key' => 'image'],
         'Product Category'  => ['list' => 'categories', 'key' => 'id'],
         'Product Attribute' => ['list' => 'attributes', 'key' => 'attribute_id'],
         'Special'           => ['list' => 'specials', 'key' => 'user_group_id'],
@@ -36,13 +39,14 @@ class ProductUpdateScopeService
 
     /**
      * @param  array<string, mixed>  $payload  Result of `ProductPayloadBuilderService::build()` with directives.
-     * @param  array<string, mixed>  $scope  `mode`, and for `rows` also `touched_rows`: sheet => local row keys.
+     * @param  array<string, mixed>  $scope  `mode` and `touched_rows` (sheet => local row keys). In `replace`, other sheets are sent whole.
      * @return array<string, mixed>
      */
     public function apply(array $payload, int $shop_id, array $scope): array
     {
         $directives    = array_value(Arr::get($payload, 'update_directives'));
         $mode          = Arr::get($scope, 'mode');
+        $touched_rows  = array_value(Arr::get($scope, 'touched_rows'));
         $update_scopes = [];
 
         foreach (self::LISTS as $sheet => $config) {
@@ -50,19 +54,21 @@ class ProductUpdateScopeService
                 continue;
             }
 
-            if ($mode === self::MODE_REPLACE) {
+            if ($mode === self::MODE_REPLACE && ! array_key_exists($sheet, $touched_rows)) {
                 $update_scopes[$sheet] = ['mode' => self::MODE_REPLACE];
 
                 continue;
             }
 
-            if ($mode !== self::MODE_ROWS) {
+            if (! in_array($mode, [self::MODE_REPLACE, self::MODE_ROWS], true)) {
                 throw new RuntimeException('The update does not say which rows of "' . $sheet . '" it changes. Create the update again.');
             }
 
-            $touched_keys = array_map(string_value(...), array_values(array_value(Arr::get($scope, 'touched_rows.' . $sheet))));
-            $rows         = array_values(array_filter(
-                array_value($payload[$config['list']] ?? []),
+            $touched_keys = array_map(string_value(...), array_values(array_value($touched_rows[$sheet] ?? null)));
+            // The page deletes a chosen image only in the shop, so the local product still has it.
+            $is_deleted = $sheet === self::SHEET_IMAGE && Arr::get($directives, 'Image.image.action') === 'delete';
+            $rows       = array_values(array_filter(
+                $is_deleted ? [] : array_value($payload[$config['list']] ?? []),
                 static fn (mixed $row): bool => is_array($row)
                     && in_array(string_value($row[$config['key']] ?? ''), $touched_keys, true),
             ));
@@ -71,7 +77,7 @@ class ProductUpdateScopeService
             $removed_rows = $this->makeRemovedRows($sheet, $config['key'], $removed_keys, $shop_id);
 
             if ($rows === [] && $removed_rows === [] && $this->hasChange(array_value($directives[$sheet]), ['set'])) {
-                throw new RuntimeException('The file row names nothing to update in "' . $sheet . '" for this shop.');
+                throw new RuntimeException('The update names nothing to update in "' . $sheet . '" for this shop.');
             }
 
             $payload[$config['list']] = $rows;

@@ -27,6 +27,9 @@ A row always changed the first image of the product, so a file could not change 
 
 - `Current Image` in the sheet `Image` names the image of a file row by its path. `Image` then replaces it, `x` deletes it, and `Sort Order` alone moves it. All other images stay.
 - Without a current image a path is added to the product. `x` or a lone `Sort Order` without a current image fails the row, and so does a path that the product does not have.
+- The product page offers the images of the form, none selected at first. Nothing selected sends the whole list, as before. The catalog has no image choice.
+- The selected paths are stored in `update_scope.touched_rows.Image`. The request then lists single images: Update removes nothing, and Delete removes the selected images only in the shop.
+- The paths are checked against the saved product. A renamed image stops the update with a message, because the page does not know which old path was meant.
 - The path is the key because the shop knows an image only by its path. Local IDs mean nothing to the author of a file.
 
 ## Alternatives Considered

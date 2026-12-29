@@ -173,6 +173,7 @@ The complete function and method inventory is maintained in [Supports Reference]
   - `ProductUpdateQueueService`
   - `ProductUpdateScopeService`, `ProductUpdateLanguageScopeService` (in `Services/Products/Payload/`: limit the lists and the languages of an update request)
   - `UpdateLanguageChoice` (next to `ApiUpdateModeSchema`: the languages that the edit page and the catalog actions send)
+  - `UpdateImageChoice` (next to `ApiUpdateModeSchema`: the images that the edit page sends)
   - `ProcessProductDeleteBatchJob`
   - `ProductDeleteQueueService`
   - `ProcessProductRestoreBatchJob`

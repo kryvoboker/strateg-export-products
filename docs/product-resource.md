@@ -30,6 +30,8 @@ The page and both catalog forms also offer the active languages of the shops, al
 
 Update and Delete on a list (images, categories, attributes, specials, discounts) apply to the whole list: the list in the store becomes the list of the local product.
 
+Only the page can limit the image list. It offers the image paths of the form, none selected at first. With images selected, Update sends only them and removes nothing in the store, and Delete removes only them in the store; the local product keeps its images. To rename an image, select none: the whole list is sent and the old path leaves the store. When the saved product no longer has a selected path, the page is saved, nothing is queued and a message names the path ([ADR 0046](adr/2026/12/0046-choose-update-language-and-image.md)). The store skips an additional image that equals the main image.
+
 ## List Columns and Indicators
 
 - Stores linked to the product.
