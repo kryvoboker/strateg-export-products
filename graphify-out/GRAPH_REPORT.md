@@ -1,34 +1,33 @@
-# Graph Report - send-every-update-row  (2026-12-29)
+# Graph Report - update-number-values  (2026-12-29)
 
 ## Corpus Check
-- 425 files · ~170,660 words
+- 426 files · ~172,088 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 35 file(s) not represented in the graph (top: (none) 19, .xml 9, .neon 5)
 
 ## Summary
-- 4799 nodes · 13036 edges · 229 communities (109 shown, 120 thin omitted)
-- Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 544 edges (avg confidence: 0.85)
+- 4829 nodes · 13147 edges · 228 communities (112 shown, 116 thin omitted)
+- Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 549 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `279f431d`
+- Built from commit: `3f3e62d0`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
-- Category
+- CategoriesTable.php
 - RunsApplicationMigrations
-- Filament\Resources\Pages\EditRecord
+- EditProduct.php
 - ProductImportItem
 - Illuminate\Support\Facades\DB
 - Illuminate\Database\Eloquent\Builder
 - ProductShopBindingService
-- Illuminate\Database\Eloquent\Relations\BelongsTo
+- ModelReadMethodsTest.php
 - ProcessProductUpdateBatchJobDocumentTest
 - ProductForm.php
-- Manufacturer
-- User
-- Shop
+- ManufacturersTable.php
+- string_value
 - ProductEditStateBuilderService
 - AdminPagesRenderTest
 - ProcessProductUpdateItemJobBackupFlowTest.php
@@ -36,119 +35,119 @@
 - ProductImportItemsRelationManager
 - ProductUpdateItem
 - CreateProduct
-- Illuminate\Database\Eloquent\Model
-- UserFactory
+- Illuminate\Support\Str
+- User
 - ProductDeleteItem
 - .schema
 - Illuminate\Database\Schema\Blueprint
 - CatalogReferenceResourcesTest
 - ProductUpdateSheet
-- ProcessCatalogProductRestoreItemJob
+- Shop
 - ProductsTableDeleteQueueTest.php
-- StoppedProductImportTest.php
+- ProductBatchJobsErrorAuditTest.php
 - ProductImportBatch
 - HelpersTest
-- CategoryDescription
-- Illuminate\Database\Eloquent\Relations\BelongsToMany
+- ProductToAttribute
+- Attribute
 - ProcessProductImportBatchJobValuesTest
 - integer_value
 - ProductShop
 - ProcessProductDeleteBatchJobDocumentTest
 - ProductExportItem
-- ShopLanguage.php
-- ProductsTableLocalUpdateQueueTest.php
+- ProductEditPersistenceService.php
+- PHPUnit\Framework\TestCase
 - InteractsWithShopApiTest.php
 - OpaChirikPanelProvider.php
 - InteractsWithShopApi
 - ProcessCatalogProductRestoreItemJobTest
 - Product
-- ProductExportQueueService.php
+- ProductExportQueueService
 - ProductBatchJobsErrorAuditTest
 - ProcessProductImportBatchJob
 - CatalogProductActionsTest
-- Illuminate\Support\Collection
+- ProductDeleteQueueService
 - ProcessProductImportBatchJob.php
-- Illuminate\Database\Capsule\Manager
-- UserResource
+- ProductSearchTablesTest.php
+- ProcessProductUpdateBatchJobNumbersTest
 - Brand
+- Closure
 - ProductDeleteBatchStatusServiceTest
-- Filament\Actions\Action
+- ProductDeleteResource
 - ProcessCatalogProductRestoreBatchJob
 - ProcessProductImportBatchJobNumbersTest
 - ProductUpdateProductResolver
 - Filament\Tables\Table
 - ProductUpdateBatchStatusServiceTest
 - SdkClientGuardTest.php
-- Filament\Schemas\Schema
-- ProcessProductUpdateItemJob
-- ProcessProductExportItemJob
-- ModelReadMethodsTest.php
+- ManufacturerResource
+- ProcessProductUpdateItemJobTest
+- ProductExportItemsStatusEnum
+- ProductUpdateQueueServiceTest.php
 - Illuminate\Database\Eloquent\Collection
 - ProcessCatalogProductRestoreBatchJobTest.php
-- ModelReadMethodsTest
-- ProductUpdateQueueServiceTest
+- Category
+- ProductImportItemProductLinkingTest.php
 - ProductResourceOptionsService.php
 - StoppedProductImportTest
 - Illuminate\Http\Client\Response
 - .parent
 - ProductUpdateDeleteActionsTest
-- ProductDeleteResource
+- ProductBackupRestoreServiceUnusedSelectionTest.php
 - ProcessProductImportBatchJobAutoBindShopIdTest.php
 - ProductImportSheet
 - ProcessProductRestoreBatchJobTest.php
-- ProductShopBindingServiceAttributeTranslationTest.php
-- ListProductUpdateBatches
+- ProductUpdateItemsRelationManager
 - ProcessProductImportBatchJobGoogleSheetsAsyncExportTest
 - ProcessProductExportItemJobFailureTest.php
-- ProductUpdateQueueService
-- ProductImportWorksheetReader.php
+- Illuminate\Support\Collection
+- BrandsTable.php
 - ProductExportRecoveryServiceTest.php
 - ProductUpdateBatch
 - ProcessProductShopBindingJob
 - ProductBackupRestoreService
 - ProcessProductImportBatchJobExcelFullCycleDuplicatesTest
-- PHPUnit\Framework\TestCase
-- .test_it_builds_export_payload_only_from_target_shop_scoped_categories_and_attributes
+- ProductNumberText
+- ProcessProductExportItemJobShopScopePayloadTest.php
 - Throwable
 - RetryFailedExportsDialog
 - ProductUpdateLocalApplier
 - ProductRestoreBatchStatusServiceTest
 - ProcessProductDeleteItemJob
-- .upsertSeoUrls
-- ProcessProductUpdateBatchJob
-- ApiTelegramMessageService
-- AdminPagesRenderTest.php
-- ItemsFinishedWhileQueueingTest
+- ProductUpdateCatalogEntityResolver
+- Filament\Resources\Pages\CreateRecord
+- ProductExportQueueServiceTest
+- Filament\Resources\Pages\ListRecords
+- FakeAiTranslationService
 - ProductBackups
-- ProductImportItemProductLinkingTest
+- ProductUpdateItemsStatusEnum
 - .test_it_creates_seo_urls_for_all_active_shop_languages_after_import_and_binding
 - ProductBatchErrorAuditServiceTest.php
-- AiTranslationHashCacheServicesTest.php
+- AiTranslationCache
 - ProductExportRecoveryService.php
-- 2026_02_23_124552_add_jsonb_indexes_to_product_delete_items_table.php
-- Filament\Forms\Components\DateTimePicker
+- AttributeResource
+- AiTranslationPromptBuilderService
 - UsersTable.php
 - TestCase
 - CategoryResource
-- EditShop
+- ProcessProductUpdateItemJobTest.php
 - CommonTextFormTrait
 - EditProduct
-- 2026_12_24_110000_drop_unique_scope_from_product_backups_table.php
+- ProcessAttributeNameTranslationJob
 - ProductDeleteBatch
 - CreateProductImportBatchGoogleSheetsAsyncTest
 - BatchErrorLogDownloadTest
 - EditProductAttributeNullLanguagePersistenceTest.php
 - autoload-dev
-- Attribute
-- ProductExportQueueServiceTest.php
-- ProductForm
-- ProductShopBindingQueueServiceTest.php
+- AttributesTable.php
+- StoppedProductImportTest.php
+- ApiUpdateModeSchema
+- UpdateFileRowsOfOneProductTest.php
 - helpers.php
 - AiDbCachedTranslatorAbstract
 - ProductImportActionsTest
 - ProductUpdateDocumentReader
 - ProductEditPersistenceService
-- CategoryAttributeDeletionCascadeTest.php
+- {closure#11}
 - ProductEditStateBuilderServiceTest
 - BrandResource
 - ProductUpdateProductResolver.php
@@ -165,24 +164,23 @@
 - package.json
 - AppServiceProvider.php
 - CatalogUpdateFieldModesTest
+- ProductBackupPayloadRestoreService
 - CreateProductDelete
 - ProductImportPayloadTranslationService
-- ProductShopBindingService.php
-- CategoryFormExternalCategoryIdTest.php
+- Illuminate\Database\Eloquent\Model
+- bootstrap/app.php
 - ProductDeleteItemsRelationManager
 - ProductUpdateInstructionsBuilder
-- ProductFormSeoTabsFallbackTest.php
-- ProductImportItemsDeleteVisibilityTest
-- 2025_12_04_215352_add_jsonb_indexes_to_product_import_items_table.php
-- ProductBackupsMigrationTest.php
-- .setUp
-- SdkClientGuardTest
+- 2026_02_19_190200_create_brands_tables.php
+- SingleProductExportToShopOneLiveTest.php
+- ProductExportBatchStatusService.php
+- DatabaseSeeder
+- TestIsolationGuardTest
 - 2026_12_29_140000_allow_one_update_per_file_row_in_product_update_items_table.php
-- ProcessProductRestoreBatchJobTest
 - 0001_01_01_000002_create_jobs_table.php
 - CreateProductImportBatch
 - ProductImportItemsRelationManager.php
-- Longman\TelegramBot\Entities\Update
+- ApiTelegramMessageService
 - require
 - TelegramChatMessageActionEnum
 - composer.json
@@ -192,8 +190,8 @@
 - File
 - config
 - Strateg Export Products
-- ProcessProductImportBatchJobHeaderSpellingTest
-- string_value
+- ProductImportBatchesSourceTypeEnum
+- array_value
 - psr-4
 - category-children-browser.blade.php
 - category-children-browser-node.blade.php
@@ -201,14 +199,14 @@
 - Controller.php
 
 ## God Nodes (most connected - your core abstractions)
-1. `Product` - 300 edges
-2. `Shop` - 232 edges
-3. `ProductUpdateItem` - 185 edges
-4. `ProductImportItem` - 173 edges
-5. `ProductImportBatch` - 168 edges
-6. `ProductShop` - 162 edges
-7. `ProductUpdateBatch` - 155 edges
-8. `TestCase` - 146 edges
+1. `Product` - 303 edges
+2. `Shop` - 234 edges
+3. `ProductUpdateItem` - 191 edges
+4. `ProductImportItem` - 175 edges
+5. `ProductImportBatch` - 170 edges
+6. `ProductShop` - 164 edges
+7. `ProductUpdateBatch` - 159 edges
+8. `TestCase` - 148 edges
 9. `ShopLanguage` - 127 edges
 10. `Category` - 119 edges
 
@@ -217,345 +215,349 @@
   app-code/app/app/Jobs/ProcessProductImportBatchJob.php → app-code/app/app/Supports/helpers.php
 - `{closure#6}()` --calls--> `string_value()`  [INFERRED]
   app-code/app/app/Jobs/ProcessProductImportBatchJob.php → app-code/app/app/Supports/helpers.php
-- `{closure#1}()` --calls--> `integer_value()`  [INFERRED]
-  app-code/app/app/Models/Categories/CategoryProduct.php → app-code/app/app/Supports/helpers.php
 - `{closure#5}()` --calls--> `integer_value()`  [INFERRED]
   app-code/app/app/Models/Products/ProductBackups.php → app-code/app/app/Supports/helpers.php
 - `{closure#1}()` --calls--> `integer_value()`  [INFERRED]
   app-code/app/app/Models/Products/ProductShop.php → app-code/app/app/Supports/helpers.php
+- `{closure#1}()` --calls--> `string_value()`  [INFERRED]
+  app-code/app/app/Models/Shops/Shop.php → app-code/app/app/Supports/helpers.php
 
 ## Import Cycles
 - None detected.
 
-## Communities (229 total, 120 thin omitted)
+## Communities (228 total, 116 thin omitted)
 
-### Community 0 - "Category"
-Cohesion: 0.04
-Nodes (28): CategoriesTable, {closure#1}(), {closure#10}(), {closure#11}(), {closure#12}(), {closure#13}(), {closure#14}(), {closure#15}() (+20 more)
+### Community 0 - "CategoriesTable.php"
+Cohesion: 0.08
+Nodes (16): {closure#1}(), {closure#10}(), {closure#11}(), {closure#12}(), {closure#13}(), {closure#14}(), {closure#15}(), {closure#16}() (+8 more)
 
 ### Community 1 - "RunsApplicationMigrations"
-Cohesion: 0.06
-Nodes (29): ProductImportBatchesSourceTypeEnum, ADMIN_PANEL, CSV_FILE, EXCEL_FILE, GOOGLE_SHEET, ProductImportBatchesStatusEnum, CANCELED, COMPLETED (+21 more)
+Cohesion: 0.11
+Nodes (11): ProductImportItemsStatusEnum, FAILED, NEW, NORMALIZED, NOT_QUEUED, PROCESSING, SUCCESSED, CreateAttribute (+3 more)
 
-### Community 2 - "Filament\Resources\Pages\EditRecord"
-Cohesion: 0.07
-Nodes (8): EditAttribute, EditBrand, EditCategory, EditManufacturer, EditProductDelete, EditShopLanguage, CommonTrait, EditPageTrait
+### Community 2 - "EditProduct.php"
+Cohesion: 0.08
+Nodes (5): EditAttribute, EditProductDelete, EditShop, ShopResource, EditUser
 
 ### Community 3 - "ProductImportItem"
 Cohesion: 0.06
-Nodes (23): {closure#10}(), {closure#11}(), {closure#12}(), {closure#13}(), {closure#14}(), {closure#20}(), {closure#21}(), {closure#22}() (+15 more)
+Nodes (24): {closure#10}(), {closure#11}(), {closure#12}(), {closure#14}(), {closure#21}(), {closure#22}(), {closure#31}(), {closure#33}() (+16 more)
 
 ### Community 4 - "Illuminate\Support\Facades\DB"
 Cohesion: 0.13
-Nodes (5): ProcessAttributeNameTranslationJob, {closure#1}(), ProcessCategoryNameTranslationJob, ProcessProductRestoreBatchJob, ProcessProductTranslationJob
+Nodes (5): ProcessCategoryNameTranslationJob, ProcessProductRestoreBatchJob, ProcessProductTranslationJob, ProcessProductUpdateBatchJob, {closure#5}()
 
 ### Community 5 - "Illuminate\Database\Eloquent\Builder"
-Cohesion: 0.04
-Nodes (56): {closure#1}(), {closure#14}(), {closure#15}(), {closure#17}(), {closure#18}(), {closure#20}(), {closure#21}(), {closure#23}() (+48 more)
+Cohesion: 0.05
+Nodes (51): {closure#1}(), {closure#14}(), {closure#15}(), {closure#16}(), {closure#17}(), {closure#18}(), {closure#20}(), {closure#21}() (+43 more)
 
 ### Community 6 - "ProductShopBindingService"
 Cohesion: 0.08
 Nodes (3): {closure#11}(), {closure#4}(), ProductShopBindingService
 
-### Community 7 - "Illuminate\Database\Eloquent\Relations\BelongsTo"
-Cohesion: 0.04
-Nodes (16): {closure#2}(), AttributeShop, BrandShop, CategoryShop, ManufacturerShop, UserGroupToShop, {closure#13}(), {closure#16}() (+8 more)
+### Community 7 - "ModelReadMethodsTest.php"
+Cohesion: 0.05
+Nodes (12): {closure#2}(), AttributeShop, BrandShop, CategoryShop, ManufacturerShop, {closure#1}(), {closure#5}(), {closure#1}() (+4 more)
 
 ### Community 9 - "ProductForm.php"
 Cohesion: 0.04
 Nodes (9): {closure#2}(), {closure#2}(), {closure#3}(), {closure#7}(), {closure#2}(), {closure#1}(), {closure#14}(), {closure#15}() (+1 more)
 
-### Community 10 - "Manufacturer"
-Cohesion: 0.06
-Nodes (17): {closure#1}(), {closure#10}(), {closure#11}(), {closure#12}(), {closure#3}(), {closure#4}(), {closure#5}(), {closure#6}() (+9 more)
+### Community 10 - "ManufacturersTable.php"
+Cohesion: 0.08
+Nodes (16): {closure#1}(), {closure#10}(), {closure#11}(), {closure#3}(), {closure#4}(), {closure#5}(), {closure#6}(), {closure#7}() (+8 more)
 
-### Community 11 - "User"
-Cohesion: 0.14
-Nodes (3): {closure#1}(), User, ViewProductImportBatchItemsPageTest
-
-### Community 12 - "Shop"
-Cohesion: 0.07
-Nodes (11): {closure#16}(), {closure#47}(), {closure#49}(), {closure#51}(), {closure#53}(), {closure#55}(), {closure#12}(), {closure#24}() (+3 more)
+### Community 12 - "string_value"
+Cohesion: 0.10
+Nodes (8): {closure#2}(), ProcessProductUpdateItemJob, {closure#1}(), {closure#3}(), {closure#5}(), {closure#7}(), {closure#8}(), string_value()
 
 ### Community 16 - "ProcessProductUpdateItemJobBackupFlowTest.php"
-Cohesion: 0.09
-Nodes (19): ProductUpdateItemsStatusEnum, FAILED, NEW, NORMALIZED, NOT_QUEUED, PROCESSING, SUCCESSED, {closure#1}() (+11 more)
+Cohesion: 0.15
+Nodes (10): {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}(), {closure#5}(), {closure#6}(), {closure#7}(), {closure#8}() (+2 more)
 
 ### Community 17 - "ProductUpdateBatchesStatusEnum"
 Cohesion: 0.12
 Nodes (9): ProductUpdateBatchesStatusEnum, CANCELED, COMPLETED, FAILED, NEW, PARTIAL_FAILED, PROCESSING, ProcessCatalogProductRestoreBatchJobTest (+1 more)
 
 ### Community 18 - "ProductImportItemsRelationManager"
-Cohesion: 0.07
-Nodes (13): {closure#36}(), {closure#40}(), {closure#41}(), {closure#42}(), {closure#43}(), {closure#44}(), {closure#45}(), {closure#47}() (+5 more)
+Cohesion: 0.06
+Nodes (13): {closure#40}(), {closure#42}(), {closure#43}(), {closure#44}(), {closure#45}(), {closure#47}(), {closure#49}(), {closure#81}() (+5 more)
 
 ### Community 19 - "ProductUpdateItem"
-Cohesion: 0.06
-Nodes (26): {closure#1}(), {closure#10}(), {closure#11}(), {closure#14}(), {closure#16}(), {closure#17}(), {closure#18}(), {closure#19}() (+18 more)
+Cohesion: 0.07
+Nodes (24): {closure#10}(), {closure#14}(), {closure#16}(), {closure#17}(), {closure#18}(), {closure#19}(), {closure#20}(), {closure#21}() (+16 more)
 
-### Community 22 - "UserFactory"
-Cohesion: 0.12
-Nodes (3): UserFactory, DatabaseSeeder, UserFactoryTest
+### Community 22 - "User"
+Cohesion: 0.08
+Nodes (5): {closure#1}(), User, UserFactory, ViewProductImportBatchItemsPageTest, UserFactoryTest
 
 ### Community 23 - "ProductDeleteItem"
-Cohesion: 0.08
-Nodes (23): {closure#11}(), {closure#12}(), {closure#13}(), {closure#14}(), {closure#15}(), {closure#16}(), {closure#3}(), {closure#4}() (+15 more)
+Cohesion: 0.10
+Nodes (20): {closure#11}(), {closure#12}(), {closure#13}(), {closure#14}(), {closure#15}(), {closure#16}(), {closure#3}(), {closure#4}() (+12 more)
 
 ### Community 24 - ".schema"
 Cohesion: 0.02
-Nodes (104): {closure#1}(), {closure#2}(), down(), up(), {closure#1}(), down(), up(), {closure#1}() (+96 more)
+Nodes (114): {closure#1}(), {closure#2}(), down(), up(), {closure#1}(), down(), up(), {closure#1}() (+106 more)
 
 ### Community 25 - "Illuminate\Database\Schema\Blueprint"
-Cohesion: 0.03
-Nodes (129): {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}(), {closure#10}(), {closure#11}(), {closure#12}(), {closure#13}() (+121 more)
+Cohesion: 0.02
+Nodes (131): {closure#1}(), {closure#2}(), {closure#3}(), down(), up(), {closure#1}(), {closure#2}(), {closure#3}() (+123 more)
 
 ### Community 27 - "ProductUpdateSheet"
 Cohesion: 0.12
-Nodes (5): {closure#23}(), {closure#5}(), {closure#1}(), ProductUpdateSheet, ProductUpdateInstructionsLogicTest
+Nodes (3): {closure#1}(), ProductUpdateSheet, ProductUpdateInstructionsLogicTest
 
-### Community 28 - "ProcessCatalogProductRestoreItemJob"
-Cohesion: 0.12
-Nodes (3): {closure#4}(), {closure#1}(), ProcessCatalogProductRestoreItemJob
+### Community 28 - "Shop"
+Cohesion: 0.07
+Nodes (13): {closure#47}(), {closure#49}(), {closure#51}(), {closure#53}(), {closure#55}(), {closure#12}(), {closure#24}(), {closure#27}() (+5 more)
 
 ### Community 29 - "ProductsTableDeleteQueueTest.php"
 Cohesion: 0.09
 Nodes (3): channel(), ProductsTableDeleteQueueTest, setUser()
 
-### Community 30 - "StoppedProductImportTest.php"
-Cohesion: 0.07
-Nodes (18): ProductDeleteBatchesSourceTypeEnum, ADMIN_PANEL, EXCEL_FILE, GOOGLE_SHEET, LOCAL_PRODUCTS, ProductUpdateBatchesSourceTypeEnum, CSV_FILE, EDIT_PRODUCT_API (+10 more)
+### Community 30 - "ProductBatchJobsErrorAuditTest.php"
+Cohesion: 0.12
+Nodes (11): ProductDeleteBatchesSourceTypeEnum, ADMIN_PANEL, EXCEL_FILE, GOOGLE_SHEET, LOCAL_PRODUCTS, ProductUpdateBatchesSourceTypeEnum, CSV_FILE, EDIT_PRODUCT_API (+3 more)
 
 ### Community 31 - "ProductImportBatch"
 Cohesion: 0.08
-Nodes (18): {closure#2}(), {closure#10}(), {closure#11}(), {closure#12}(), {closure#13}(), {closure#14}(), {closure#15}(), {closure#16}() (+10 more)
+Nodes (17): {closure#2}(), {closure#10}(), {closure#11}(), {closure#12}(), {closure#13}(), {closure#14}(), {closure#15}(), {closure#16}() (+9 more)
 
 ### Community 32 - "HelpersTest"
 Cohesion: 0.13
 Nodes (8): {closure#1}(), {closure#2}(), clear_telephone(), parse_telephone(), string_to_array(), trim_strs_in_arr(), HelpersTest, run()
 
-### Community 33 - "CategoryDescription"
-Cohesion: 0.06
-Nodes (11): {closure#7}(), CategoryDescription, CategoryProduct, {closure#1}(), {closure#14}(), {closure#15}(), {closure#4}(), {closure#5}() (+3 more)
+### Community 33 - "ProductToAttribute"
+Cohesion: 0.05
+Nodes (26): ProductToAttribute, SeoUrl, {closure#1}(), {closure#13}(), {closure#15}(), {closure#16}(), {closure#17}(), {closure#18}() (+18 more)
 
-### Community 34 - "Illuminate\Database\Eloquent\Relations\BelongsToMany"
+### Community 34 - "Attribute"
 Cohesion: 0.06
-Nodes (7): {closure#1}(), {closure#2}(), {closure#1}(), {closure#2}(), {closure#1}(), AiTranslationCacheRelationTrait, SeoUrlRelationTrait
+Nodes (9): Attribute, {closure#1}(), {closure#2}(), {closure#1}(), {closure#2}(), {closure#1}(), AiTranslationCacheRelationTrait, DescriptionsTrait (+1 more)
 
 ### Community 36 - "integer_value"
-Cohesion: 0.14
-Nodes (3): {closure#3}(), integer_value(), {closure#3}()
+Cohesion: 0.11
+Nodes (5): {closure#3}(), {closure#1}(), {closure#1}(), integer_value(), {closure#3}()
 
 ### Community 37 - "ProductShop"
-Cohesion: 0.09
-Nodes (7): {closure#43}(), {closure#65}(), {closure#72}(), {closure#52}(), ProductShop, ProductTableActionService, ProductExportQueueServiceTest
+Cohesion: 0.05
+Nodes (11): ProductForm, {closure#43}(), {closure#65}(), {closure#72}(), {closure#13}(), {closure#20}(), {closure#52}(), ProductShop (+3 more)
 
 ### Community 39 - "ProductExportItem"
-Cohesion: 0.07
-Nodes (8): {closure#1}(), ProductExportItem, {closure#1}(), {closure#2}(), ProductExportBatchStatusService, {closure#3}(), ProcessProductUpdateItemJobBackupFlowTest, SingleProductExportToShopOneLiveTest
+Cohesion: 0.08
+Nodes (8): {closure#1}(), ProcessProductExportItemJob, ProductExportItem, {closure#2}(), {closure#3}(), {closure#4}(), {closure#6}(), {closure#3}()
 
-### Community 40 - "ShopLanguage.php"
-Cohesion: 0.13
-Nodes (9): {closure#1}(), {closure#10}(), {closure#2}(), {closure#4}(), {closure#5}(), {closure#6}(), {closure#8}(), {closure#9}() (+1 more)
+### Community 40 - "ProductEditPersistenceService.php"
+Cohesion: 0.09
+Nodes (11): {closure#1}(), {closure#10}(), {closure#2}(), {closure#4}(), {closure#5}(), {closure#6}(), {closure#8}(), {closure#9}() (+3 more)
+
+### Community 41 - "PHPUnit\Framework\TestCase"
+Cohesion: 0.10
+Nodes (5): ProductFormImmutableFieldsTest, ExampleTest, ProductUpdateItemsNoInlineEditTest, channel(), ProductsTableLocalUpdateQueueTest
 
 ### Community 42 - "InteractsWithShopApiTest.php"
 Cohesion: 0.16
 Nodes (8): {closure#2}(), {closure#3}(), {closure#4}(), {closure#5}(), dateTime(), InteractsWithShopApiTest, isOpenCart(), send()
 
-### Community 43 - "OpaChirikPanelProvider.php"
-Cohesion: 0.06
-Nodes (7): LogFilamentErrors, SetDefaultLocalePrefix, OpaChirikPanelProvider, get_allowed_locales(), {closure#1}(), {closure#2}(), {closure#3}()
-
 ### Community 44 - "InteractsWithShopApi"
-Cohesion: 0.17
+Cohesion: 0.18
 Nodes (3): {closure#1}(), InteractsWithShopApi, validate_url()
 
 ### Community 46 - "Product"
-Cohesion: 0.07
+Cohesion: 0.05
 Nodes (16): {closure#10}(), {closure#11}(), {closure#12}(), {closure#13}(), {closure#4}(), {closure#42}(), {closure#44}(), {closure#45}() (+8 more)
 
-### Community 47 - "ProductExportQueueService.php"
-Cohesion: 0.17
-Nodes (6): {closure#2}(), {closure#3}(), {closure#4}(), {closure#5}(), {closure#6}(), ProductExportQueueService
-
 ### Community 49 - "ProcessProductImportBatchJob"
-Cohesion: 0.07
-Nodes (5): {closure#1}(), {closure#10}(), {closure#11}(), ProcessProductImportBatchJob, {closure#1}()
-
-### Community 51 - "Illuminate\Support\Collection"
 Cohesion: 0.09
-Nodes (25): AttributeForm, {closure#20}(), {closure#59}(), {closure#62}(), {closure#64}(), {closure#66}(), {closure#20}(), {closure#22}() (+17 more)
+Nodes (3): ProcessProductImportBatchJob, list_value(), {closure#1}()
+
+### Community 51 - "ProductDeleteQueueService"
+Cohesion: 0.12
+Nodes (8): ProductDeleteBatchStatusService, ProductDeleteQueueService, NormalizesProductServiceInput, {closure#10}(), {closure#11}(), {closure#12}(), {closure#8}(), {closure#9}()
 
 ### Community 52 - "ProcessProductImportBatchJob.php"
-Cohesion: 0.08
-Nodes (7): ProductImportAttributePairsException, {closure#2}(), {closure#6}(), {closure#7}(), {closure#9}(), {closure#1}(), {closure#1}()
-
-### Community 53 - "Illuminate\Database\Capsule\Manager"
-Cohesion: 0.05
-Nodes (3): channel(), EditProductExternalProductIdTest, {closure#4}()
+Cohesion: 0.10
+Nodes (6): {closure#2}(), {closure#23}(), {closure#5}(), {closure#6}(), {closure#7}(), {closure#9}()
 
 ### Community 55 - "Brand"
-Cohesion: 0.04
-Nodes (16): {closure#1}(), {closure#10}(), {closure#11}(), {closure#12}(), {closure#3}(), {closure#4}(), {closure#5}(), {closure#6}() (+8 more)
+Cohesion: 0.05
+Nodes (10): AttributeDescription, Brand, BrandDescription, {closure#1}(), {closure#2}(), Manufacturer, ManufacturerDescription, ProductToManufacturerBrand (+2 more)
 
-### Community 58 - "Filament\Actions\Action"
-Cohesion: 0.14
-Nodes (5): DownloadBatchErrorLogAction, {closure#41}(), ViewProductDeleteBatch, ViewProductImportBatch, ViewProductUpdateBatch
+### Community 56 - "Closure"
+Cohesion: 0.22
+Nodes (3): LogFilamentErrors, SetDefaultLocalePrefix, get_allowed_locales()
+
+### Community 58 - "ProductDeleteResource"
+Cohesion: 0.06
+Nodes (11): DownloadBatchErrorLogAction, {closure#41}(), ViewProductDeleteBatch, ProductDeleteResource, ProductDeleteForm, {closure#6}(), {closure#7}(), ProductDeletesTable (+3 more)
 
 ### Community 59 - "ProcessCatalogProductRestoreBatchJob"
-Cohesion: 0.09
-Nodes (10): ProcessCatalogProductRestoreBatchJob, {closure#2}(), {closure#5}(), ProductRestoreQueueService, {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}() (+2 more)
+Cohesion: 0.08
+Nodes (12): ProcessCatalogProductRestoreBatchJob, {closure#2}(), {closure#5}(), ProductRestoreQueueService, {closure#1}(), {closure#2}(), {closure#1}(), {closure#2}() (+4 more)
 
 ### Community 62 - "Filament\Tables\Table"
-Cohesion: 0.07
-Nodes (12): AdminNavigationGroupEnum, Catalog, ProductManagement, Shops, Users, AttributeResource, ManufacturerResource, ProductUpdateBatchResource (+4 more)
+Cohesion: 0.06
+Nodes (17): AdminNavigationGroupEnum, Catalog, ProductManagement, Shops, Users, ProductResource, ProductImportBatchResource, ProductImportBatchForm (+9 more)
 
 ### Community 64 - "SdkClientGuardTest.php"
-Cohesion: 0.18
-Nodes (3): {closure#1}(), {closure#2}(), {closure#3}()
+Cohesion: 0.12
+Nodes (4): {closure#1}(), {closure#2}(), {closure#3}(), SdkClientGuardTest
 
-### Community 65 - "Filament\Schemas\Schema"
+### Community 65 - "ManufacturerResource"
 Cohesion: 0.09
-Nodes (7): BrandForm, ManufacturerForm, ProductDeleteForm, ProductImportBatchResource, ProductImportBatchForm, ProductUpdateBatchForm, ShopLanguageForm
+Nodes (6): ManufacturerResource, CreateManufacturer, EditManufacturer, ListManufacturers, ManufacturerForm, ManufacturersTable
 
-### Community 66 - "ProcessProductUpdateItemJob"
-Cohesion: 0.09
-Nodes (3): {closure#2}(), ProcessProductUpdateItemJob, ProcessProductUpdateItemJobTest
+### Community 67 - "ProductExportItemsStatusEnum"
+Cohesion: 0.14
+Nodes (8): ProductExportItemsStatusEnum, EXPORTED, FAILED, NORMALIZED, PARTIAL_FAILED, PROCESSING, QUEUED, ProcessProductExportItemJobFailureTest
 
-### Community 67 - "ProcessProductExportItemJob"
+### Community 68 - "ProductUpdateQueueServiceTest.php"
 Cohesion: 0.10
-Nodes (9): ProductExportItemsStatusEnum, EXPORTED, FAILED, NORMALIZED, PARTIAL_FAILED, PROCESSING, QUEUED, ProcessProductExportItemJob (+1 more)
-
-### Community 68 - "ModelReadMethodsTest.php"
-Cohesion: 0.09
-Nodes (18): {closure#1}(), {closure#1}(), {closure#2}(), {closure#1}(), {closure#2}(), {closure#1}(), {closure#2}(), {closure#1}() (+10 more)
+Nodes (16): {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}(), {closure#5}(), {closure#1}(), {closure#10}(), {closure#11}() (+8 more)
 
 ### Community 69 - "Illuminate\Database\Eloquent\Collection"
-Cohesion: 0.07
-Nodes (5): {closure#50}(), {closure#52}(), {closure#54}(), {closure#56}(), ProductsTable
+Cohesion: 0.10
+Nodes (9): {closure#50}(), {closure#52}(), {closure#54}(), {closure#56}(), {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}() (+1 more)
 
 ### Community 70 - "ProcessCatalogProductRestoreBatchJobTest.php"
-Cohesion: 0.07
-Nodes (16): {closure#1}(), {closure#10}(), {closure#11}(), {closure#12}(), {closure#13}(), {closure#14}(), {closure#15}(), {closure#2}() (+8 more)
+Cohesion: 0.11
+Nodes (11): {closure#1}(), {closure#10}(), {closure#11}(), {closure#12}(), {closure#13}(), {closure#14}(), {closure#15}(), {closure#2}() (+3 more)
+
+### Community 71 - "Category"
+Cohesion: 0.04
+Nodes (12): CategoriesTable, Category, {closure#1}(), {closure#2}(), {closure#3}(), CategoryDescription, {closure#14}(), {closure#19}() (+4 more)
 
 ### Community 73 - "ProductResourceOptionsService.php"
 Cohesion: 0.05
-Nodes (13): {closure#1}(), {closure#11}(), {closure#13}(), {closure#14}(), {closure#15}(), {closure#19}(), {closure#2}(), {closure#3}() (+5 more)
+Nodes (11): {closure#1}(), {closure#11}(), {closure#13}(), {closure#14}(), {closure#2}(), {closure#3}(), {closure#4}(), {closure#5}() (+3 more)
 
 ### Community 75 - "Illuminate\Http\Client\Response"
 Cohesion: 0.15
 Nodes (8): {closure#4}(), {closure#1}(), {closure#2}(), {closure#2}(), {closure#3}(), {closure#4}(), {closure#5}(), {closure#6}()
 
+### Community 76 - ".parent"
+Cohesion: 0.08
+Nodes (6): CategoryAttributeDeletionCascadeTest, CategoryFormExternalCategoryIdTest, ProcessProductRestoreBatchJobTest, ProductFormSeoTabsFallbackTest, channel(), ProductExportItemBatchableCompatibilityTest
+
 ### Community 81 - "ProcessProductRestoreBatchJobTest.php"
 Cohesion: 0.11
 Nodes (13): channel(), {closure#10}(), {closure#11}(), {closure#12}(), {closure#13}(), {closure#2}(), {closure#3}(), {closure#4}() (+5 more)
 
+### Community 83 - "ProductUpdateItemsRelationManager"
+Cohesion: 0.17
+Nodes (4): {closure#1}(), {closure#11}(), ProductUpdateItemsRelationManager, ProductUpdateItemsDeleteVisibilityTest
+
 ### Community 85 - "ProcessProductExportItemJobFailureTest.php"
 Cohesion: 0.04
-Nodes (59): {closure#1}(), {closure#2}(), {closure#1}(), {closure#10}(), {closure#11}(), {closure#12}(), {closure#13}(), {closure#2}() (+51 more)
+Nodes (52): {closure#1}(), {closure#2}(), {closure#1}(), {closure#10}(), {closure#11}(), {closure#12}(), {closure#13}(), {closure#2}() (+44 more)
 
-### Community 86 - "ProductUpdateQueueService"
+### Community 86 - "Illuminate\Support\Collection"
 Cohesion: 0.13
-Nodes (9): ProductUpdateBatchStatusService, ProductUpdateQueueService, {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}(), {closure#5}(), {closure#6}() (+1 more)
+Nodes (8): {closure#62}(), {closure#66}(), {closure#20}(), {closure#26}(), {closure#1}(), {closure#1}(), {closure#4}(), {closure#1}()
+
+### Community 87 - "BrandsTable.php"
+Cohesion: 0.14
+Nodes (10): {closure#1}(), {closure#10}(), {closure#11}(), {closure#3}(), {closure#4}(), {closure#5}(), {closure#6}(), {closure#7}() (+2 more)
 
 ### Community 88 - "ProductExportRecoveryServiceTest.php"
 Cohesion: 0.24
 Nodes (4): {closure#1}(), {closure#2}(), {closure#3}(), ProductExportRecoveryServiceTest
 
 ### Community 89 - "ProductUpdateBatch"
-Cohesion: 0.08
-Nodes (19): {closure#2}(), {closure#11}(), {closure#2}(), {closure#3}(), {closure#4}(), {closure#5}(), {closure#6}(), {closure#7}() (+11 more)
+Cohesion: 0.05
+Nodes (26): {closure#2}(), {closure#11}(), {closure#2}(), {closure#3}(), {closure#4}(), {closure#5}(), {closure#6}(), {closure#7}() (+18 more)
 
 ### Community 90 - "ProcessProductShopBindingJob"
-Cohesion: 0.13
-Nodes (4): ProcessProductShopBindingJob, channel(), ProcessProductShopBindingJobLoggingTest, ProcessProductShopBindingJobTest
+Cohesion: 0.10
+Nodes (7): ProcessProductShopBindingJob, {closure#1}(), {closure#1}(), channel(), ProcessProductShopBindingJobLoggingTest, ProcessProductShopBindingUniqueDispatchTest, ProcessProductShopBindingJobTest
 
-### Community 93 - "PHPUnit\Framework\TestCase"
-Cohesion: 0.13
-Nodes (5): ProductNumberText, ProductFormImmutableFieldsTest, ExampleTest, ProductUpdateItemsNoInlineEditTest, ProductNumberTextTest
+### Community 94 - "ProcessProductExportItemJobShopScopePayloadTest.php"
+Cohesion: 0.07
+Nodes (25): {closure#10}(), {closure#11}(), {closure#12}(), {closure#13}(), {closure#14}(), {closure#15}(), {closure#16}(), {closure#17}() (+17 more)
+
+### Community 95 - "Throwable"
+Cohesion: 0.15
+Nodes (3): ProductBatchErrorAuditService, ProductRestoreBatchStatusService, ProductUpdateBatchStatusService
 
 ### Community 96 - "RetryFailedExportsDialog"
 Cohesion: 0.22
 Nodes (4): RetryFailedExportsDialog, {closure#56}(), {closure#67}(), {closure#23}()
 
-### Community 103 - "AdminPagesRenderTest.php"
-Cohesion: 0.05
-Nodes (15): CreateAttribute, ListAttributes, CreateBrand, ListBrands, CreateManufacturer, ListManufacturers, ListProducts, ListProductDeletes (+7 more)
+### Community 101 - "Filament\Resources\Pages\CreateRecord"
+Cohesion: 0.08
+Nodes (7): CreateProductUpdateBatch, CreateShopLanguage, EditShopLanguage, ListShopLanguages, CommonTrait, CreateShop, CreateUser
+
+### Community 103 - "Filament\Resources\Pages\ListRecords"
+Cohesion: 0.07
+Nodes (8): ListAttributes, ListBrands, ListProductDeletes, ListProductImportBatches, ListProductUpdateBatches, ListShops, ListUsers, UpdateInstructionsImmutableFieldsTest
 
 ### Community 105 - "ProductBackups"
-Cohesion: 0.08
-Nodes (6): ProductBackups, normalize_array_payload(), channel(), ProductBackupsRetentionTest, channel(), ProductBackupRestoreServiceUnusedSelectionTest
+Cohesion: 0.10
+Nodes (3): ProductBackups, ProductBackupsRetentionTest, ProductBackupRestoreServiceUnusedSelectionTest
+
+### Community 106 - "ProductUpdateItemsStatusEnum"
+Cohesion: 0.18
+Nodes (8): ProductUpdateItemsStatusEnum, FAILED, NEW, NORMALIZED, NOT_QUEUED, PROCESSING, SUCCESSED, {closure#1}()
 
 ### Community 108 - "ProductBatchErrorAuditServiceTest.php"
 Cohesion: 0.14
 Nodes (4): {closure#1}(), {closure#2}(), {closure#3}(), ProductBatchErrorAuditServiceTest
 
-### Community 109 - "AiTranslationHashCacheServicesTest.php"
-Cohesion: 0.09
-Nodes (3): {closure#1}(), AiTranslationCache, AiTranslationHashCacheServicesTest
-
 ### Community 110 - "ProductExportRecoveryService.php"
 Cohesion: 0.13
 Nodes (5): ProcessQueueOnceCommand, RecoverStaleProductExportsCommand, {closure#1}(), {closure#2}(), ProductExportRecoveryService
 
-### Community 111 - "2026_02_23_124552_add_jsonb_indexes_to_product_delete_items_table.php"
-Cohesion: 0.40
-Nodes (4): {closure#1}(), {closure#2}(), down(), up()
-
 ### Community 113 - "UsersTable.php"
-Cohesion: 0.10
-Nodes (10): ShopLanguagesTable, ShopsTable, BooleanFilterTrait, FieldOptionResolverTrait, BooleanTableTrait, CommonTextTableTrait, DateTableTrait, ImageTableTrait (+2 more)
+Cohesion: 0.11
+Nodes (7): BooleanFilterTrait, FieldOptionResolverTrait, BooleanTableTrait, CommonTextTableTrait, DateTableTrait, ImageTableTrait, {closure#2}()
 
 ### Community 114 - "TestCase"
 Cohesion: 0.08
-Nodes (8): ExampleTest, OpaChirikPanelLoginPageLoadsTest, ProcessProductShopBindingUniqueDispatchTest, TestCase, ProductFormAttributeTabsFallbackTest, ProductImportItemsEditModalStayOpenTest, RelationManagerQueryContextTest, TestIsolationGuardTest
+Nodes (6): ExampleTest, OpaChirikPanelLoginPageLoadsTest, TestCase, ProductFormAttributeTabsFallbackTest, ProductImportItemsEditModalStayOpenTest, RelationManagerQueryContextTest
 
 ### Community 115 - "CategoryResource"
-Cohesion: 0.08
-Nodes (6): CategoryResource, CreateCategory, {closure#5}(), {closure#6}(), ListCategories, CategoryForm
+Cohesion: 0.07
+Nodes (8): CategoryResource, CreateCategory, EditCategory, {closure#5}(), {closure#6}(), ListCategories, CategoryForm, EditPageTrait
 
-### Community 116 - "EditShop"
-Cohesion: 0.15
-Nodes (3): CreateShop, EditShop, ShopBackupUrlFieldTest
+### Community 116 - "ProcessProductUpdateItemJobTest.php"
+Cohesion: 0.17
+Nodes (8): {closure#10}(), {closure#11}(), {closure#2}(), {closure#3}(), {closure#4}(), {closure#6}(), {closure#8}(), {closure#9}()
 
 ### Community 117 - "CommonTextFormTrait"
-Cohesion: 0.11
-Nodes (6): ShopLanguagesRelationManager, ShopForm, CommonTextFormTrait, ImageFormTrait, ToggleCheckboxFormTrait, UserForm
+Cohesion: 0.09
+Nodes (8): ShopLanguageForm, ShopLanguagesRelationManager, ShopForm, CommonTextFormTrait, DateFormTrait, ImageFormTrait, ToggleCheckboxFormTrait, UserForm
 
 ### Community 118 - "EditProduct"
 Cohesion: 0.15
 Nodes (4): {closure#3}(), EditProduct, EditProductApiSaveSanitizationTest, EditProductImmutableFieldsTest
 
-### Community 119 - "2026_12_24_110000_drop_unique_scope_from_product_backups_table.php"
-Cohesion: 0.40
-Nodes (4): {closure#1}(), {closure#2}(), down(), up()
+### Community 119 - "ProcessAttributeNameTranslationJob"
+Cohesion: 0.24
+Nodes (4): ProcessAttributeNameTranslationJob, {closure#4}(), {closure#1}(), {closure#2}()
 
 ### Community 120 - "ProductDeleteBatch"
-Cohesion: 0.11
-Nodes (11): {closure#1}(), {closure#2}(), {closure#2}(), {closure#3}(), {closure#4}(), {closure#5}(), {closure#6}(), {closure#7}() (+3 more)
+Cohesion: 0.17
+Nodes (5): {closure#1}(), {closure#2}(), {closure#2}(), ProductDeleteBatch, {closure#1}()
 
 ### Community 123 - "EditProductAttributeNullLanguagePersistenceTest.php"
-Cohesion: 0.13
-Nodes (9): {closure#1}(), {closure#2}(), {closure#3}(), down(), up(), {closure#1}(), {closure#2}(), {closure#3}() (+1 more)
+Cohesion: 0.25
+Nodes (4): {closure#1}(), {closure#2}(), {closure#3}(), EditProductAttributeNullLanguagePersistenceTest
 
 ### Community 124 - "autoload-dev"
 Cohesion: 0.67
 Nodes (3): autoload-dev, psr-4, Tests\\
 
-### Community 125 - "Attribute"
+### Community 125 - "AttributesTable.php"
+Cohesion: 0.12
+Nodes (10): {closure#1}(), {closure#10}(), {closure#11}(), {closure#3}(), {closure#4}(), {closure#5}(), {closure#6}(), {closure#7}() (+2 more)
+
+### Community 126 - "StoppedProductImportTest.php"
+Cohesion: 0.14
+Nodes (9): {closure#2}(), {closure#1}(), {closure#3}(), {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}(), {closure#5}() (+1 more)
+
+### Community 128 - "UpdateFileRowsOfOneProductTest.php"
 Cohesion: 0.08
-Nodes (14): AttributesTable, {closure#1}(), {closure#10}(), {closure#11}(), {closure#12}(), {closure#3}(), {closure#4}(), {closure#5}() (+6 more)
-
-### Community 126 - "ProductExportQueueServiceTest.php"
-Cohesion: 0.29
-Nodes (5): {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}(), {closure#5}()
-
-### Community 127 - "ProductForm"
-Cohesion: 0.07
-Nodes (3): ProductResource, ApiUpdateModeSchema, ProductForm
-
-### Community 128 - "ProductShopBindingQueueServiceTest.php"
-Cohesion: 0.25
-Nodes (5): {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}(), ProductShopBindingQueueServiceTest
+Nodes (17): ProductImportBatchesStatusEnum, CANCELED, COMPLETED, FAILED, NEW, PARTIAL_FAILED, PROCESSING, {closure#1}() (+9 more)
 
 ### Community 129 - "helpers.php"
 Cohesion: 0.08
@@ -563,15 +565,19 @@ Nodes (20): {closure#13}(), {closure#14}(), {closure#25}(), decode_html_entities
 
 ### Community 130 - "AiDbCachedTranslatorAbstract"
 Cohesion: 0.05
-Nodes (15): AiDbCachedTranslatorAbstract, OpenAiTranslatorService, AiTranslationService, AttributeDescriptionAiTranslatorService, AttributeNameAiTranslatorService, BrandDescriptionAiTranslatorService, BrandNameAiTranslatorService, CategoryDescriptionAiTranslatorService (+7 more)
+Nodes (16): AiDbCachedTranslatorAbstract, OpenAiTranslatorService, AiTranslationService, OpenAiRateLimiterService, AttributeDescriptionAiTranslatorService, AttributeNameAiTranslatorService, BrandDescriptionAiTranslatorService, BrandNameAiTranslatorService (+8 more)
 
-### Community 134 - "CategoryAttributeDeletionCascadeTest.php"
-Cohesion: 0.17
-Nodes (8): CategoryAttributeDeletionCascadeTest, {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}(), {closure#5}(), {closure#6}(), {closure#7}()
+### Community 134 - "{closure#11}"
+Cohesion: 0.20
+Nodes (3): {closure#1}(), {closure#10}(), {closure#11}()
+
+### Community 136 - "BrandResource"
+Cohesion: 0.11
+Nodes (5): BrandResource, CreateBrand, EditBrand, BrandForm, BrandsTable
 
 ### Community 139 - "ShopLanguage"
-Cohesion: 0.06
-Nodes (4): {closure#91}(), AttributeDescription, ShopLanguage, ProductShopBindingServiceAttributeTranslationTest
+Cohesion: 0.05
+Nodes (18): CategoryProduct, ProductDescription, ShopLanguage, {closure#1}(), {closure#12}(), {closure#15}(), {closure#19}(), {closure#10}() (+10 more)
 
 ### Community 140 - "ProductDeleteBatchesStatusEnum"
 Cohesion: 0.13
@@ -597,21 +603,21 @@ Nodes (27): author, email, name, devDependencies, concurrently, laravel-vite-plu
 Cohesion: 0.18
 Nodes (4): AppServiceProvider, {closure#1}(), {closure#3}(), AppServiceProviderTest
 
-### Community 155 - "ProductShopBindingService.php"
+### Community 155 - "Illuminate\Database\Eloquent\Model"
 Cohesion: 0.03
-Nodes (39): ProductDescription, ProductDiscount, ProductImage, ProductSpecial, ProductToAttribute, SeoUrl, {closure#1}(), {closure#1}() (+31 more)
+Nodes (11): ProductDiscount, ProductImage, ProductSpecial, UserGroupToShop, {closure#13}(), {closure#17}(), {closure#18}(), {closure#12}() (+3 more)
 
-### Community 156 - "CategoryFormExternalCategoryIdTest.php"
-Cohesion: 0.29
-Nodes (4): CategoryFormExternalCategoryIdTest, {closure#1}(), {closure#2}(), {closure#3}()
+### Community 156 - "bootstrap/app.php"
+Cohesion: 0.38
+Nodes (3): {closure#1}(), {closure#2}(), {closure#3}()
 
-### Community 159 - "ProductFormSeoTabsFallbackTest.php"
+### Community 159 - "2026_02_19_190200_create_brands_tables.php"
 Cohesion: 0.33
-Nodes (3): {closure#1}(), {closure#2}(), ProductFormSeoTabsFallbackTest
+Nodes (5): {closure#1}(), {closure#2}(), {closure#3}(), down(), up()
 
-### Community 161 - "2025_12_04_215352_add_jsonb_indexes_to_product_import_items_table.php"
+### Community 161 - "ProductExportBatchStatusService.php"
 Cohesion: 0.40
-Nodes (4): {closure#1}(), {closure#2}(), down(), up()
+Nodes (3): {closure#1}(), {closure#2}(), ProductExportBatchStatusService
 
 ### Community 165 - "2026_12_29_140000_allow_one_update_per_file_row_in_product_update_items_table.php"
 Cohesion: 0.83
@@ -622,19 +628,19 @@ Cohesion: 0.33
 Nodes (5): {closure#1}(), {closure#2}(), {closure#3}(), down(), up()
 
 ### Community 174 - "ProductImportItemsRelationManager.php"
-Cohesion: 0.04
-Nodes (21): {closure#1}(), {closure#23}(), {closure#24}(), {closure#37}(), {closure#38}(), {closure#60}(), {closure#61}(), {closure#63}() (+13 more)
+Cohesion: 0.03
+Nodes (25): {closure#1}(), {closure#23}(), {closure#24}(), {closure#36}(), {closure#37}(), {closure#38}(), {closure#41}(), {closure#60}() (+17 more)
 
-### Community 200 - "Longman\TelegramBot\Entities\Update"
-Cohesion: 0.44
-Nodes (5): get_telegram_doc(), get_telegram_message(), get_telegram_photo(), is_telegram_has_doc(), is_telegram_has_photo()
+### Community 200 - "ApiTelegramMessageService"
+Cohesion: 0.21
+Nodes (6): ApiTelegramMessageService, get_telegram_doc(), get_telegram_message(), get_telegram_photo(), is_telegram_has_doc(), is_telegram_has_photo()
 
 ### Community 205 - "require"
 Cohesion: 0.13
 Nodes (15): require, ext-pdo, ext-xhprof, filament/filament, laravel/framework, laravel-lang/lang, laravel/tinker, livewire/livewire (+7 more)
 
 ### Community 214 - "TelegramChatMessageActionEnum"
-Cohesion: 0.15
+Cohesion: 0.11
 Nodes (12): TelegramChatMessageActionEnum, CHOOSE_STICKER, FIND_LOCATION, RECORD_VIDEO, RECORD_VIDEO_NOTE, RECORD_VOICE, TYPING, UPLOAD_DOCUMENT (+4 more)
 
 ### Community 215 - "composer.json"
@@ -657,9 +663,13 @@ Nodes (7): pestphp/pest-plugin, php-http/discovery, config, allow-plugins, optim
 Cohesion: 0.29
 Nodes (6): Development, Frontend, Production, Stop Containers, Strateg Export Products, Tests
 
-### Community 248 - "string_value"
-Cohesion: 0.10
-Nodes (10): {closure#1}(), {closure#3}(), {closure#5}(), {closure#7}(), {closure#8}(), {closure#1}(), {closure#5}(), {closure#1}() (+2 more)
+### Community 247 - "ProductImportBatchesSourceTypeEnum"
+Cohesion: 0.22
+Nodes (6): ProductImportBatchesSourceTypeEnum, ADMIN_PANEL, CSV_FILE, EXCEL_FILE, GOOGLE_SHEET, ProcessProductImportBatchJobHeaderSpellingTest
+
+### Community 248 - "array_value"
+Cohesion: 0.17
+Nodes (14): AttributeForm, {closure#12}(), {closure#12}(), {closure#20}(), {closure#12}(), {closure#59}(), {closure#64}(), {closure#22}() (+6 more)
 
 ### Community 249 - "psr-4"
 Cohesion: 0.33
@@ -667,23 +677,23 @@ Nodes (6): autoload, files, psr-4, App\\, Database\\Factories\\, Database\\Seede
 
 ## Knowledge Gaps
 - **76 isolated node(s):** `EXCEL_FILE`, `GOOGLE_SHEET`, `ADMIN_PANEL`, `LOCAL_PRODUCTS`, `NEW` (+71 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1183 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **120 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1188 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **116 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Product` connect `Product` to `Category`, `RunsApplicationMigrations`, `ProductImportItem`, `Illuminate\Support\Facades\DB`, `Illuminate\Database\Eloquent\Builder`, `ProductShopBindingService`, `Illuminate\Database\Eloquent\Relations\BelongsTo`, `ProcessProductUpdateBatchJobDocumentTest`, `ProductForm.php`, `Manufacturer`, `Shop`, `ProductImportItemsRestoreFromBackupTest.php`, `ProductEditStateBuilderService`, `ProcessProductUpdateItemJobBackupFlowTest.php`, `ProductUpdateBatchesStatusEnum`, `ProductImportItemsRelationManager`, `Illuminate\Database\Eloquent\Model`, `.schema`, `Illuminate\Database\Schema\Blueprint`, `ProcessCatalogProductRestoreItemJob`, `ProductsTableDeleteQueueTest.php`, `StoppedProductImportTest.php`, `CategoryDescription`, `Illuminate\Database\Eloquent\Relations\BelongsToMany`, `ProcessProductImportBatchJobValuesTest`, `ProductShop`, `ProcessProductDeleteBatchJobDocumentTest`, `ProductExportItem`, `ProductsTableLocalUpdateQueueTest.php`, `ProcessCatalogProductRestoreItemJobTest`, `ProductBatchJobsErrorAuditTest`, `ProcessProductImportBatchJob`, `CatalogProductActionsTest`, `ProcessProductImportBatchJob.php`, `Illuminate\Database\Capsule\Manager`, `Brand`, `ProductSearchTablesTest.php`, `Filament\Actions\Action`, `ProcessCatalogProductRestoreBatchJob`, `ProcessProductImportBatchJobNumbersTest`, `ProductUpdateProductResolver`, `Filament\Tables\Table`, `ProcessProductUpdateItemJob`, `ProcessProductExportItemJob`, `ModelReadMethodsTest.php`, `Illuminate\Database\Eloquent\Collection`, `ProcessCatalogProductRestoreBatchJobTest.php`, `ProductUpdateQueueServiceTest`, `StoppedProductImportTest`, `ProductUpdateDeleteActionsTest`, `ProcessProductRestoreBatchJobTest.php`, `ProductShopBindingServiceAttributeTranslationTest.php`, `ProcessProductExportItemJobFailureTest.php`, `ProductUpdateQueueService`, `ProductUpdateBatch`, `ProductBackupRestoreService`, `ProcessProductImportBatchJobExcelFullCycleDuplicatesTest`, `.test_it_builds_export_payload_only_from_target_shop_scoped_categories_and_attributes`, `ProductUpdateLocalApplier`, `ProcessProductDeleteItemJob`, `ItemsFinishedWhileQueueingTest`, `ProductBackups`, `ProductImportItemProductLinkingTest`, `.test_it_creates_seo_urls_for_all_active_shop_languages_after_import_and_binding`, `AiTranslationHashCacheServicesTest.php`, `EditProduct`, `ProductForm`, `AiDbCachedTranslatorAbstract`, `ProductImportActionsTest`, `ProductEditPersistenceService`, `ProductUpdateProductResolver.php`, `ShopLanguage`, `ProductTranslationDispatchTest`, `EditProductPageTest`, `CatalogUpdateFieldModesTest`, `ProductShopBindingService.php`, `ProductUpdateInstructionsBuilder`, `ProductBackupsMigrationTest.php`, `.setUp`, `ProcessProductRestoreBatchJobTest`, `ProductImportItemsRelationManager.php`, `ProcessProductImportBatchJobHeaderSpellingTest`, `string_value`?**
-  _High betweenness centrality (0.127) - this node is a cross-community bridge._
+- **Why does `Product` connect `Product` to `RunsApplicationMigrations`, `EditProduct.php`, `ProductImportItem`, `Illuminate\Support\Facades\DB`, `Illuminate\Database\Eloquent\Builder`, `ProductShopBindingService`, `ModelReadMethodsTest.php`, `ProcessProductUpdateBatchJobDocumentTest`, `ProductForm.php`, `string_value`, `ProductImportItemsRestoreFromBackupTest.php`, `ProductEditStateBuilderService`, `ProcessProductUpdateItemJobBackupFlowTest.php`, `ProductUpdateBatchesStatusEnum`, `ProductImportItemsRelationManager`, `Illuminate\Support\Str`, `.schema`, `Illuminate\Database\Schema\Blueprint`, `Shop`, `ProductsTableDeleteQueueTest.php`, `ProductBatchJobsErrorAuditTest.php`, `ProductToAttribute`, `Attribute`, `ProcessProductImportBatchJobValuesTest`, `ProductShop`, `ProcessProductDeleteBatchJobDocumentTest`, `ProductExportItem`, `ProductEditPersistenceService.php`, `PHPUnit\Framework\TestCase`, `ProcessCatalogProductRestoreItemJobTest`, `ProductBatchJobsErrorAuditTest`, `ProcessProductImportBatchJob`, `CatalogProductActionsTest`, `ProcessProductImportBatchJob.php`, `ProductSearchTablesTest.php`, `ProcessProductUpdateBatchJobNumbersTest`, `Brand`, `ProductDeleteResource`, `ProcessCatalogProductRestoreBatchJob`, `ProcessProductImportBatchJobNumbersTest`, `ProductUpdateProductResolver`, `Filament\Tables\Table`, `ProcessProductUpdateItemJobTest`, `ProductExportItemsStatusEnum`, `ProductUpdateQueueServiceTest.php`, `ProcessCatalogProductRestoreBatchJobTest.php`, `Category`, `ProductImportItemProductLinkingTest.php`, `StoppedProductImportTest`, `.parent`, `ProductUpdateDeleteActionsTest`, `ProductBackupRestoreServiceUnusedSelectionTest.php`, `ProcessProductRestoreBatchJobTest.php`, `ProductShopBindingServiceAttributeTranslationTest.php`, `ProcessProductExportItemJobFailureTest.php`, `ProductUpdateBatch`, `ProductBackupRestoreService`, `ProcessProductImportBatchJobExcelFullCycleDuplicatesTest`, `ProcessProductExportItemJobShopScopePayloadTest.php`, `ProductUpdateLocalApplier`, `ProcessProductDeleteItemJob`, `ProductUpdateCatalogEntityResolver`, `ProductBackups`, `ProductUpdateItemsStatusEnum`, `.test_it_creates_seo_urls_for_all_active_shop_languages_after_import_and_binding`, `TestCase`, `ProcessProductUpdateItemJobTest.php`, `EditProduct`, `ProcessAttributeNameTranslationJob`, `StoppedProductImportTest.php`, `UpdateFileRowsOfOneProductTest.php`, `AiDbCachedTranslatorAbstract`, `ProductImportActionsTest`, `ProductEditPersistenceService`, `ProductUpdateProductResolver.php`, `ShopLanguage`, `ProductTranslationDispatchTest`, `EditProductPageTest`, `CatalogUpdateFieldModesTest`, `ProductBackupPayloadRestoreService`, `Illuminate\Database\Eloquent\Model`, `ProductUpdateInstructionsBuilder`, `SingleProductExportToShopOneLiveTest.php`, `ProductExportItem.php`, `ProductImportItemsRelationManager.php`, `ProductImportBatchesSourceTypeEnum`?**
+  _High betweenness centrality (0.129) - this node is a cross-community bridge._
 - **What connects `EXCEL_FILE`, `GOOGLE_SHEET`, `ADMIN_PANEL` to the rest of the system?**
   _76 weakly-connected nodes found - possible documentation gaps or missing edges._
-- **Should `Category` be split into smaller, more focused modules?**
-  _Cohesion score 0.03990384615384615 - nodes in this community are weakly interconnected._
-- **Why does `Shop` connect `Shop` to `Category`, `RunsApplicationMigrations`, `ProductImportActionsTest`, `Illuminate\Support\Facades\DB`, `Illuminate\Database\Eloquent\Builder`, `ProductShopBindingService`, `Illuminate\Database\Eloquent\Relations\BelongsTo`, `ProcessProductUpdateBatchJobDocumentTest`, `ProductForm.php`, `Manufacturer`, `ProductEditStateBuilderServiceTest`, `AdminPagesRenderTest`, `ProcessProductUpdateItemJobBackupFlowTest.php`, `ProductUpdateBatchesStatusEnum`, `ProductImportItemsRelationManager`, `ProductUpdateItem`, `EditProductPageTest`, `Illuminate\Database\Eloquent\Model`, `ProductDeleteItem`, `CatalogUpdateFieldModesTest`, `Illuminate\Database\Schema\Blueprint`, `CatalogReferenceResourcesTest`, `ProductShopBindingService.php`, `ProcessCatalogProductRestoreItemJob`, `CatalogEntityShopScopedDuplicationTest.php`, `StoppedProductImportTest.php`, `ProductImportBatch`, `Illuminate\Database\Eloquent\Relations\BelongsToMany`, `.setUp`, `ProcessProductDeleteBatchJobDocumentTest`, `ProductExportItem`, `InteractsWithShopApiTest.php`, `InteractsWithShopApi`, `ProcessCatalogProductRestoreItemJobTest`, `ProductImportItemsRelationManager.php`, `ProcessProductImportBatchJob`, `CatalogProductActionsTest`, `ProcessProductImportBatchJob.php`, `Brand`, `ProcessProductImportBatchJobNumbersTest`, `Filament\Tables\Table`, `ProcessProductUpdateItemJob`, `ProcessProductExportItemJob`, `ProcessCatalogProductRestoreBatchJobTest.php`, `StoppedProductImportTest`, `Illuminate\Http\Client\Response`, `ProductUpdateDeleteActionsTest`, `ProductShopBindingServiceAttributeTranslationTest.php`, `ProcessProductExportItemJobFailureTest.php`, `ProductUpdateQueueService`, `ProductUpdateBatch`, `.test_it_builds_export_payload_only_from_target_shop_scoped_categories_and_attributes`, `ProcessProductDeleteItemJob`, `AdminPagesRenderTest.php`, `ItemsFinishedWhileQueueingTest`, `EditShop`, `CommonTextFormTrait`, `ProcessProductImportBatchJobHeaderSpellingTest`, `string_value`, `Attribute`, `ProductForm`?**
-  _High betweenness centrality (0.109) - this node is a cross-community bridge._
+- **Should `CategoriesTable.php` be split into smaller, more focused modules?**
+  _Cohesion score 0.08333333333333333 - nodes in this community are weakly interconnected._
+- **Why does `Shop` connect `Shop` to `CategoriesTable.php`, `RunsApplicationMigrations`, `UpdateFileRowsOfOneProductTest.php`, `ProductImportActionsTest`, `Illuminate\Support\Facades\DB`, `Illuminate\Database\Eloquent\Builder`, `{closure#11}`, `ModelReadMethodsTest.php`, `ProductShopBindingService`, `ProductForm.php`, `ManufacturersTable.php`, `Illuminate\Database\Eloquent\Relations\HasMany`, `string_value`, `ShopLanguage`, `ProcessProductUpdateBatchJobDocumentTest`, `AdminPagesRenderTest`, `ProcessProductUpdateItemJobBackupFlowTest.php`, `ProductUpdateBatchesStatusEnum`, `ProductImportItemsRelationManager`, `ProductUpdateItem`, `EditProductPageTest`, `ProductDeleteItem`, `CatalogUpdateFieldModesTest`, `Illuminate\Database\Schema\Blueprint`, `CatalogReferenceResourcesTest`, `Illuminate\Database\Eloquent\Model`, `.schema`, `ProductImportBatch`, `SingleProductExportToShopOneLiveTest.php`, `Attribute`, `ProductShop`, `ProcessProductDeleteBatchJobDocumentTest`, `ProductExportItem`, `ProductEditStateBuilderServiceTest`, `InteractsWithShopApiTest.php`, `InteractsWithShopApi`, `ProcessCatalogProductRestoreItemJobTest`, `ProductImportItemsRelationManager.php`, `CatalogProductActionsTest`, `ProcessProductImportBatchJob.php`, `ProcessProductUpdateBatchJobNumbersTest`, `Brand`, `ProcessProductImportBatchJobNumbersTest`, `Filament\Tables\Table`, `ProcessProductUpdateItemJobTest`, `ProductExportItemsStatusEnum`, `ProcessCatalogProductRestoreBatchJobTest.php`, `Category`, `StoppedProductImportTest`, `Illuminate\Http\Client\Response`, `ProductUpdateDeleteActionsTest`, `ProductShopBindingServiceAttributeTranslationTest.php`, `ProcessProductExportItemJobFailureTest.php`, `BrandsTable.php`, `ProductUpdateBatch`, `ProcessProductExportItemJobShopScopePayloadTest.php`, `ProcessProductDeleteItemJob`, `ProductBackups`, `TestCase`, `ProcessProductUpdateItemJobTest.php`, `CommonTextFormTrait`, `ProductImportBatchesSourceTypeEnum`, `AttributesTable.php`, `StoppedProductImportTest.php`?**
+  _High betweenness centrality (0.094) - this node is a cross-community bridge._
 - **Should `RunsApplicationMigrations` be split into smaller, more focused modules?**
-  _Cohesion score 0.06328320802005012 - nodes in this community are weakly interconnected._
-- **Why does `TestCase` connect `TestCase` to `ProductShopBindingQueueServiceTest.php`, `RunsApplicationMigrations`, `ProductImportActionsTest`, `CategoryAttributeDeletionCascadeTest.php`, `ProductEditStateBuilderServiceTest`, `ProcessProductUpdateBatchJobDocumentTest`, `User`, `Shop`, `ProductDeleteBatchesStatusEnum`, `ProductTranslationDispatchTest`, `AdminPagesRenderTest`, `ProcessProductUpdateItemJobBackupFlowTest.php`, `ProductUpdateBatchesStatusEnum`, `StoppedDocumentPreparationTest`, `EditProductPageTest`, `UserFactory`, `CatalogUpdateFieldModesTest`, `.schema`, `Illuminate\Database\Schema\Blueprint`, `CatalogReferenceResourcesTest`, `AppServiceProvider.php`, `CategoryFormExternalCategoryIdTest.php`, `StoppedProductImportTest.php`, `ProductImportBatch`, `ProductFormSeoTabsFallbackTest.php`, `HelpersTest`, `ProductBackupsMigrationTest.php`, `ProcessProductImportBatchJobValuesTest`, `.setUp`, `SdkClientGuardTest`, `ProcessProductDeleteBatchJobDocumentTest`, `ProcessProductRestoreBatchJobTest`, `ProductExportItem`, `ProductShop`, `InteractsWithShopApiTest.php`, `ProcessCatalogProductRestoreItemJobTest`, `ProductBatchJobsErrorAuditTest`, `CatalogProductActionsTest`, `ProcessProductImportBatchJob.php`, `ProductDeleteBatchStatusServiceTest`, `ProcessCatalogProductRestoreBatchJob`, `ProcessProductImportBatchJobNumbersTest`, `ProductUpdateBatchStatusServiceTest`, `SdkClientGuardTest.php`, `ProcessProductUpdateItemJob`, `ProcessProductExportItemJob`, `ModelReadMethodsTest.php`, `ProcessCatalogProductRestoreBatchJobTest.php`, `ModelReadMethodsTest`, `ProductUpdateQueueServiceTest`, `StoppedProductImportTest`, `ProductUpdateDeleteActionsTest`, `ProductImportSheet`, `ProcessProductRestoreBatchJobTest.php`, `ProcessProductImportBatchJobGoogleSheetsAsyncExportTest`, `ProcessProductExportItemJobFailureTest.php`, `ProductUpdateQueueService`, `ProductExportRecoveryServiceTest.php`, `ProcessProductShopBindingJob`, `ProcessProductImportBatchJobExcelFullCycleDuplicatesTest`, `.test_it_builds_export_payload_only_from_target_shop_scoped_categories_and_attributes`, `ProductRestoreBatchStatusServiceTest`, `ProcessProductDeleteItemJob`, `AdminPagesRenderTest.php`, `ItemsFinishedWhileQueueingTest`, `.test_it_creates_seo_urls_for_all_active_shop_languages_after_import_and_binding`, `ProductBatchErrorAuditServiceTest.php`, `EditShop`, `ProcessProductImportBatchJobHeaderSpellingTest`, `CreateProductImportBatchGoogleSheetsAsyncTest`, `BatchErrorLogDownloadTest`, `EditProductAttributeNullLanguagePersistenceTest.php`, `ProductExportQueueServiceTest.php`?**
-  _High betweenness centrality (0.061) - this node is a cross-community bridge._
-- **Should `Filament\Resources\Pages\EditRecord` be split into smaller, more focused modules?**
-  _Cohesion score 0.07317073170731707 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.1051693404634581 - nodes in this community are weakly interconnected._
+- **Why does `TestCase` connect `TestCase` to `UpdateFileRowsOfOneProductTest.php`, `RunsApplicationMigrations`, `ProductImportActionsTest`, `ProductEditStateBuilderServiceTest`, `ProcessProductUpdateBatchJobDocumentTest`, `ModelReadMethodsTest.php`, `ProductDeleteBatchesStatusEnum`, `ProductTranslationDispatchTest`, `AdminPagesRenderTest`, `ProcessProductUpdateItemJobBackupFlowTest.php`, `ProductUpdateBatchesStatusEnum`, `StoppedDocumentPreparationTest`, `EditProductPageTest`, `User`, `CatalogUpdateFieldModesTest`, `.schema`, `Illuminate\Database\Schema\Blueprint`, `CatalogReferenceResourcesTest`, `AppServiceProvider.php`, `Shop`, `ProductBatchJobsErrorAuditTest.php`, `ProductImportBatch`, `SingleProductExportToShopOneLiveTest.php`, `HelpersTest`, `ProcessProductImportBatchJobValuesTest`, `TestIsolationGuardTest`, `ProcessProductDeleteBatchJobDocumentTest`, `InteractsWithShopApiTest.php`, `ProcessCatalogProductRestoreItemJobTest`, `ProductBatchJobsErrorAuditTest`, `CatalogProductActionsTest`, `ProcessProductUpdateBatchJobNumbersTest`, `Brand`, `ProductDeleteBatchStatusServiceTest`, `ProcessCatalogProductRestoreBatchJob`, `ProcessProductImportBatchJobNumbersTest`, `ProductUpdateBatchStatusServiceTest`, `SdkClientGuardTest.php`, `ProcessProductUpdateItemJobTest`, `ProductExportItemsStatusEnum`, `ProductUpdateQueueServiceTest.php`, `ProcessCatalogProductRestoreBatchJobTest.php`, `Category`, `StoppedProductImportTest`, `.parent`, `ProductUpdateDeleteActionsTest`, `ProductImportSheet`, `ProcessProductRestoreBatchJobTest.php`, `ProcessProductImportBatchJobGoogleSheetsAsyncExportTest`, `ProcessProductExportItemJobFailureTest.php`, `ProductExportRecoveryServiceTest.php`, `ProductUpdateBatch`, `ProcessProductShopBindingJob`, `ProcessProductImportBatchJobExcelFullCycleDuplicatesTest`, `ProcessProductExportItemJobShopScopePayloadTest.php`, `ProductRestoreBatchStatusServiceTest`, `ProcessProductDeleteItemJob`, `ProductUpdateCatalogEntityResolver`, `ProductExportQueueServiceTest`, `.test_it_creates_seo_urls_for_all_active_shop_languages_after_import_and_binding`, `ProductBatchErrorAuditServiceTest.php`, `ProcessProductUpdateItemJobTest.php`, `ProductImportBatchesSourceTypeEnum`, `CreateProductImportBatchGoogleSheetsAsyncTest`, `BatchErrorLogDownloadTest`, `EditProductAttributeNullLanguagePersistenceTest.php`, `StoppedProductImportTest.php`?**
+  _High betweenness centrality (0.065) - this node is a cross-community bridge._
+- **Should `EditProduct.php` be split into smaller, more focused modules?**
+  _Cohesion score 0.08387096774193549 - nodes in this community are weakly interconnected._
