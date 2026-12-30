@@ -32,6 +32,7 @@ use App\Models\Shops\ShopLanguage;
 use App\Services\Products\Import\ManualCategoryRows;
 use App\Services\Products\Import\ProductImportSheet;
 use App\Services\Products\Import\ProductImportWorksheetReader;
+use App\Services\Products\PriceRules;
 use App\Services\Products\ProductBatchErrorAuditService;
 use App\Services\Products\Update\ProductUpdateSheet;
 use App\Supports\Services\SeoSlug\DefaultSeoSlugService;
@@ -446,8 +447,8 @@ class ProcessProductImportBatchJob implements ShouldQueue
             'categories'   => ManualCategoryRows::toImportRows(list_value(Arr::get($raw_data, 'admin_categories'))),
             'attributes'   => list_value(Arr::get($raw_data, 'admin_attributes')),
             'seo_urls'     => list_value(Arr::get($raw_data, 'admin_seo_urls')),
-            'specials'     => list_value(Arr::get($raw_data, 'admin_specials')),
-            'discounts'    => list_value(Arr::get($raw_data, 'admin_discounts')),
+            'specials'     => PriceRules::withoutUntouchedRows(list_value(Arr::get($raw_data, 'admin_specials'))),
+            'discounts'    => PriceRules::withoutUntouchedRows(list_value(Arr::get($raw_data, 'admin_discounts'))),
             'source_meta'  => [
                 'type' => ProductImportBatchesSourceTypeEnum::ADMIN_PANEL->value,
             ],
@@ -1246,8 +1247,8 @@ class ProcessProductImportBatchJob implements ShouldQueue
         $this->upsertProductAttributes($product_id, Arr::get($payload, 'attributes', []), $payload);
         $this->upsertProductManufacturerBrandBinding($product_id, normalize_array_payload(Arr::get($payload, 'product')));
         $this->upsertSeoUrls($product_id, $payload, Arr::get($payload, 'seo_urls', []));
-        $this->upsertProductSpecials($product_id, Arr::get($payload, 'specials', []));
-        $this->upsertProductDiscounts($product_id, Arr::get($payload, 'discounts', []));
+        $this->createProductSpecials($product_id, Arr::get($payload, 'specials', []));
+        $this->createProductDiscounts($product_id, Arr::get($payload, 'discounts', []));
     }
 
     private function upsertProductDescriptions(int $product_id, mixed $description_rows): void
@@ -1604,56 +1605,17 @@ class ProcessProductImportBatchJob implements ShouldQueue
         }
     }
 
-    private function upsertProductSpecials(int $product_id, mixed $special_rows): void
+    private function createProductSpecials(int $product_id, mixed $special_rows): void
     {
-        if (! is_array($special_rows)) {
-            return;
-        }
-
-        foreach ($special_rows as $special_row) {
-            if (! is_array($special_row)) {
-                continue;
-            }
-
-            ProductSpecial::query()->updateOrCreate(
-                [
-                    'product_id'    => $product_id,
-                    'user_group_id' => (int) ProductImportSheet::number($special_row, 'user_group_id', 1),
-                ],
-                [
-                    'price'      => ProductImportSheet::number($special_row, 'price', 0),
-                    'priority'   => (int) ProductImportSheet::number($special_row, 'priority', 1),
-                    'date_start' => Arr::get($special_row, 'date_start') ?: now()->toDateTimeString(),
-                    'date_end'   => Arr::get($special_row, 'date_end') ?: now()->toDateTimeString(),
-                ]
-            );
+        foreach (PriceRules::fromRows($special_rows, PriceRules::SPECIAL) as $price) {
+            ProductSpecial::query()->create(['product_id' => $product_id, ...$price]);
         }
     }
 
-    private function upsertProductDiscounts(int $product_id, mixed $discount_rows): void
+    private function createProductDiscounts(int $product_id, mixed $discount_rows): void
     {
-        if (! is_array($discount_rows)) {
-            return;
-        }
-
-        foreach ($discount_rows as $discount_row) {
-            if (! is_array($discount_row)) {
-                continue;
-            }
-
-            ProductDiscount::query()->updateOrCreate(
-                [
-                    'product_id'    => $product_id,
-                    'user_group_id' => (int) ProductImportSheet::number($discount_row, 'user_group_id', 1),
-                ],
-                [
-                    'quantity'   => max((int) ProductImportSheet::number($discount_row, 'quantity', 1), 1),
-                    'price'      => ProductImportSheet::number($discount_row, 'price', 0),
-                    'priority'   => (int) ProductImportSheet::number($discount_row, 'priority', 1),
-                    'date_start' => Arr::get($discount_row, 'date_start') ?: now()->toDateTimeString(),
-                    'date_end'   => Arr::get($discount_row, 'date_end') ?: now()->toDateTimeString(),
-                ]
-            );
+        foreach (PriceRules::fromRows($discount_rows, PriceRules::DISCOUNT) as $price) {
+            ProductDiscount::query()->create(['product_id' => $product_id, ...$price]);
         }
     }
 

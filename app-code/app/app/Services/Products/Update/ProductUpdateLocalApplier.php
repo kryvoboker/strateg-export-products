@@ -8,12 +8,11 @@ use App\Models\Brands\BrandShop;
 use App\Models\Categories\CategoryProduct;
 use App\Models\Manufacturers\ManufacturerShop;
 use App\Models\Products\Product;
-use App\Models\Products\ProductDiscount;
-use App\Models\Products\ProductSpecial;
 use App\Models\Products\ProductToAttribute;
 use App\Models\Products\ProductToManufacturerBrand;
 use App\Models\Seo\SeoUrl;
 use App\Models\Shops\ShopLanguage;
+use App\Services\Products\PriceRules;
 use Closure;
 use Illuminate\Support\Str;
 
@@ -42,6 +41,7 @@ class ProductUpdateLocalApplier
         private readonly ProductUpdateCatalogEntityResolver $entity_resolver,
         private readonly ProductUpdateDescriptionApplier $description_applier = new ProductUpdateDescriptionApplier(),
         private readonly ProductUpdateImageApplier $image_applier = new ProductUpdateImageApplier(),
+        private readonly ProductUpdatePriceApplier $price_applier = new ProductUpdatePriceApplier(),
     ) {
     }
 
@@ -77,8 +77,8 @@ class ProductUpdateLocalApplier
             $resolved_shop_id,
             $row_instructions['Seo Url']['fields'] ?? [],
         );
-        $touched_rows['Special']  = $this->applyLocalSpecialUpdates($product_id, $row_instructions['Special']['fields'] ?? []);
-        $touched_rows['Discount'] = $this->applyLocalDiscountUpdates($product_id, $row_instructions['Discount']['fields'] ?? []);
+        $touched_rows['Special']  = $this->price_applier->apply($product_id, PriceRules::SPECIAL, $row_instructions['Special']['fields'] ?? []);
+        $touched_rows['Discount'] = $this->price_applier->apply($product_id, PriceRules::DISCOUNT, $row_instructions['Discount']['fields'] ?? []);
 
         return array_filter($touched_rows);
     }
@@ -114,7 +114,7 @@ class ProductUpdateLocalApplier
             }
 
             if ($action === 'set') {
-                $updates[$column] = $this->typedValue('Product', $normalized_header, (string) $field_config['type'], $instruction['value']);
+                $updates[$column] = ProductUpdateSheet::typedValue('Product', $normalized_header, (string) $field_config['type'], $instruction['value']);
             }
         }
 
@@ -496,155 +496,6 @@ class ProductUpdateLocalApplier
         }
 
         return $updates;
-    }
-
-    /**
-     * @param  array<string,array{action:string,value:mixed}>  $special_fields
-     * @return list<int>  IDs of the customer groups the row changes or removes
-     */
-    private function applyLocalSpecialUpdates(int $product_id, array $special_fields): array
-    {
-        if ($product_id <= 0 || $special_fields === []) {
-            return [];
-        }
-
-        $special_updates = $this->buildPriceRuleUpdates('Special', $special_fields);
-        if ($special_updates === null) {
-            return [];
-        }
-
-        if (($special_updates['__delete_all'] ?? false) === true) {
-            $removed_group_ids = ProductSpecial::query()->where('product_id', $product_id)->pluck('user_group_id');
-            ProductSpecial::query()->where('product_id', $product_id)->delete();
-
-            return array_values($removed_group_ids->map(integer_value(...))->unique()->all());
-        }
-
-        $user_group_id = integer_value($special_updates['user_group_id'] ?? 1);
-        unset($special_updates['user_group_id'], $special_updates['__delete_all']);
-
-        ProductSpecial::query()->updateOrCreate(
-            [
-                'product_id'    => $product_id,
-                'user_group_id' => $user_group_id,
-            ],
-            $special_updates,
-        );
-
-        return [$user_group_id];
-    }
-
-    /**
-     * @param  array<string,array{action:string,value:mixed}>  $discount_fields
-     * @return list<int>  IDs of the customer groups the row changes or removes
-     */
-    private function applyLocalDiscountUpdates(int $product_id, array $discount_fields): array
-    {
-        if ($product_id <= 0 || $discount_fields === []) {
-            return [];
-        }
-
-        $discount_updates = $this->buildPriceRuleUpdates('Discount', $discount_fields);
-        if ($discount_updates === null) {
-            return [];
-        }
-
-        if (($discount_updates['__delete_all'] ?? false) === true) {
-            $removed_group_ids = ProductDiscount::query()->where('product_id', $product_id)->pluck('user_group_id');
-            ProductDiscount::query()->where('product_id', $product_id)->delete();
-
-            return array_values($removed_group_ids->map(integer_value(...))->unique()->all());
-        }
-
-        $user_group_id = integer_value($discount_updates['user_group_id'] ?? 1);
-        unset($discount_updates['user_group_id'], $discount_updates['__delete_all']);
-
-        ProductDiscount::query()->updateOrCreate(
-            [
-                'product_id'    => $product_id,
-                'user_group_id' => $user_group_id,
-            ],
-            $discount_updates,
-        );
-
-        return [$user_group_id];
-    }
-
-    /**
-     * @param  array<string,array{action:string,value:mixed}>  $fields
-     * @return array<string, mixed>|null
-     */
-    private function buildPriceRuleUpdates(string $sheet, array $fields): ?array
-    {
-        $field_map = [
-            ProductUpdateSheet::normalizeHeaderKey('User Group Id') => ['column' => 'user_group_id', 'type' => 'int', 'default' => 1],
-            ProductUpdateSheet::normalizeHeaderKey('Price')         => ['column' => 'price', 'type' => 'float', 'default' => 0],
-            ProductUpdateSheet::normalizeHeaderKey('Priority')      => ['column' => 'priority', 'type' => 'int', 'default' => 1],
-            ProductUpdateSheet::normalizeHeaderKey('Date Start')    => ['column' => 'date_start', 'type' => 'datetime', 'default' => null],
-            ProductUpdateSheet::normalizeHeaderKey('Date End')      => ['column' => 'date_end', 'type' => 'datetime', 'default' => null],
-        ];
-
-        if ($sheet === 'Discount') {
-            $field_map[ProductUpdateSheet::normalizeHeaderKey('Quantity')] = ['column' => 'quantity', 'type' => 'int', 'default' => 1];
-        }
-
-        $has_any_action = false;
-        $all_delete     = true;
-        $updates        = [];
-
-        foreach ($field_map as $normalized_header => $config) {
-            if (! array_key_exists($normalized_header, $fields)) {
-                continue;
-            }
-
-            $instruction = $fields[$normalized_header];
-            $action      = (string) $instruction['action'];
-
-            if (in_array($action, ['skip', 'no_change'], true)) {
-                $all_delete = false;
-
-                continue;
-            }
-
-            $has_any_action = true;
-
-            if ($action !== 'delete') {
-                $all_delete = false;
-            }
-
-            if ($action === 'delete') {
-                $updates[(string) $config['column']] = $config['default'];
-
-                continue;
-            }
-
-            if ($action === 'set') {
-                $updates[(string) $config['column']] = $this->typedValue($sheet, $normalized_header, (string) $config['type'], $instruction['value'] ?? null);
-            }
-        }
-
-        if (! $has_any_action) {
-            return null;
-        }
-
-        if ($all_delete) {
-            return ['__delete_all' => true];
-        }
-
-        if (! array_key_exists('user_group_id', $updates)) {
-            $updates['user_group_id'] = 1;
-        }
-
-        return $updates;
-    }
-
-    private function typedValue(string $sheet, string $normalized_header, string $type, mixed $value): mixed
-    {
-        return match ($type) {
-            'int'   => (int) ProductUpdateSheet::number($sheet, Str::headline($normalized_header), $value),
-            'float' => ProductUpdateSheet::number($sheet, Str::headline($normalized_header), $value),
-            default => ProductUpdateSheet::normalizeValueByType($type, $value),
-        };
     }
 
     private function resolveDefaultShopLanguageId(int $shop_id): int

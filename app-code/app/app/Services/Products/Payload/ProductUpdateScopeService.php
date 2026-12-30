@@ -80,12 +80,17 @@ class ProductUpdateScopeService
                 throw new RuntimeException('The update names nothing to update in "' . $sheet . '" for this shop.');
             }
 
+            if ($rows !== [] && $config['key'] === 'user_group_id') {
+                $directives[$sheet] = $this->sendDeletedFieldsAsValues(array_value($directives[$sheet]));
+            }
+
             $payload[$config['list']] = $rows;
             $update_scopes[$sheet]    = ['mode' => self::MODE_ROWS, 'removed' => $removed_rows];
         }
 
         if ($update_scopes !== []) {
-            $payload['update_scopes'] = $update_scopes;
+            $payload['update_scopes']     = $update_scopes;
+            $payload['update_directives'] = $directives;
         }
 
         return $payload;
@@ -100,6 +105,21 @@ class ProductUpdateScopeService
         return array_any(
             $fields,
             static fn (mixed $directive): bool => is_array($directive) && in_array($directive['action'] ?? null, $actions, true),
+        );
+    }
+
+    /**
+     * The shop applies `delete` to every price of a customer group, and a file row clears the field of one price only.
+     * The rows of the payload already hold the result.
+     *
+     * @param  array<mixed>  $fields
+     * @return array<mixed>
+     */
+    private function sendDeletedFieldsAsValues(array $fields): array
+    {
+        return array_map(
+            static fn (mixed $field): mixed => is_array($field) && ($field['action'] ?? null) === 'delete' ? [...$field, 'action' => 'set'] : $field,
+            $fields,
         );
     }
 

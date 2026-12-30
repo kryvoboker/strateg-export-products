@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\Catalog\Products\Schemas;
 
+use App\Filament\Resources\ProductImports\Schemas\PriceListRule;
 use App\Models\Products\Product;
 use App\Models\Products\ProductShop;
 use App\Models\Shops\Shop;
 use App\Models\Shops\ShopLanguage;
+use App\Services\Products\PriceRules;
 use App\Services\Products\ProductEditStateBuilderService;
 use App\Services\Products\ProductResourceOptionsService;
 use Filament\Forms\Components\DateTimePicker;
@@ -244,8 +246,10 @@ class ProductForm
                                             ->label(__('admin/product_imports/batches.product_edit.fields.date_start')),
                                         DateTimePicker::make('date_end')
                                             ->format(config('app.datetime_format'))
-                                            ->label(__('admin/product_imports/batches.product_edit.fields.date_end')),
+                                            ->label(__('admin/product_imports/batches.product_edit.fields.date_end'))
+                                            ->helperText(__('admin/product_imports/batches.helpers.price_date_end')),
                                     ])
+                                    ->rule(new PriceListRule(PriceRules::DISCOUNT))
                                     ->columns(3),
                                 Repeater::make('specials')
                                     ->label(__('admin/product_imports/batches.product_edit.sections.specials'))
@@ -267,8 +271,10 @@ class ProductForm
                                             ->label(__('admin/product_imports/batches.product_edit.fields.date_start')),
                                         DateTimePicker::make('date_end')
                                             ->format(config('app.datetime_format'))
-                                            ->label(__('admin/product_imports/batches.product_edit.fields.date_end')),
+                                            ->label(__('admin/product_imports/batches.product_edit.fields.date_end'))
+                                            ->helperText(__('admin/product_imports/batches.helpers.price_date_end')),
                                     ])
+                                    ->rule(new PriceListRule(PriceRules::SPECIAL))
                                     ->columns(3),
                             ]),
                         Tab::make('api_update_modes')

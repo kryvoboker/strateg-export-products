@@ -160,6 +160,39 @@ class ProcessProductImportBatchJobNumbersTest extends TestCase
         self::assertDatabaseCount('products', 0);
     }
 
+    #[TestWith([null, null])]
+    #[TestWith(['0000-00-00', null])]
+    #[TestWith(['2026-12-31', '2026-12-31'])]
+    public function test_an_empty_end_date_of_a_file_means_no_limit(?string $cell, ?string $date): void
+    {
+        $this->importExcel([
+            'Special'  => ['B2' => [1, 'General'], 'C2' => [5, 'General'], 'F2' => [$cell, '@']],
+            'Discount' => ['B2' => [1, 'General'], 'D2' => [5, 'General'], 'G2' => [$cell, '@']],
+        ]);
+
+        self::assertSame($date, ProductSpecial::query()->sole()->date_end?->toDateString());
+        self::assertSame($date, ProductDiscount::query()->sole()->date_end?->toDateString());
+    }
+
+    #[TestWith(['Special', 'C2'])]
+    #[TestWith(['Discount', 'D2'])]
+    public function test_a_price_of_zero_in_a_file_needs_an_end_date(string $sheet, string $price_cell): void
+    {
+        $this->importExcel([$sheet => ['B2' => [1, 'General'], $price_cell => [0, 'General']]], 'failed');
+
+        self::assertStringContainsString($sheet . ': price 1 has no end date', string_value(ProductImportItem::query()->sole()->error_message));
+        self::assertDatabaseCount('products', 0);
+    }
+
+    #[TestWith(['Special', 'C2', 'F2', 'product_specials'])]
+    #[TestWith(['Discount', 'D2', 'G2', 'product_discounts'])]
+    public function test_a_price_of_zero_in_a_file_can_have_an_end_date(string $sheet, string $price_cell, string $end_cell, string $table): void
+    {
+        $this->importExcel([$sheet => ['B2' => [1, 'General'], $price_cell => [0, 'General'], $end_cell => ['2026-12-31', '@']]]);
+
+        self::assertDatabaseCount($table, 1);
+    }
+
     /**
      * @return non-empty-array<string, non-empty-list<list<string>>>
      */

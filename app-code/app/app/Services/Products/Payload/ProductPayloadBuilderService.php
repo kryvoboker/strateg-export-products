@@ -28,6 +28,12 @@ use Illuminate\Support\Str;
 class ProductPayloadBuilderService
 {
     /**
+     * Means "no time limit" for every part of the shop: its import reads an empty date as today, and its price query
+     * for dealers reads `0000-00-00` as expired.
+     */
+    private const string NO_END_DATE = '2079-01-01 00:00:00';
+
+    /**
      * @param  array<string, mixed>  $options
      * @return array<string, mixed>
      */
@@ -178,7 +184,7 @@ class ProductPayloadBuilderService
                 'price'         => $special->price,
                 'priority'      => $special->priority,
                 'date_start'    => $this->normalizeDateTimeValue($special->date_start),
-                'date_end'      => $this->normalizeDateTimeValue($special->date_end),
+                'date_end'      => $this->normalizeDateTimeValue($special->date_end) ?? self::NO_END_DATE,
             ])->values()->all();
 
         $discounts_payload = $product->discounts
@@ -188,7 +194,7 @@ class ProductPayloadBuilderService
                 'price'         => $discount->price,
                 'priority'      => $discount->priority,
                 'date_start'    => $this->normalizeDateTimeValue($discount->date_start),
-                'date_end'      => $this->normalizeDateTimeValue($discount->date_end),
+                'date_end'      => $this->normalizeDateTimeValue($discount->date_end) ?? self::NO_END_DATE,
             ])->values()->all();
 
         $product_payload = [

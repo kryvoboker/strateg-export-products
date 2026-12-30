@@ -40,6 +40,10 @@ class ProductEditPersistenceService
     {
         $product_id = (int) $product->id;
 
+        // Before the first change: a price that cannot be used leaves the product as it was.
+        $discounts = PriceRules::fromRows(Arr::get($data, 'discounts'), PriceRules::DISCOUNT);
+        $specials  = PriceRules::fromRows(Arr::get($data, 'specials'), PriceRules::SPECIAL);
+
         $product->update([
             'model'          => Arr::get($data, 'model'),
             'sku'            => Arr::get($data, 'sku'),
@@ -79,8 +83,8 @@ class ProductEditPersistenceService
             $default_shop_language_id,
             (bool) ($options['allow_legacy_seo_urls'] ?? false),
         );
-        $this->syncProductDiscounts($product_id, $data);
-        $this->syncProductSpecials($product_id, $data);
+        $this->replacePrices($product_id, ProductDiscount::class, $discounts);
+        $this->replacePrices($product_id, ProductSpecial::class, $specials);
     }
 
     /**
@@ -297,49 +301,15 @@ class ProductEditPersistenceService
     }
 
     /**
-     * @param  array<string, mixed>  $data
+     * @param  class-string<ProductDiscount|ProductSpecial>  $model
+     * @param  list<array<string, float|int|string|null>>  $prices
      */
-    private function syncProductDiscounts(int $product_id, array $data): void
+    private function replacePrices(int $product_id, string $model, array $prices): void
     {
-        ProductDiscount::query()->where('product_id', $product_id)->delete();
+        $model::query()->where('product_id', $product_id)->delete();
 
-        foreach (Arr::get($data, 'discounts', []) as $discount_row) {
-            if (! is_array($discount_row)) {
-                continue;
-            }
-
-            ProductDiscount::query()->create([
-                'product_id'    => $product_id,
-                'user_group_id' => (int) Arr::get($discount_row, 'user_group_id', 1),
-                'quantity'      => max((int) Arr::get($discount_row, 'quantity', 1), 1),
-                'price'         => (float) Arr::get($discount_row, 'price', 0),
-                'priority'      => (int) Arr::get($discount_row, 'priority', 1),
-                'date_start'    => Arr::get($discount_row, 'date_start') ?: now()->toDateTimeString(),
-                'date_end'      => Arr::get($discount_row, 'date_end') ?: now()->toDateTimeString(),
-            ]);
-        }
-    }
-
-    /**
-     * @param  array<string, mixed>  $data
-     */
-    private function syncProductSpecials(int $product_id, array $data): void
-    {
-        ProductSpecial::query()->where('product_id', $product_id)->delete();
-
-        foreach (Arr::get($data, 'specials', []) as $special_row) {
-            if (! is_array($special_row)) {
-                continue;
-            }
-
-            ProductSpecial::query()->create([
-                'product_id'    => $product_id,
-                'user_group_id' => (int) Arr::get($special_row, 'user_group_id', 1),
-                'price'         => (float) Arr::get($special_row, 'price', 0),
-                'priority'      => (int) Arr::get($special_row, 'priority', 1),
-                'date_start'    => Arr::get($special_row, 'date_start') ?: now()->toDateTimeString(),
-                'date_end'      => Arr::get($special_row, 'date_end') ?: now()->toDateTimeString(),
-            ]);
+        foreach ($prices as $price) {
+            $model::query()->create(['product_id' => $product_id, ...$price]);
         }
     }
 

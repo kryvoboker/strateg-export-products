@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Resources\ProductImports\Schemas;
 
 use App\Services\Products\Import\ManualCategoryRows;
+use App\Services\Products\PriceRules;
 use Closure;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\FileUpload;
@@ -109,8 +110,12 @@ class ProductImportBatchForm
                                                     ->label('Початок'),
                                                 DateTimePicker::make('date_end')
                                                     ->format(config('app.datetime_format'))
-                                                    ->label('Завершення'),
-                                            ])->columns(3),
+                                                    ->label('Завершення')
+                                                    ->helperText(__('admin/product_imports/batches.helpers.price_date_end')),
+                                            ])
+                                            ->defaultItems(0)
+                                            ->rule(new PriceListRule(PriceRules::DISCOUNT))
+                                            ->columns(3),
                                     ]),
 
                                 Section::make('Спецпропозиції')
@@ -125,8 +130,12 @@ class ProductImportBatchForm
                                                     ->label('Початок'),
                                                 DateTimePicker::make('date_end')
                                                     ->format(config('app.datetime_format'))
-                                                    ->label('Завершення'),
-                                            ])->columns(3),
+                                                    ->label('Завершення')
+                                                    ->helperText(__('admin/product_imports/batches.helpers.price_date_end')),
+                                            ])
+                                            ->defaultItems(0)
+                                            ->rule(new PriceListRule(PriceRules::SPECIAL))
+                                            ->columns(3),
                                     ]),
 
                                 Section::make('SEO URLs')

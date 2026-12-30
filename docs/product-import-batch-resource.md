@@ -54,6 +54,7 @@ Export conditions are in [Product Data Workflows](product-data-workflows.md#expo
 - A required sheet or column is missing.
 - The Product sheet has no data.
 - A category row of the manual form has a parent without a name, a name without text, or the character `|`.
+- Two discounts or two specials of the manual form repeat each other, or a price of 0 has no end date.
 - The user is not authenticated.
 - The product is not linked to a store.
 

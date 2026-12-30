@@ -7,6 +7,7 @@ namespace App\Filament\Resources\ProductImports\RelationManagers;
 use App\Enums\Product\Export\ProductExportItemsStatusEnum;
 use App\Enums\Product\Import\ProductImportItemsStatusEnum;
 use App\Filament\Resources\ProductImports\Actions\RetryFailedExportsDialog;
+use App\Filament\Resources\ProductImports\Schemas\PriceListRule;
 use App\Models\Attributes\AttributeShop;
 use App\Models\Categories\CategoryProduct;
 use App\Models\Categories\CategoryShop;
@@ -19,6 +20,7 @@ use App\Models\Products\ProductShop;
 use App\Models\Products\ProductToAttribute;
 use App\Models\Shops\Shop;
 use App\Models\Shops\ShopLanguage;
+use App\Services\Products\PriceRules;
 use App\Services\Products\ProductEditPersistenceService;
 use App\Services\Products\ProductEditStateBuilderService;
 use App\Services\Products\ProductExportQueueService;
@@ -489,8 +491,11 @@ class ProductImportItemsRelationManager extends RelationManager
                                                     ->label(__('admin/product_imports/batches.product_edit.fields.date_start')),
                                                 DateTimePicker::make('date_end')
                                                     ->format(config('app.datetime_format'))
-                                                    ->label(__('admin/product_imports/batches.product_edit.fields.date_end')),
-                                            ])->columns(3),
+                                                    ->label(__('admin/product_imports/batches.product_edit.fields.date_end'))
+                                                    ->helperText(__('admin/product_imports/batches.helpers.price_date_end')),
+                                            ])
+                                            ->rule(new PriceListRule(PriceRules::DISCOUNT))
+                                            ->columns(3),
                                         Repeater::make('specials')
                                             ->label(__('admin/product_imports/batches.product_edit.sections.specials'))
                                             ->schema([
@@ -502,8 +507,11 @@ class ProductImportItemsRelationManager extends RelationManager
                                                     ->label(__('admin/product_imports/batches.product_edit.fields.date_start')),
                                                 DateTimePicker::make('date_end')
                                                     ->format(config('app.datetime_format'))
-                                                    ->label(__('admin/product_imports/batches.product_edit.fields.date_end')),
-                                            ])->columns(3),
+                                                    ->label(__('admin/product_imports/batches.product_edit.fields.date_end'))
+                                                    ->helperText(__('admin/product_imports/batches.helpers.price_date_end')),
+                                            ])
+                                            ->rule(new PriceListRule(PriceRules::SPECIAL))
+                                            ->columns(3),
                                     ]),
                             ])
                             ->columnSpanFull(),

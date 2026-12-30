@@ -55,6 +55,13 @@ A binding uses the categories, attributes, manufacturers and brands that the sho
 - When the shop has several equal records, one with an external ID is preferred, then the oldest.
 - Known limitation: equal records that a shop already had before this rule are not merged.
 
+A product can have several discounts and specials for one customer group ([ADR 0049](adr/2026/12/0049-keep-several-prices-of-a-group.md)). The manual form, product editing and the shop use the same rules:
+
+- Two prices repeat each other when the group, quantity (discounts), priority, start day and end day are equal. A repeat is refused, even with another price.
+- An empty end date means no time limit; the shop receives `2079-01-01`. An empty start date means the moment of the import or the save.
+- A price of 0 needs an end date.
+- A price row of the manual form that nobody filled in has no effect.
+
 Number columns of an import are price, quantity, minimum, priority, sort order and user group ID ([ADR 0043](adr/2026/12/0043-import-real-number-values.md)):
 
 - A numeric Excel cell is imported with its real value, whatever its number format. This also holds for `Shop Id`.
@@ -104,6 +111,14 @@ The update preparation job:
 A file can name one product in several rows, for example to change two images. Each row is then an update of its own, with its own request, backup and result, and the counters of the batch count rows ([ADR 0044](adr/2026/12/0044-send-every-update-file-row.md)). The requests go in the order of the file. If one row deletes a field with `x` and a later row sets it, do not retry the first row alone: it clears the field in the shop again.
 
 A file changes only the list rows it names: other categories, attributes, images and prices in the shop stay. `x` in `Attribute Name` removes the attributes from the product in all languages.
+
+A row changes one discount or special of a customer group ([ADR 0049](adr/2026/12/0049-keep-several-prices-of-a-group.md)):
+
+- The group has one price: the row changes it.
+- The group has several prices: the filled `Quantity` (discounts) and `Priority` name the price. When both are filled, both must fit.
+- No price fits: the row adds one if all its columns are filled. For no time limit write `x` in `Date End`.
+- The row fails and names the columns to fill when it fits several prices or none is named. `x` in `Quantity` or `Priority` names no price.
+- `x` in all columns of the sheet removes all discounts or specials of the product. `x` in one column clears it in the named price only.
 
 A row changes the texts of one language ([ADR 0046](adr/2026/12/0046-choose-update-language-and-image.md)). The column `Shop Language Code` or `Language Code` in the sheet `Description` names it, for example `en`; when both are filled, `Shop Language Code` counts:
 

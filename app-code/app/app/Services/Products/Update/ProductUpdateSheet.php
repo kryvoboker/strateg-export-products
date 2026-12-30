@@ -217,6 +217,18 @@ class ProductUpdateSheet
             ?? throw new RuntimeException(sprintf('The value of the column "%s" on the sheet "%s" is not a number: %s', $column, $sheet, $text));
     }
 
+    /**
+     * @param  string  $column  Normalized header; an error shows it as the file spells it.
+     */
+    public static function typedValue(string $sheet, string $column, string $type, mixed $value): mixed
+    {
+        return match ($type) {
+            'int'   => (int) self::number($sheet, Str::headline($column), $value),
+            'float' => self::number($sheet, Str::headline($column), $value),
+            default => self::normalizeValueByType($type, $value),
+        };
+    }
+
     public static function normalizeValueByType(string $type, mixed $value): mixed
     {
         $raw_value = Str::trim(string_value($value));

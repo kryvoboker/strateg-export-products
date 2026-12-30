@@ -402,7 +402,7 @@ class ProcessProductImportBatchJobExcelFullCycleDuplicatesTest extends TestCase
             $table->dateTime('date_start')->nullable();
             $table->dateTime('date_end')->nullable();
             $table->timestamps();
-            $table->unique(['product_id', 'user_group_id']);
+            $table->index(['product_id', 'user_group_id']);
         });
 
         Schema::create('product_discounts', static function (Blueprint $table): void {
@@ -415,7 +415,7 @@ class ProcessProductImportBatchJobExcelFullCycleDuplicatesTest extends TestCase
             $table->dateTime('date_start')->nullable();
             $table->dateTime('date_end')->nullable();
             $table->timestamps();
-            $table->unique(['product_id', 'user_group_id']);
+            $table->index(['product_id', 'user_group_id']);
         });
 
         Schema::create('shops', static function (Blueprint $table): void {
