@@ -4,18 +4,21 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\ProductImports\Schemas;
 
+use App\Models\Shops\Shop;
 use App\Services\Products\Import\ManualCategoryRows;
 use App\Services\Products\PriceRules;
 use Closure;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Repeater;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Illuminate\Validation\Rules\File;
 
@@ -65,6 +68,11 @@ class ProductImportBatchForm
                             ->schema([
                                 Section::make(__('admin/product_imports/batches.sections.product_fields'))
                                     ->schema([
+                                        Select::make('admin_shop_id')
+                                            ->label(__('admin/product_imports/batches.labels.shop'))
+                                            ->helperText(__('admin/product_imports/batches.helpers.shop'))
+                                            ->options(static fn (): array => Shop::resolveActiveOptions())
+                                            ->rule(static fn (Get $get): ImportLanguagesRule => new ImportLanguagesRule($get)),
                                         TextInput::make('admin_model')->label('Model')->maxLength(255),
                                         TextInput::make('admin_sku')->label('SKU')->maxLength(255),
                                         TextInput::make('admin_ean')->label('EAN')->maxLength(255),
@@ -79,13 +87,18 @@ class ProductImportBatchForm
                                     ->schema([
                                         Repeater::make('admin_descriptions')
                                             ->schema([
-                                                TextInput::make('shop_language_code')->label('Код мови')->maxLength(10),
+                                                TextInput::make('shop_language_code')
+                                                    ->label('Код мови')
+                                                    ->helperText(__('admin/product_imports/batches.helpers.language_code'))
+                                                    ->maxLength(10),
                                                 TextInput::make('name')->label('Назва')->maxLength(255),
                                                 Textarea::make('description')->label('Опис')->rows(3),
                                                 TextInput::make('meta_title')->label('Meta Title')->maxLength(255),
                                                 TextInput::make('meta_description')->label('Meta Description')->maxLength(255),
                                                 TextInput::make('meta_keywords')->label('Meta Keywords')->maxLength(255),
-                                            ])->columns(2),
+                                            ])
+                                            ->rule(static fn (Get $get): ImportLanguagesRule => new ImportLanguagesRule($get, 'descriptions'))
+                                            ->columns(2),
                                     ]),
 
                                 Section::make('Зображення')
@@ -142,20 +155,33 @@ class ProductImportBatchForm
                                     ->schema([
                                         Repeater::make('admin_seo_urls')
                                             ->schema([
-                                                TextInput::make('shop_language_code')->label('Код мови')->maxLength(10),
+                                                TextInput::make('shop_language_code')
+                                                    ->label('Код мови')
+                                                    ->helperText(__('admin/product_imports/batches.helpers.language_code'))
+                                                    ->maxLength(10),
                                                 TextInput::make('keyword')->label('Keyword')->maxLength(255),
                                                 TextInput::make('sort_order')->label('Порядок')->numeric()->default(1),
-                                            ])->columns(3),
+                                            ])
+                                            ->rule(static fn (Get $get): ImportLanguagesRule => new ImportLanguagesRule($get, 'seo_urls'))
+                                            ->columns(3),
                                     ]),
 
                                 Section::make('Атрибути')
                                     ->schema([
                                         Repeater::make('admin_attributes')
                                             ->schema([
-                                                TextInput::make('attribute_name')->label('Назва атрибуту')->maxLength(255),
-                                                TextInput::make('shop_language_code')->label('Код мови')->maxLength(10),
+                                                TextInput::make('attribute_name')
+                                                    ->label('Назва атрибуту')
+                                                    ->helperText(__('admin/product_imports/batches.helpers.attribute_name'))
+                                                    ->maxLength(255),
+                                                TextInput::make('shop_language_code')
+                                                    ->label('Код мови')
+                                                    ->helperText(__('admin/product_imports/batches.helpers.language_code'))
+                                                    ->maxLength(10),
                                                 TextInput::make('text')->label('Значення')->maxLength(3000),
-                                            ])->columns(3),
+                                            ])
+                                            ->rule(static fn (Get $get): ImportLanguagesRule => new ImportLanguagesRule($get, 'attributes'))
+                                            ->columns(3),
                                     ]),
 
                                 Section::make('Категорії')

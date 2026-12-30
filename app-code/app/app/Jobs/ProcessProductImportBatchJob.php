@@ -29,6 +29,7 @@ use App\Models\Products\ProductToManufacturerBrand;
 use App\Models\Seo\SeoUrl;
 use App\Models\Shops\Shop;
 use App\Models\Shops\ShopLanguage;
+use App\Services\Products\Import\ImportLanguages;
 use App\Services\Products\Import\ManualCategoryRows;
 use App\Services\Products\Import\ProductImportSheet;
 use App\Services\Products\Import\ProductImportWorksheetReader;
@@ -98,6 +99,11 @@ class ProcessProductImportBatchJob implements ShouldQueue
      * @var array<string, int>
      */
     private array $brand_id_cache_by_name = [];
+
+    /**
+     * @var array<int, ImportLanguages>
+     */
+    private array $languages_by_shop_id = [];
 
     public function __construct(public int $batch_id) {}
 
@@ -442,11 +448,11 @@ class ProcessProductImportBatchJob implements ShouldQueue
                 'date_added'     => null,
                 'note'           => Arr::get($raw_data, 'admin_note'),
             ],
-            'descriptions' => list_value(Arr::get($raw_data, 'admin_descriptions')),
+            'descriptions' => ImportLanguages::withoutUntouchedRows(array_value(Arr::get($raw_data, 'admin_descriptions'))),
             'images'       => list_value(Arr::get($raw_data, 'admin_images')),
             'categories'   => ManualCategoryRows::toImportRows(list_value(Arr::get($raw_data, 'admin_categories'))),
-            'attributes'   => list_value(Arr::get($raw_data, 'admin_attributes')),
-            'seo_urls'     => list_value(Arr::get($raw_data, 'admin_seo_urls')),
+            'attributes'   => ImportLanguages::withoutUntouchedRows(array_value(Arr::get($raw_data, 'admin_attributes'))),
+            'seo_urls'     => ImportLanguages::withoutUntouchedRows(array_value(Arr::get($raw_data, 'admin_seo_urls'))),
             'specials'     => PriceRules::withoutUntouchedRows(list_value(Arr::get($raw_data, 'admin_specials'))),
             'discounts'    => PriceRules::withoutUntouchedRows(list_value(Arr::get($raw_data, 'admin_discounts'))),
             'source_meta'  => [
@@ -454,9 +460,58 @@ class ProcessProductImportBatchJob implements ShouldQueue
             ],
         ];
 
-        $payload = $this->normalizeOrGenerateSeoUrls($payload);
+        $languages = $this->languagesOfManualImport(Arr::get($raw_data, 'admin_shop_id'));
+        $problems  = $languages->findProblems($payload);
+
+        if ($problems !== []) {
+            throw new RuntimeException($problems[0]->describe());
+        }
+
+        $payload = $this->normalizeOrGenerateSeoUrls($languages->fillCodes($payload), $languages);
 
         return [[$this->removeEmptyValues($payload)], 0, []];
+    }
+
+    /**
+     * The operator chose this shop, so without it the import would lose the languages and the binding.
+     */
+    private function languagesOfManualImport(mixed $shop_id): ImportLanguages
+    {
+        $shop_id = integer_value($shop_id);
+
+        if ($shop_id <= 0) {
+            return ImportLanguages::withoutShop();
+        }
+
+        $shop = Shop::query()->where('is_active', true)->find($shop_id);
+
+        if ($shop === null) {
+            throw new RuntimeException("The chosen shop with ID $shop_id was deleted or is not active");
+        }
+
+        return ImportLanguages::ofShop($shop);
+    }
+
+    /**
+     * A file can name a shop that does not exist. Its product is imported without a binding and without languages.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    private function languagesOfPayload(array $payload): ImportLanguages
+    {
+        $raw_shop_id = Str::trim(string_value(Arr::get($payload, 'product.shop_id', '')));
+        $shop_id     = ctype_digit($raw_shop_id) ? (int) $raw_shop_id : 0;
+
+        if ($shop_id <= 0) {
+            return ImportLanguages::withoutShop();
+        }
+
+        if (! isset($this->languages_by_shop_id[$shop_id])) {
+            $shop                                 = Shop::query()->find($shop_id);
+            $this->languages_by_shop_id[$shop_id] = $shop === null ? ImportLanguages::withoutShop() : ImportLanguages::ofShop($shop);
+        }
+
+        return $this->languages_by_shop_id[$shop_id];
     }
 
     /**
@@ -593,7 +648,8 @@ class ProcessProductImportBatchJob implements ShouldQueue
                 $payload[$payload_key][] = $mapped_row;
             }
 
-            $payload    = $this->normalizeOrGenerateSeoUrls($payload);
+            $languages  = $this->languagesOfPayload($payload);
+            $payload    = $this->normalizeOrGenerateSeoUrls($languages->fillCodes($payload), $languages);
             $payloads[] = $this->removeEmptyValues($payload);
         }
 
@@ -666,10 +722,11 @@ class ProcessProductImportBatchJob implements ShouldQueue
      * @param  array<string, mixed>  $payload
      * @return array<string, mixed>
      */
-    private function normalizeOrGenerateSeoUrls(array $payload): array
+    private function normalizeOrGenerateSeoUrls(array $payload, ImportLanguages $languages): array
     {
-        $language_codes        = $this->resolveLanguageCodes($payload);
-        $default_language_code = $language_codes[0] ?? 'uk';
+        $default_language_code = $languages->has_shop
+            ? $languages->default_code
+            : ($this->resolveLanguageCodes($payload)[0] ?? 'uk');
 
         $seo_urls   = list_value(Arr::get($payload, 'seo_urls'));
         $base_text  = $this->resolveBaseTextForSlug($payload);
@@ -684,7 +741,7 @@ class ProcessProductImportBatchJob implements ShouldQueue
             $payload['seo_urls'] = [
                 [
                     'product_id'         => $product_id,
-                    'shop_language_code' => 'uk',
+                    'shop_language_code' => $languages->generatedKeywordCode(),
                     'query_key'          => '',
                     'query_value'        => $product_id,
                     'keyword'            => $uk_keyword,
@@ -983,6 +1040,12 @@ class ProcessProductImportBatchJob implements ShouldQueue
         $payload = normalize_array_payload($item->payload);
 
         try {
+            $problems = $this->languagesOfPayload($payload)->findUnknown($payload);
+
+            if ($problems !== []) {
+                throw new RuntimeException($problems[0]->describe());
+            }
+
             return DB::transaction(function () use ($item, $payload): bool {
                 try {
                     $resolved_product_id = $this->createProductForImportPayload($item, $payload);
@@ -1241,17 +1304,19 @@ class ProcessProductImportBatchJob implements ShouldQueue
      */
     private function persistProductRelatedData(int $product_id, array $payload): void
     {
-        $this->upsertProductDescriptions($product_id, Arr::get($payload, 'descriptions', []));
+        $languages = $this->languagesOfPayload($payload);
+
+        $this->upsertProductDescriptions($product_id, Arr::get($payload, 'descriptions', []), $languages);
         $this->replaceProductImages($product_id, Arr::get($payload, 'images', []));
         $this->syncProductCategories($product_id, Arr::get($payload, 'categories', []));
-        $this->upsertProductAttributes($product_id, Arr::get($payload, 'attributes', []), $payload);
+        $this->upsertProductAttributes($product_id, Arr::get($payload, 'attributes', []), $payload, $languages);
         $this->upsertProductManufacturerBrandBinding($product_id, normalize_array_payload(Arr::get($payload, 'product')));
-        $this->upsertSeoUrls($product_id, $payload, Arr::get($payload, 'seo_urls', []));
+        $this->upsertSeoUrls($product_id, $payload, Arr::get($payload, 'seo_urls', []), $languages);
         $this->createProductSpecials($product_id, Arr::get($payload, 'specials', []));
         $this->createProductDiscounts($product_id, Arr::get($payload, 'discounts', []));
     }
 
-    private function upsertProductDescriptions(int $product_id, mixed $description_rows): void
+    private function upsertProductDescriptions(int $product_id, mixed $description_rows, ImportLanguages $languages): void
     {
         if (! is_array($description_rows)) {
             return;
@@ -1265,7 +1330,7 @@ class ProcessProductImportBatchJob implements ShouldQueue
             ProductDescription::query()->updateOrCreate(
                 [
                     'product_id'       => $product_id,
-                    'shop_language_id' => null,
+                    'shop_language_id' => $languages->idOf($description_row),
                 ],
                 [
                     'name'             => Arr::get($description_row, 'name'),
@@ -1350,7 +1415,7 @@ class ProcessProductImportBatchJob implements ShouldQueue
     /**
      * @param  array<string, mixed>  $payload
      */
-    private function upsertProductAttributes(int $product_id, mixed $attribute_rows, array $payload): void
+    private function upsertProductAttributes(int $product_id, mixed $attribute_rows, array $payload, ImportLanguages $languages): void
     {
         if (! is_array($attribute_rows)) {
             return;
@@ -1381,7 +1446,7 @@ class ProcessProductImportBatchJob implements ShouldQueue
                         [
                             'product_id'       => $product_id,
                             'attribute_id'     => $attribute_id,
-                            'shop_language_id' => null,
+                            'shop_language_id' => $languages->idOf($attribute_row),
                         ],
                         [
                             'text' => $attribute_pair['attribute_text'],
@@ -1535,7 +1600,7 @@ class ProcessProductImportBatchJob implements ShouldQueue
     /**
      * @param  array<string, mixed>  $payload
      */
-    private function upsertSeoUrls(int $product_id, array $payload, mixed $seo_rows): void
+    private function upsertSeoUrls(int $product_id, array $payload, mixed $seo_rows, ImportLanguages $languages): void
     {
         if (! is_array($seo_rows)) {
             $seo_rows = [];
@@ -1559,15 +1624,7 @@ class ProcessProductImportBatchJob implements ShouldQueue
 
             $query_value      = (string) $product_id;
             $language_code    = $this->normalizeLanguageCode(string_value(Arr::get($seo_row, 'shop_language_code', '')));
-            $shop_language_id = null;
-            $shop_id          = $this->leadingInteger(Arr::get($payload, 'product.shop_id', 0));
-            if ($shop_id > 0 && $language_code !== '') {
-                $shop_language_id = ShopLanguage::query()
-                    ->where('shop_id', $shop_id)
-                    ->whereRaw('LOWER(code) = ?', [$language_code])
-                    ->value('id');
-                $shop_language_id = $shop_language_id !== null ? integer_value($shop_language_id) : null;
-            }
+            $shop_language_id = $languages->idOf($seo_row);
 
             $keyword = $this->normalizeSeoKeyword(string_value(Arr::get($seo_row, 'keyword', '')));
 

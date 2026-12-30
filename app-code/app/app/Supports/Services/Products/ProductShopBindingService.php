@@ -121,7 +121,7 @@ class ProductShopBindingService
         }
 
         if ($target_product_id > 0) {
-            $this->synchronizeProductTranslationsForShop($target_product_id, $target_shop_id);
+            $this->synchronizeProductTranslationsForShop($target_product_id, $target_shop_id, $source_payload);
             $this->invalidateProductResourceOptionCaches($target_shop_id, $target_product_id);
         }
 
@@ -1480,12 +1480,14 @@ class ProductShopBindingService
     }
 
     /**
+     * @param  array<string, mixed>  $source_payload  The import that the product comes from, if there is one
+     *
      * @throws Throwable
      */
-    public function synchronizeProductTranslationsForShop(int $product_id, int $target_shop_id): void
+    public function synchronizeProductTranslationsForShop(int $product_id, int $target_shop_id, array $source_payload = []): void
     {
         $this->applyDefaultLanguageToProductTranslations($product_id, $target_shop_id);
-        $this->translateProductTextsForShopLanguages($product_id, $target_shop_id);
+        $this->translateProductTextsForShopLanguages($product_id, $target_shop_id, $this->enteredAttributeTexts($source_payload, $target_shop_id));
         $this->synchronizeManufacturerDescriptionsForShopLanguages($product_id, $target_shop_id);
         $this->synchronizeBrandDescriptionsForShopLanguages($product_id, $target_shop_id);
         $this->synchronizeSeoUrlsForShopLanguages($product_id, $target_shop_id);
@@ -2173,9 +2175,40 @@ class ProductShopBindingService
     }
 
     /**
+     * The attribute values that the import names for the languages of this shop.
+     *
+     * @param  array<string, mixed>  $source_payload
+     * @return array<string, list<string>> values by language code
+     */
+    private function enteredAttributeTexts(array $source_payload, int $shop_id): array
+    {
+        if (integer_value(data_get($source_payload, 'product.shop_id')) !== $shop_id) {
+            return [];
+        }
+
+        $texts = [];
+
+        foreach (array_value($source_payload['attributes'] ?? []) as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+
+            $language_code = $this->normalizeLanguageCode(string_value($row['shop_language_code'] ?? ''));
+
+            foreach (explode('|', string_value($row['attribute_text'] ?? $row['text'] ?? '')) as $text) {
+                $texts[$language_code][] = Str::lower($this->normalizeTextForComparison($text));
+            }
+        }
+
+        return $texts;
+    }
+
+    /**
+     * @param  array<string, list<string>>  $entered_attribute_texts
+     *
      * @throws Throwable
      */
-    private function translateProductTextsForShopLanguages(int $product_id, int $target_shop_id): void
+    private function translateProductTextsForShopLanguages(int $product_id, int $target_shop_id, array $entered_attribute_texts = []): void
     {
         $target_shop_languages = ShopLanguage::getActiveByShopIdCached($target_shop_id);
 
@@ -2364,7 +2397,8 @@ class ProductShopBindingService
                                 $source_attribute_text,
                                 (string) ($existing_attribute_row->text ?? ''),
                                 $source_attribute_language_code,
-                                $target_language_code
+                                $target_language_code,
+                                $entered_attribute_texts[$target_language_code] ?? []
                             ),
                             'productAttributeText',
                             $attribute_id
@@ -2499,27 +2533,26 @@ class ProductShopBindingService
             ];
         }
 
-        if ($source_attributes_map === []) {
-            $fallback_rows = ProductToAttribute::query()
-                ->where('product_id', $product_id)
-                ->orderBy('id')
-                ->get();
+        // An attribute without a value in the default language is translated from its first other language.
+        $fallback_rows = ProductToAttribute::query()
+            ->where('product_id', $product_id)
+            ->orderBy('id')
+            ->get();
 
-            foreach ($fallback_rows as $fallback_row) {
-                $attribute_id = (int) ($fallback_row->attribute_id ?? 0);
-                if ($attribute_id <= 0 || array_key_exists($attribute_id, $source_attributes_map)) {
-                    continue;
-                }
-
-                $fallback_shop_language_id = (int) ($fallback_row->shop_language_id ?? 0);
-
-                $source_attributes_map[$attribute_id] = [
-                    'attribute_id'            => $attribute_id,
-                    'source_attribute_name'   => $this->resolveAttributeNameForLanguage($attribute_id, $fallback_shop_language_id),
-                    'source_attribute_text'   => Str::trim((string) ($fallback_row->text ?? '')),
-                    'source_shop_language_id' => $fallback_shop_language_id,
-                ];
+        foreach ($fallback_rows as $fallback_row) {
+            $attribute_id = (int) ($fallback_row->attribute_id ?? 0);
+            if ($attribute_id <= 0 || array_key_exists($attribute_id, $source_attributes_map)) {
+                continue;
             }
+
+            $fallback_shop_language_id = (int) ($fallback_row->shop_language_id ?? 0);
+
+            $source_attributes_map[$attribute_id] = [
+                'attribute_id'            => $attribute_id,
+                'source_attribute_name'   => $this->resolveAttributeNameForLanguage($attribute_id, $fallback_shop_language_id),
+                'source_attribute_text'   => Str::trim((string) ($fallback_row->text ?? '')),
+                'source_shop_language_id' => $fallback_shop_language_id,
+            ];
         }
 
         return array_values($source_attributes_map);
@@ -2648,11 +2681,15 @@ class ProductShopBindingService
         return AttributeDescription::resolveNameByAttributeAndLanguage($attribute_id, $shop_language_id);
     }
 
+    /**
+     * @param  list<string>  $entered_texts  The values that the import names for the target language
+     */
     private function resolveExistingTextForTranslation(
         string $source_text,
         string $existing_text,
         string $source_language_code,
-        string $target_language_code
+        string $target_language_code,
+        array $entered_texts
     ): string {
         $source_text   = Str::trim($source_text);
         $existing_text = Str::trim($existing_text);
@@ -2678,6 +2715,7 @@ class ProductShopBindingService
             && $normalized_existing_text !== ''
             && $normalized_source_text !== ''
             && Str::lower($normalized_existing_text) === Str::lower($normalized_source_text)
+            && ! in_array(Str::lower($normalized_existing_text), $entered_texts, true)
         ) {
             Log::channel('stack')->debug('[FIX] Forcing attribute text re-translation for copied source value', [
                 'source_language_code' => $source_language_code,

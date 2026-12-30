@@ -115,6 +115,7 @@ The complete function and method inventory is maintained in [Supports Reference]
   - `Services/Products/Import/ProductImportSheet` (the required sheets and columns, their check and the check for data rows, shared by the create form and the job; also the number columns and the reading of their values)
   - `Services/Products/Import/ProductImportWorksheetReader` (the rows of a sheet as Excel displays them, but the number columns with their real values)
   - `Services/Products/Import/ManualCategoryRows` (turns the category rows of the manual form into the rows of a file import, and refuses unusable ones; the form uses the same check of a name)
+  - `Services/Products/Import/ImportLanguages` (the shop language of each text row and the wrong or repeated codes, for the form and the job)
   - `Services/Products/PriceRules` (defaults, empty end date and repeat of discounts and specials, for the form, the import, product editing and update files)
   - `Services/Products/ProductNumberText` (reads a number from text: decimal comma, thousands separators, currency)
   - `ProductImportBatch`

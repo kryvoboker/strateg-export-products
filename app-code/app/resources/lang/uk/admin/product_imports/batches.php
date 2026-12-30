@@ -16,6 +16,7 @@ return [
         'price'             => 'Ціна',
         'edit_product'      => 'Редагування товару',
         'attribute'         => 'Атрибут',
+        'shop'              => 'Магазин',
     ],
 
     'sources' => [
@@ -52,6 +53,9 @@ return [
     'helpers' => [
         'category_parent' => 'Для кількох рівнів використовуйте ">", наприклад: Електроніка > Телефони.',
         'price_date_end'  => 'Порожнє поле означає ціну без обмеження в часі.',
+        'shop'            => 'Необов\'язково, але потрібно для текстів кількома мовами. Товар буде прив\'язано до магазину без відправлення в нього. Тексти, яких бракує іншими мовами магазину, буде перекладено, це може бути платним.',
+        'language_code'   => 'Код активної мови обраного магазину, наприклад uk. Порожнє поле означає мову магазину за замовчуванням.',
+        'attribute_name'  => 'Щоб додати значення іншою мовою, повторіть цю саму назву в новому рядку.',
     ],
 
     // Columns
@@ -261,23 +265,27 @@ return [
 
     // Errors
     'errors' => [
-        'excel_file_required'       => 'Оберіть Excel-файл.',
-        'google_sheet_url_required' => 'Вкажіть посилання на Google Sheet.',
-        'google_sheet_url_invalid'  => 'Некоректне посилання Google Sheet.',
-        'google_sheet_fetch_failed' => 'Не вдалося завантажити дані з Google Sheet.',
-        'product_sheet_has_no_data' => 'Лист Product має містити дані.',
-        'manual_data_required'      => 'Заповніть поля для ручного додавання товару.',
-        'import_mode_required'      => 'Оберіть спосіб імпорту та заповніть дані.',
-        'required_sheet_missing'    => 'Відсутній лист: :sheets.',
-        'sheet_is_empty'            => 'Лист :sheet порожній.',
-        'sheet_missing_columns'     => 'Лист :sheet: відсутні колонки :columns.',
-        'excel_read_failed'         => 'Не вдалося прочитати Excel-файл.',
-        'user_not_authorized'       => 'Користувач не авторизований.',
-        'update_product'            => 'Помилка при оновленні',
-        'category_name_required'    => 'Вкажіть назву категорії або очистьте батьківську категорію.',
-        'category_name_no_text'     => 'Назва категорії має містити текст, а не лише пробіли та ">".',
-        'category_list_forbidden'   => 'Символ "|" не дозволено. Додайте окремий рядок для кожної категорії.',
-        'price_repeated'            => 'У рядках :first і :second однакові група, кількість (для знижок), пріоритет і дати. Змініть або видаліть один із них.',
-        'price_free_forever'        => 'Вкажіть ціну, більшу за 0, або дату завершення.',
+        'excel_file_required'         => 'Оберіть Excel-файл.',
+        'google_sheet_url_required'   => 'Вкажіть посилання на Google Sheet.',
+        'google_sheet_url_invalid'    => 'Некоректне посилання Google Sheet.',
+        'google_sheet_fetch_failed'   => 'Не вдалося завантажити дані з Google Sheet.',
+        'product_sheet_has_no_data'   => 'Лист Product має містити дані.',
+        'manual_data_required'        => 'Заповніть поля для ручного додавання товару.',
+        'import_mode_required'        => 'Оберіть спосіб імпорту та заповніть дані.',
+        'required_sheet_missing'      => 'Відсутній лист: :sheets.',
+        'sheet_is_empty'              => 'Лист :sheet порожній.',
+        'sheet_missing_columns'       => 'Лист :sheet: відсутні колонки :columns.',
+        'excel_read_failed'           => 'Не вдалося прочитати Excel-файл.',
+        'user_not_authorized'         => 'Користувач не авторизований.',
+        'update_product'              => 'Помилка при оновленні',
+        'category_name_required'      => 'Вкажіть назву категорії або очистьте батьківську категорію.',
+        'category_name_no_text'       => 'Назва категорії має містити текст, а не лише пробіли та ">".',
+        'category_list_forbidden'     => 'Символ "|" не дозволено. Додайте окремий рядок для кожної категорії.',
+        'price_repeated'              => 'У рядках :first і :second однакові група, кількість (для знижок), пріоритет і дати. Змініть або видаліть один із них.',
+        'price_free_forever'          => 'Вкажіть ціну, більшу за 0, або дату завершення.',
+        'language_shop_required'      => 'Оберіть магазин. Без нього можна додати тексти лише однією мовою і лише один текст для кожного поля.',
+        'language_unknown'            => 'Мова ":code" не є активною мовою магазину :shop. Доступні мови - :codes.',
+        'language_repeated'           => 'У рядках :first і :second та сама мова (:code). Змініть або видаліть один із них.',
+        'language_attribute_repeated' => 'У рядках :first і :second той самий атрибут ":attribute" тією самою мовою (:code). Змініть або видаліть один із них.',
     ],
 ];

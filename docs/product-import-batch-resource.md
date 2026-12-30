@@ -21,7 +21,7 @@ The create form accepts an Excel file, a Google Sheets URL, or a manual admin fo
 ## How to Use
 
 1. Open Product Imports → Upload New Products.
-2. Select an Excel file, a Google Sheets URL, or Administration panel input.
+2. Select an Excel file, a Google Sheets URL, or Administration panel input. For texts in several languages, choose the shop in the administration panel input.
 3. The batch is processed by ProcessProductImportBatchJob.
 4. Review statuses, payloads, product edits, store bindings, exports, and retries on the list or view page.
 
@@ -55,6 +55,7 @@ Export conditions are in [Product Data Workflows](product-data-workflows.md#expo
 - The Product sheet has no data.
 - A category row of the manual form has a parent without a name, a name without text, or the character `|`.
 - Two discounts or two specials of the manual form repeat each other, or a price of 0 has no end date.
+- A language code is not an active language of the shop, two texts have the same language, or the manual form has several languages and no shop.
 - The user is not authenticated.
 - The product is not linked to a store.
 

@@ -62,6 +62,15 @@ A product can have several discounts and specials for one customer group ([ADR 0
 - A price of 0 needs an end date.
 - A price row of the manual form that nobody filled in has no effect.
 
+An import stores each description, attribute value and SEO URL in the language that its row names ([ADR 0050](adr/2026/12/0050-keep-the-languages-of-an-import.md)). The languages come from the shop: the field "Магазин" of the manual form or `Shop Id` of a file.
+
+- An empty language code means the default language of the shop.
+- A code that is not an active language of the shop is an error. The form shows it at the row; a file row fails, and no product is created.
+- For several languages of one attribute, repeat the same attribute name in the manual form. The form refuses two texts for the same language.
+- Without a shop, the manual form accepts one language only. The texts get their language when the product is bound.
+- A shop in the manual form binds the product to it, but does not send the product there. The binding translates only the languages that the import does not name; this can be paid.
+- Until this rule, files ignored the code of descriptions and attributes and used the default language. Check the codes in older files before you use them again.
+
 Number columns of an import are price, quantity, minimum, priority, sort order and user group ID ([ADR 0043](adr/2026/12/0043-import-real-number-values.md)):
 
 - A numeric Excel cell is imported with its real value, whatever its number format. This also holds for `Shop Id`.
