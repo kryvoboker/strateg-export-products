@@ -233,6 +233,30 @@ class StoppedProductImportTest extends TestCase
         self::assertSame(2, Product::query()->count());
     }
 
+    public function test_a_stopped_import_reports_the_rows_without_a_product_too(): void
+    {
+        $error_file = null;
+        ProductImportItem::updated(function (ProductImportItem $item) use (&$error_file): void {
+            // The worker is stopped after the first product.
+            if ($error_file === null) {
+                $batch = ProductImportBatch::query()->findOrFail($item->product_import_batch_id);
+                $this->makeJob($batch)->failed(new TimeoutExceededException('The job has timed out.'));
+                $batch->refresh();
+                $error_file = (string) Storage::disk('local')->get((string) $batch->getErrorLogPath());
+
+                self::assertSame(['partial_failed', 2], [$batch->status, (int) $batch->failed_items]);
+                self::assertNull($batch->getOption('rows_without_product'));
+                self::assertNotNull($batch->getOption('prepare_finished_at'));
+            }
+        });
+
+        $this->runImport(2, extra_images: 1);
+
+        self::assertStringContainsString('sheet=Image row=4 source=' . self::SOURCE_PATH . ' message=Image, row 4: ', (string) $error_file);
+        self::assertStringContainsString('row=3 source=' . self::SOURCE_PATH . ' message=The import was stopped', (string) $error_file);
+        self::assertStringContainsString('failed_rows: 2', (string) $error_file);
+    }
+
     /**
      * The error comes last in the transaction of a row, after its product and catalog entities were created.
      */
@@ -347,7 +371,7 @@ class StoppedProductImportTest extends TestCase
         return $batch;
     }
 
-    private function runImport(int $rows, bool $with_new_catalog_entities = false): ProductImportBatch
+    private function runImport(int $rows, bool $with_new_catalog_entities = false, int $extra_images = 0): ProductImportBatch
     {
         $shop_id = Shop::query()->create([
             'name'      => 'Shop',
@@ -363,7 +387,7 @@ class StoppedProductImportTest extends TestCase
         $this->saveSourceFile([
             'Product'           => [['Model', 'Shop Id', 'Manufacturer', 'Brand'], ...array_map(static fn (int $index): array => ['MODEL-' . $index, $shop_id, ...$links], $indexes)],
             'Description'       => [['Name'], ...array_map(static fn (int $index): array => ['Name ' . $index], $indexes)],
-            'Image'             => [['Image'], ...array_map(static fn (int $index): array => ['image-' . $index . '.jpg'], $indexes)],
+            'Image'             => [['Image'], ...array_map(static fn (int $index): array => ['image-' . $index . '.jpg'], range(1, $rows + $extra_images))],
             'Product Category'  => [['Category Name'], ...array_fill(0, $entity_rows, ['New category'])],
             'Product Attribute' => [['Attribute Name', 'Attribute Text'], ...array_fill(0, $entity_rows, ['New attribute', 'Text'])],
             'Seo Url'           => [['Keyword']],

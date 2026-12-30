@@ -41,6 +41,15 @@ class ImportGoogleSheetPartsTest extends TestCase
         self::assertSame(502, ProductImportItem::query()->count());
     }
 
+    public function test_a_row_without_a_product_has_its_row_in_the_google_sheet(): void
+    {
+        $batch = $this->importGoogleSheet(['Product' => $this->productRows(502), 'Discount' => [...array_fill(0, 600, []), ['', 80, 5]]]);
+
+        self::assertSame('partial_failed', $batch->status);
+        $this->assertReportedRows(['Discount 602'], $batch);
+        self::assertSame(502, Product::query()->count());
+    }
+
     public function test_a_missing_saved_part_is_read_from_the_google_sheet_again(): void
     {
         $rows = $this->productRows(502);
@@ -60,9 +69,9 @@ class ImportGoogleSheetPartsTest extends TestCase
     /**
      * @return list<list<string>>
      */
-    private function productRows(int $count): array
+    private function productRows(int $count, bool $with_ids = false): array
     {
-        return array_map(static fn (int $number): array => ['', "MODEL-$number"], range(1, $count));
+        return array_map(static fn (int $number): array => [$with_ids ? (string) $number : '', "MODEL-$number"], range(1, $count));
     }
 
     /**

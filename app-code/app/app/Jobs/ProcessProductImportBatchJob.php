@@ -70,6 +70,9 @@ class ProcessProductImportBatchJob implements ShouldQueue
 
     private const string STOPPED_ROW_MESSAGE = 'The import was stopped before this row was imported.';
 
+    /** The batch keeps these rows until it is finished, so that a stopped import reports them too. Then they are in the error file. */
+    private const string ROWS_WITHOUT_PRODUCT = 'rows_without_product';
+
     /**
      * @var array<string, int>
      */
@@ -146,7 +149,7 @@ class ProcessProductImportBatchJob implements ShouldQueue
         ]);
 
         try {
-            [$items_payloads, $failed_rows, $failed_details] = match ($batch->source_type) {
+            $items_payloads = match ($batch->source_type) {
                 ProductImportBatchesSourceTypeEnum::EXCEL_FILE->value   => $this->prepareItemsFromExcelBatch($batch),
                 ProductImportBatchesSourceTypeEnum::GOOGLE_SHEET->value => $this->prepareItemsFromGoogleSheetsBatch($batch),
                 ProductImportBatchesSourceTypeEnum::ADMIN_PANEL->value  => $this->prepareItemsFromManualBatch($batch),
@@ -156,10 +159,8 @@ class ProcessProductImportBatchJob implements ShouldQueue
             $total_items = count($items_payloads);
 
             $failed_items = $this->storeBatchItems((int) $batch->id, $items_payloads);
-            $failed_rows += count($failed_items);
-            $failed_details = [...$failed_details, ...$failed_items];
 
-            $this->finishBatch($batch, $total_items, count($failed_items), $failed_rows, $failed_details);
+            $this->finishBatch($batch, $total_items, $failed_items);
         } catch (Throwable $e) {
             Log::channel('stack')->error($e->getMessage(), $e->getTrace());
 
@@ -208,34 +209,32 @@ class ProcessProductImportBatchJob implements ShouldQueue
             ->map(fn (ProductImportItem $item): array => $this->buildFailedItemDetails($item))
             ->values()
             ->all();
-        $failed_items = count($failed_details);
 
-        $this->finishBatch($batch, $total_items, $failed_items, $failed_items, $failed_details, $stopped_items > 0 ? self::STOPPED_MESSAGE : null);
+        $this->finishBatch($batch, $total_items, $failed_details, $stopped_items > 0 ? self::STOPPED_MESSAGE : null);
     }
 
     /**
-     * @param  int  $failed_rows  Failed items and the rows that did not become items
-     * @param  array<int, array<string, mixed>>  $failed_details
+     * @param  list<array<string, mixed>>  $failed_items  Details of the failed items
      */
     private function finishBatch(
         ProductImportBatch $batch,
         int $total_items,
-        int $failed_items,
-        int $failed_rows,
-        array $failed_details,
+        array $failed_items,
         ?string $reason = null,
     ): void {
-        $batch_status = match (true) {
-            $failed_items === $total_items => ProductImportBatchesStatusEnum::FAILED,
-            $failed_rows > 0               => ProductImportBatchesStatusEnum::PARTIAL_FAILED,
-            default                        => ProductImportBatchesStatusEnum::COMPLETED,
+        $failed_details = [...$this->rowsWithoutProduct($batch), ...$failed_items];
+        $failed_rows    = count($failed_details);
+        $batch_status   = match (true) {
+            count($failed_items) === $total_items => ProductImportBatchesStatusEnum::FAILED,
+            $failed_rows > 0                      => ProductImportBatchesStatusEnum::PARTIAL_FAILED,
+            default                               => ProductImportBatchesStatusEnum::COMPLETED,
         };
 
         $audit_metadata = app(ProductBatchErrorAuditService::class)->syncImportBatchAudit(
             $batch,
             $failed_details,
             null,
-            $total_items === 0 ? 'No import items were prepared for the batch' : $reason,
+            $failed_details === [] && $total_items === 0 ? 'No import items were prepared for the batch' : $reason,
         );
 
         $batch->update([
@@ -245,7 +244,7 @@ class ProcessProductImportBatchJob implements ShouldQueue
             'failed_items'    => $failed_rows,
             'finished_at'     => now(),
             'options'         => [
-                ...($batch->options ?? []),
+                ...Arr::except($batch->options ?? [], self::ROWS_WITHOUT_PRODUCT),
                 'prepare_finished_at' => now()->toDateTimeString(),
                 'prepared_items'      => $total_items,
                 'prepare_failed_rows' => $failed_rows,
@@ -267,7 +266,7 @@ class ProcessProductImportBatchJob implements ShouldQueue
     }
 
     /**
-     * @return array{0: list<array<string, mixed>>, 1: int, 2: list<array<string, mixed>>}
+     * @return list<array<string, mixed>>
      */
     private function prepareItemsFromExcelBatch(ProductImportBatch $batch): array
     {
@@ -277,17 +276,17 @@ class ProcessProductImportBatchJob implements ShouldQueue
             throw new RuntimeException('Excel source path is empty');
         }
 
-        return $this->prepareItemsFromDocument([$source_path]);
+        return $this->prepareItemsFromDocument($batch, [$source_path]);
     }
 
     /**
-     * @return array{0: list<array<string, mixed>>, 1: int, 2: list<array<string, mixed>>}
+     * @return list<array<string, mixed>>
      */
     private function prepareItemsFromGoogleSheetsBatch(ProductImportBatch $batch): array
     {
         $source_paths = $this->resolveGoogleSheetExportedFiles($batch);
 
-        return $this->prepareItemsFromDocument($source_paths);
+        return $this->prepareItemsFromDocument($batch, $source_paths);
     }
 
     /**
@@ -404,7 +403,7 @@ class ProcessProductImportBatchJob implements ShouldQueue
     }
 
     /**
-     * @return array{0: list<array<string, mixed>>, 1: int, 2: list<array<string, mixed>>}
+     * @return list<array<string, mixed>>
      */
     private function prepareItemsFromManualBatch(ProductImportBatch $batch): array
     {
@@ -454,7 +453,7 @@ class ProcessProductImportBatchJob implements ShouldQueue
 
         $payload = $this->normalizeOrGenerateSeoUrls($languages->fillCodes($payload), $languages);
 
-        return [[$this->removeEmptyValues($payload)], 0, []];
+        return [$this->removeEmptyValues($payload)];
     }
 
     /**
@@ -501,13 +500,15 @@ class ProcessProductImportBatchJob implements ShouldQueue
 
     /**
      * @param  list<string>  $source_paths  One file, or all saved parts of a Google Sheet
-     * @return array{0: list<array<string, mixed>>, 1: int, 2: list<array<string, mixed>>}
+     * @return list<array<string, mixed>>
      */
-    private function prepareItemsFromDocument(array $source_paths): array
+    private function prepareItemsFromDocument(ProductImportBatch $batch, array $source_paths): array
     {
         $document = ImportDocumentReader::read($source_paths);
         $linker   = new ImportRowLinker($document);
         $payloads = [];
+
+        $batch->mergeOptions(array_filter([self::ROWS_WITHOUT_PRODUCT => $linker->rowsWithoutProduct()]));
 
         foreach ($linker->products() as $row_number => $product) {
             $payload    = ImportRowMapper::payload($product['product'], $product['rows'], $document->pathOf($row_number), $row_number);
@@ -516,7 +517,15 @@ class ProcessProductImportBatchJob implements ShouldQueue
             $payloads[] = $this->removeEmptyValues($payload);
         }
 
-        return [$payloads, 0, []];
+        return $payloads;
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function rowsWithoutProduct(ProductImportBatch $batch): array
+    {
+        return array_map(normalize_array_payload(...), list_value($batch->getOption(self::ROWS_WITHOUT_PRODUCT)));
     }
 
     /**
@@ -1938,19 +1947,20 @@ class ProcessProductImportBatchJob implements ShouldQueue
 
     private function markBatchFailed(ProductImportBatch $batch, string $reason, ?Throwable $exception = null): void
     {
-        $audit_metadata = app(ProductBatchErrorAuditService::class)->syncImportBatchAudit(
+        $rows_without_product = $this->rowsWithoutProduct($batch);
+        $audit_metadata       = app(ProductBatchErrorAuditService::class)->syncImportBatchAudit(
             $batch,
-            [],
+            $rows_without_product,
             $exception,
             $reason,
         );
 
         $batch->update([
             'status'       => ProductImportBatchesStatusEnum::FAILED->value,
-            'failed_items' => max((int) ($batch->failed_items ?? 0), 1),
+            'failed_items' => max((int) ($batch->failed_items ?? 0), count($rows_without_product), 1),
             'finished_at'  => now(),
             'options'      => [
-                ...($batch->options ?? []),
+                ...Arr::except($batch->options ?? [], self::ROWS_WITHOUT_PRODUCT),
                 'prepare_finished_at' => now()->toDateTimeString(),
                 'last_error'          => $audit_metadata['last_error'],
                 'error_log_path'      => $audit_metadata['error_log_path'],
