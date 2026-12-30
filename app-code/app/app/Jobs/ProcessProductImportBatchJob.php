@@ -29,13 +29,15 @@ use App\Models\Products\ProductToManufacturerBrand;
 use App\Models\Seo\SeoUrl;
 use App\Models\Shops\Shop;
 use App\Models\Shops\ShopLanguage;
+use App\Services\Products\Import\ImportDocument;
+use App\Services\Products\Import\ImportDocumentReader;
 use App\Services\Products\Import\ImportLanguages;
+use App\Services\Products\Import\ImportRowLinker;
+use App\Services\Products\Import\ImportRowMapper;
 use App\Services\Products\Import\ManualCategoryRows;
 use App\Services\Products\Import\ProductImportSheet;
-use App\Services\Products\Import\ProductImportWorksheetReader;
 use App\Services\Products\PriceRules;
 use App\Services\Products\ProductBatchErrorAuditService;
-use App\Services\Products\Update\ProductUpdateSheet;
 use App\Supports\Services\SeoSlug\DefaultSeoSlugService;
 use App\Supports\Services\SeoSlug\DeSeoSlugService;
 use App\Supports\Services\SeoSlug\EnSeoSlugService;
@@ -61,18 +63,6 @@ use Throwable;
 class ProcessProductImportBatchJob implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
-
-    private const array SHEET_TO_PAYLOAD_LIST = [
-        'Description'       => 'descriptions',
-        'Image'             => 'images',
-        'Product Category'  => 'categories',
-        'Product Attribute' => 'attributes',
-        'Seo Url'           => 'seo_urls',
-        'Special'           => 'specials',
-        'Discount'          => 'discounts',
-    ];
-
-    private const int MAX_ROWS_PER_FILE = 500;
 
     private const string STOPPED_MESSAGE = 'The import was stopped before it finished. The rows without a result were not imported.';
 
@@ -287,7 +277,7 @@ class ProcessProductImportBatchJob implements ShouldQueue
             throw new RuntimeException('Excel source path is empty');
         }
 
-        return $this->prepareItemsFromExcelSources([$source_path]);
+        return $this->prepareItemsFromDocument([$source_path]);
     }
 
     /**
@@ -297,7 +287,7 @@ class ProcessProductImportBatchJob implements ShouldQueue
     {
         $source_paths = $this->resolveGoogleSheetExportedFiles($batch);
 
-        return $this->prepareItemsFromExcelSources($source_paths);
+        return $this->prepareItemsFromDocument($source_paths);
     }
 
     /**
@@ -312,22 +302,17 @@ class ProcessProductImportBatchJob implements ShouldQueue
             static fn (string $path): bool => $path !== '',
         ));
 
-        $existing_source_paths = array_values(array_filter(
-            $source_paths,
-            static fn (string $path): bool => Storage::exists($path),
-        ));
+        $missing_files = array_values(array_filter($source_paths, Storage::missing(...)));
 
-        if ($existing_source_paths !== []) {
-            if ($existing_source_paths !== $source_paths) {
-                Log::channel('daily')->warning('Some Google Sheets exported files are missing, using existing ones only', [
-                    'batch_id'        => (int) $batch->id,
-                    'requested_files' => $source_paths,
-                    'existing_files'  => $existing_source_paths,
-                    'missing_files'   => array_values(array_diff($source_paths, $existing_source_paths)),
-                ]);
-            }
+        if ($source_paths !== [] && $missing_files === []) {
+            return $source_paths;
+        }
 
-            return $existing_source_paths;
+        if ($missing_files !== []) {
+            Log::channel('daily')->warning('Google Sheets exported files are missing, the sheet is read again', [
+                'batch_id'      => (int) $batch->id,
+                'missing_files' => $missing_files,
+            ]);
         }
 
         $spreadsheet_id = Str::trim(string_value(Arr::get($options, 'spreadsheet_id')));
@@ -406,7 +391,7 @@ class ProcessProductImportBatchJob implements ShouldQueue
                 throw new RuntimeException("Failed to fetch Google Sheets rows for sheet: {$sheet_name}", 0, $exception);
             }
 
-            $all_sheets_rows[$sheet_name] = $this->normalizeRows($rows);
+            $all_sheets_rows[$sheet_name] = ImportDocumentReader::textRows($rows);
         }
 
         $this->validateRequiredHeadersFromRows($all_sheets_rows);
@@ -443,7 +428,7 @@ class ProcessProductImportBatchJob implements ShouldQueue
                 'price'          => Arr::get($raw_data, 'admin_price'),
                 'manufacturer'   => Arr::get($raw_data, 'admin_manufacturer'),
                 'brand'          => Arr::get($raw_data, 'admin_brand'),
-                'is_active'      => $this->normalizeBooleanValue(Arr::get($raw_data, 'admin_is_active')),
+                'is_active'      => ImportRowMapper::booleanValue(Arr::get($raw_data, 'admin_is_active')),
                 'date_available' => null,
                 'date_added'     => null,
                 'note'           => Arr::get($raw_data, 'admin_note'),
@@ -515,207 +500,23 @@ class ProcessProductImportBatchJob implements ShouldQueue
     }
 
     /**
-     * @param  list<string>  $source_paths
+     * @param  list<string>  $source_paths  One file, or all saved parts of a Google Sheet
      * @return array{0: list<array<string, mixed>>, 1: int, 2: list<array<string, mixed>>}
      */
-    private function prepareItemsFromExcelSources(array $source_paths): array
+    private function prepareItemsFromDocument(array $source_paths): array
     {
-        $all_payloads   = [];
-        $failed_rows    = 0;
-        $failed_details = [];
+        $document = ImportDocumentReader::read($source_paths);
+        $linker   = new ImportRowLinker($document);
+        $payloads = [];
 
-        foreach ($source_paths as $source_path) {
-            [$file_payloads, $file_failed_rows, $file_failed_details] = $this->extractProductsFromExcelFile($source_path);
-            $failed_rows += $file_failed_rows;
-            $failed_details = [...$failed_details, ...$file_failed_details];
-            $all_payloads   = [...$all_payloads, ...$file_payloads];
-        }
-
-        return [$all_payloads, $failed_rows, $failed_details];
-    }
-
-    /**
-     * @return array{0: list<array<string, mixed>>, 1: int, 2: list<array<string, mixed>>}
-     */
-    private function extractProductsFromExcelFile(string $source_path): array
-    {
-        if (! Storage::exists($source_path)) {
-            throw new RuntimeException("Source file does not exist: $source_path");
-        }
-
-        try {
-            $spreadsheet = IOFactory::load(Storage::path($source_path));
-        } catch (Throwable $exception) {
-            throw new RuntimeException("Failed to read source file: $source_path", 0, $exception);
-        }
-
-        $sheets_rows = [];
-
-        foreach (ProductImportSheet::sheetNames() as $sheet_name) {
-            $worksheet = $spreadsheet->getSheetByName($sheet_name);
-
-            if ($worksheet === null) {
-                $spreadsheet->disconnectWorksheets();
-                unset($spreadsheet);
-
-                throw new RuntimeException("Missing required sheet: $sheet_name");
-            }
-
-            $sheets_rows[$sheet_name] = $this->normalizeRows(ProductImportWorksheetReader::rows($worksheet));
-        }
-
-        $spreadsheet->disconnectWorksheets();
-        unset($spreadsheet);
-
-        return $this->buildProductsPayloadFromSheetsRowBased($sheets_rows, $source_path);
-    }
-
-    /**
-     * @param  array<string, list<array<int, string>>>  $sheets_rows
-     * @return array{0: list<array<string, mixed>>, 1: int, 2: list<array<string, mixed>>}
-     */
-    private function buildProductsPayloadFromSheetsRowBased(array $sheets_rows, string $source_path): array
-    {
-        $payloads       = [];
-        $failed_rows    = 0;
-        $failed_details = [];
-
-        $headers_by_sheet = [];
-
-        foreach (ProductImportSheet::sheetNames() as $sheet_name) {
-            $headers_by_sheet[$sheet_name] = $this->extractHeader($sheets_rows[$sheet_name] ?? []);
-        }
-
-        $product_rows   = $sheets_rows['Product'] ?? [];
-        $product_header = $headers_by_sheet['Product'];
-        $rows_total     = count($product_rows);
-
-        for ($row_index = 1; $row_index < $rows_total; $row_index++) {
-            $product_row   = $product_rows[$row_index];
-            $product_assoc = $this->rowToAssoc($product_header, $product_row);
-
-            if ($this->isAssocRowEmpty($product_assoc)) {
-                continue;
-            }
-
-            $payload = [
-                'product' => [
-                    'product_id'     => null,
-                    'shop_id'        => Arr::get($product_assoc, ProductUpdateSheet::normalizeHeaderKey('Shop Id')),
-                    'model'          => Arr::get($product_assoc, ProductUpdateSheet::normalizeHeaderKey('Model')),
-                    'sku'            => Arr::get($product_assoc, ProductUpdateSheet::normalizeHeaderKey('SKU')),
-                    'ean'            => Arr::get($product_assoc, ProductUpdateSheet::normalizeHeaderKey('EAN')),
-                    'quantity'       => Arr::get($product_assoc, ProductUpdateSheet::normalizeHeaderKey('Quantity')),
-                    'minimum'        => Arr::get($product_assoc, ProductUpdateSheet::normalizeHeaderKey('Minimum')),
-                    'image'          => Arr::get($product_assoc, ProductUpdateSheet::normalizeHeaderKey('Image')),
-                    'price'          => Arr::get($product_assoc, ProductUpdateSheet::normalizeHeaderKey('Price')),
-                    'manufacturer'   => Arr::get($product_assoc, ProductUpdateSheet::normalizeHeaderKey('Manufacturer')),
-                    'brand'          => Arr::get($product_assoc, ProductUpdateSheet::normalizeHeaderKey('Brand')),
-                    'is_active'      => $this->normalizeBooleanValue(Arr::get($product_assoc, ProductUpdateSheet::normalizeHeaderKey('Is Active'))),
-                    'date_available' => Arr::get($product_assoc, ProductUpdateSheet::normalizeHeaderKey('Date Available')),
-                    'date_added'     => Arr::get($product_assoc, ProductUpdateSheet::normalizeHeaderKey('Date Added')),
-                ],
-                'descriptions' => [],
-                'images'       => [],
-                'categories'   => [],
-                'attributes'   => [],
-                'seo_urls'     => [],
-                'specials'     => [],
-                'discounts'    => [],
-                'source_meta'  => [
-                    'type'       => ProductImportBatchesSourceTypeEnum::EXCEL_FILE->value,
-                    'path'       => $source_path,
-                    'row_number' => $row_index + 1,
-                ],
-            ];
-
-            foreach (self::SHEET_TO_PAYLOAD_LIST as $sheet_name => $payload_key) {
-                $sheet_rows   = $sheets_rows[$sheet_name] ?? [];
-                $sheet_header = $headers_by_sheet[$sheet_name];
-                $sheet_row    = $sheet_rows[$row_index] ?? [];
-                $sheet_assoc  = $this->rowToAssoc($sheet_header, $sheet_row);
-
-                if ($this->isAssocRowEmpty($sheet_assoc)) {
-                    continue;
-                }
-
-                $mapped_row = $this->mapSheetRow($sheet_name, $sheet_assoc);
-
-                if ($mapped_row === []) {
-                    continue;
-                }
-
-                $payload[$payload_key][] = $mapped_row;
-            }
-
+        foreach ($linker->products() as $row_number => $product) {
+            $payload    = ImportRowMapper::payload($product['product'], $product['rows'], $document->pathOf($row_number), $row_number);
             $languages  = $this->languagesOfPayload($payload);
             $payload    = $this->normalizeOrGenerateSeoUrls($languages->fillCodes($payload), $languages);
             $payloads[] = $this->removeEmptyValues($payload);
         }
 
-        return [$payloads, $failed_rows, $failed_details];
-    }
-
-    /**
-     * @param  array<string, string>  $row_assoc
-     * @return array<string, mixed>
-     */
-    private function mapSheetRow(string $sheet_name, array $row_assoc): array
-    {
-        $get = static fn (string $header): mixed => Arr::get($row_assoc, ProductUpdateSheet::normalizeHeaderKey($header));
-
-        return match ($sheet_name) {
-            'Description' => [
-                'product_id'         => null,
-                'shop_language_code' => $this->normalizeLanguageCode($get('Shop Language Code') ?? $get('Language Code') ?? ''),
-                'name'               => $get('Name'),
-                'description'        => $get('Description'),
-                'meta_title'         => $get('Meta Title'),
-                'meta_description'   => $get('Meta Description'),
-                'meta_keywords'      => $get('Meta Keywords'),
-            ],
-            'Image' => [
-                'product_id' => null,
-                'image'      => $get('Image'),
-                'sort_order' => $get('Sort Order'),
-            ],
-            'Product Category' => [
-                'product_id'    => null,
-                'category_name' => $get('Category Name'),
-            ],
-            'Product Attribute' => [
-                'product_id'         => null,
-                'shop_language_code' => $this->normalizeLanguageCode($get('Shop Language Code') ?? $get('Language Code') ?? ''),
-                'attribute_name'     => $get('Attribute Name'),
-                'attribute_text'     => $get('Attribute Text') ?? $get('Attibute Text'),
-            ],
-            'Seo Url' => [
-                'product_id'         => null,
-                'shop_language_code' => $this->normalizeLanguageCode($get('Shop Language Code') ?? $get('Language Code') ?? ''),
-                'query_key'          => $get('Query Key'),
-                'query_value'        => $get('Query Value'),
-                'keyword'            => $get('Keyword'),
-                'sort_order'         => $get('Sort Order'),
-            ],
-            'Special' => [
-                'product_id'    => null,
-                'user_group_id' => $get('User Group Id'),
-                'price'         => $get('Price'),
-                'priority'      => $get('Priority'),
-                'date_start'    => $get('Date Start'),
-                'date_end'      => $get('Date End'),
-            ],
-            'Discount' => [
-                'product_id'    => null,
-                'user_group_id' => $get('User Group Id'),
-                'quantity'      => $get('Quantity'),
-                'price'         => $get('Price'),
-                'priority'      => $get('Priority'),
-                'date_start'    => $get('Date Start'),
-                'date_end'      => $get('Date End'),
-            ],
-            default => [],
-        };
+        return [$payloads, 0, []];
     }
 
     /**
@@ -759,7 +560,7 @@ class ProcessProductImportBatchJob implements ShouldQueue
                 continue;
             }
 
-            $language_code = $this->normalizeLanguageCode(Arr::get($seo_row, 'shop_language_code', ''));
+            $language_code = ImportRowMapper::languageCode(Arr::get($seo_row, 'shop_language_code', ''));
 
             if ($language_code === '') {
                 $language_code = $default_language_code;
@@ -803,7 +604,7 @@ class ProcessProductImportBatchJob implements ShouldQueue
                 continue;
             }
 
-            $code = $this->normalizeLanguageCode(Arr::get($description_row, 'shop_language_code', ''));
+            $code = ImportRowMapper::languageCode(Arr::get($description_row, 'shop_language_code', ''));
 
             if ($code !== '') {
                 $codes[] = $code;
@@ -815,7 +616,7 @@ class ProcessProductImportBatchJob implements ShouldQueue
                 continue;
             }
 
-            $code = $this->normalizeLanguageCode(Arr::get($seo_row, 'shop_language_code', ''));
+            $code = ImportRowMapper::languageCode(Arr::get($seo_row, 'shop_language_code', ''));
             if ($code !== '') {
                 $codes[] = $code;
             }
@@ -849,7 +650,7 @@ class ProcessProductImportBatchJob implements ShouldQueue
         }
 
         $normalized_codes = array_values(array_filter(
-            array_map(fn ($code) => $this->normalizeLanguageCode($code), $codes),
+            array_map(fn ($code) => ImportRowMapper::languageCode($code), $codes),
             static fn ($code) => $code !== ''
         ));
 
@@ -890,7 +691,7 @@ class ProcessProductImportBatchJob implements ShouldQueue
 
     private function generateKeywordForLanguage(string $base_text, string $language_code): string
     {
-        $normalized_code = $this->normalizeLanguageCode($language_code);
+        $normalized_code = ImportRowMapper::languageCode($language_code);
         $base_slug       = $this->buildBaseSlug($base_text, $normalized_code);
 
         if ($base_slug === '') {
@@ -934,26 +735,6 @@ class ProcessProductImportBatchJob implements ShouldQueue
         $keyword = Str::replaceMatches('/_+/', '_', $keyword) ?? '';
 
         return Str::trim($keyword, '-_');
-    }
-
-    private function normalizeLanguageCode(mixed $language_code): string
-    {
-        return Str::lower(Str::trim(string_value($language_code)));
-    }
-
-    private function normalizeBooleanValue(mixed $value): bool
-    {
-        if (is_bool($value)) {
-            return $value;
-        }
-
-        if (is_numeric($value)) {
-            return (int) $value > 0;
-        }
-
-        $normalized = Str::lower(Str::trim(string_value($value)));
-
-        return in_array($normalized, ['1', 'true', 'yes', 'on'], true);
     }
 
     /**
@@ -1261,7 +1042,7 @@ class ProcessProductImportBatchJob implements ShouldQueue
             'minimum'        => max((int) ProductImportSheet::number($product_data, 'minimum', 1), 1),
             'image'          => Str::trim(string_value(Arr::get($product_data, 'image'))),
             'price'          => ProductImportSheet::number($product_data, 'price', 0),
-            'is_active'      => $this->normalizeBooleanValue(Arr::get($product_data, 'is_active', false)),
+            'is_active'      => ImportRowMapper::booleanValue(Arr::get($product_data, 'is_active', false)),
             'date_available' => Arr::get($product_data, 'date_available'),
             'date_added'     => Arr::get($product_data, 'date_added'),
         ];
@@ -1278,7 +1059,7 @@ class ProcessProductImportBatchJob implements ShouldQueue
             'product_id' => $product_id,
         ];
 
-        foreach (self::SHEET_TO_PAYLOAD_LIST as $payload_key) {
+        foreach (ImportRowMapper::LISTS as $payload_key) {
             $rows = Arr::get($payload, $payload_key, []);
             if (! is_array($rows)) {
                 continue;
@@ -1623,7 +1404,7 @@ class ProcessProductImportBatchJob implements ShouldQueue
             }
 
             $query_value      = (string) $product_id;
-            $language_code    = $this->normalizeLanguageCode(string_value(Arr::get($seo_row, 'shop_language_code', '')));
+            $language_code    = ImportRowMapper::languageCode(string_value(Arr::get($seo_row, 'shop_language_code', '')));
             $shop_language_id = $languages->idOf($seo_row);
 
             $keyword = $this->normalizeSeoKeyword(string_value(Arr::get($seo_row, 'keyword', '')));
@@ -2052,7 +1833,7 @@ class ProcessProductImportBatchJob implements ShouldQueue
 
         foreach ($all_sheets_rows as $rows) {
             $data_row_count = max(count($rows) - 1, 0);
-            $chunk_count    = max($chunk_count, (int) ceil($data_row_count / self::MAX_ROWS_PER_FILE));
+            $chunk_count    = max($chunk_count, (int) ceil($data_row_count / ImportDocument::PART_ROWS));
         }
 
         $now             = now();
@@ -2090,7 +1871,7 @@ class ProcessProductImportBatchJob implements ShouldQueue
         $spreadsheet = new Spreadsheet();
         $spreadsheet->removeSheetByIndex(0);
 
-        $start_offset = ($chunk_index - 1) * self::MAX_ROWS_PER_FILE;
+        $start_offset = ($chunk_index - 1) * ImportDocument::PART_ROWS;
 
         foreach ($all_sheets_rows as $sheet_name => $rows) {
             $worksheet = new Worksheet($spreadsheet, $this->sanitizeSheetTitle($sheet_name));
@@ -2098,7 +1879,7 @@ class ProcessProductImportBatchJob implements ShouldQueue
 
             $header      = $rows[0] ?? [];
             $data_rows   = array_slice($rows, 1);
-            $data_chunk  = array_slice($data_rows, $start_offset, self::MAX_ROWS_PER_FILE);
+            $data_chunk  = array_slice($data_rows, $start_offset, ImportDocument::PART_ROWS);
             $rows_to_put = [];
 
             if ($header !== []) {
@@ -2128,70 +1909,6 @@ class ProcessProductImportBatchJob implements ShouldQueue
         $sanitized_sheet_title = $sanitized_sheet_title === '' ? 'Sheet' : $sanitized_sheet_title;
 
         return Str::substr($sanitized_sheet_title, 0, 31);
-    }
-
-    /**
-     * @param  list<array<int, string>>  $rows
-     * @return array<int, string>
-     */
-    private function extractHeader(array $rows): array
-    {
-        $header = $rows[0] ?? [];
-
-        return array_map(static fn ($value) => ProductUpdateSheet::normalizeHeaderKey((string) $value), $header);
-    }
-
-    /**
-     * @param  array<int, string>  $header
-     * @param  array<int, string>  $row
-     * @return array<string, string>
-     */
-    private function rowToAssoc(array $header, array $row): array
-    {
-        $normalized_row = array_values($row);
-        $header_count   = count($header);
-
-        if (count($normalized_row) < $header_count) {
-            $normalized_row = array_pad($normalized_row, $header_count, '');
-        }
-
-        if (count($normalized_row) > $header_count) {
-            $normalized_row = array_slice($normalized_row, 0, $header_count);
-        }
-
-        $row_assoc = array_combine($header, $normalized_row);
-
-        return $row_assoc ?: [];
-    }
-
-    /**
-     * @param  array<string, string>  $row_assoc
-     */
-    private function isAssocRowEmpty(array $row_assoc): bool
-    {
-        return array_all($row_assoc, fn ($value) => Str::trim((string) $value) === '');
-    }
-
-    /**
-     * @param  array<mixed>  $rows
-     * @return list<array<int, string>>
-     */
-    private function normalizeRows(array $rows): array
-    {
-        $normalized_rows = [];
-
-        foreach ($rows as $row) {
-            if (! is_array($row)) {
-                continue;
-            }
-
-            $normalized_rows[] = array_map(
-                static fn ($cell) => is_scalar($cell) ? decode_html_entities(Str::trim((string) $cell)) : '',
-                array_values($row)
-            );
-        }
-
-        return $normalized_rows;
     }
 
     /**

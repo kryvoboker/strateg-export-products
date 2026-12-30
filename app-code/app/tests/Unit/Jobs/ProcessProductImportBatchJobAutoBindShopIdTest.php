@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Tests\Unit\Jobs;
 
 use App\Jobs\ProcessProductImportBatchJob;
+use App\Services\Products\Import\ImportDocument;
+use App\Services\Products\Import\ImportRowLinker;
+use App\Services\Products\Import\ImportRowMapper;
 use Illuminate\Config\Repository;
 use Illuminate\Container\Container;
 use Illuminate\Database\Capsule\Manager as Capsule;
@@ -117,8 +120,6 @@ class ProcessProductImportBatchJobAutoBindShopIdTest extends TestCase
 
     public function test_it_maps_shop_id_from_product_sheet_row_to_payload(): void
     {
-        $job = new ProcessProductImportBatchJob(1);
-
         $sheets_rows = [
             'Product' => [
                 ['Shop Id', 'Model', 'SKU', 'EAN', 'Quantity', 'Minimum', 'Image', 'Price', 'Manufacturer', 'Brand', 'Is Active', 'Date Available', 'Date Added'],
@@ -133,12 +134,14 @@ class ProcessProductImportBatchJobAutoBindShopIdTest extends TestCase
             'Discount' => [['Price'], ['9']],
         ];
 
-        [$payloads] = $this->invokePrivateMethod($job, 'buildProductsPayloadFromSheetsRowBased', [
-            $sheets_rows,
-            'test.xlsx',
-        ]);
+        $document = new ImportDocument();
+        $document->addPart('test.xlsx', $sheets_rows);
+        $payloads = [];
 
-        self::assertIsArray($payloads);
+        foreach ((new ImportRowLinker($document))->products() as $row_number => $product) {
+            $payloads[] = ImportRowMapper::payload($product['product'], $product['rows'], 'test.xlsx', $row_number);
+        }
+
         self::assertCount(1, $payloads);
         self::assertSame('7', $payloads[0]['product']['shop_id'] ?? null);
     }

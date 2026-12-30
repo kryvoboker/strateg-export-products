@@ -1,0 +1,84 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Jobs;
+
+use App\Jobs\ProcessProductImportBatchJob;
+use App\Models\Products\Imports\ProductImportItem;
+use App\Models\Products\Product;
+use App\Models\Products\ProductDiscount;
+use Illuminate\Support\Facades\Storage;
+use Tests\Concerns\ImportsDocuments;
+use Tests\TestCase;
+
+/**
+ * A Google Sheet with more than 500 rows is saved in parts, but it stays one document.
+ */
+class ImportGoogleSheetPartsTest extends TestCase
+{
+    use ImportsDocuments;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->setUpLanguageImports();
+    }
+
+    public function test_every_product_is_imported_once_with_its_row_in_the_google_sheet(): void
+    {
+        $batch = $this->importGoogleSheet(['Product' => $this->productRows(502), 'Discount' => [...array_fill(0, 500, []), ['', 80, 5]]]);
+
+        self::assertSame('completed', $batch->status);
+        self::assertCount(2, array_value($batch->getOption('exported_files')));
+        self::assertSame(range(2, 503), $this->rowNumbers());
+        $this->assertStored(502, 1);
+
+        (new ProcessProductImportBatchJob((int) $batch->id))->handle();
+
+        $this->assertStored(502, 1);
+        self::assertSame(502, ProductImportItem::query()->count());
+    }
+
+    public function test_a_missing_saved_part_is_read_from_the_google_sheet_again(): void
+    {
+        $rows = $this->productRows(502);
+        $this->saveSheets('upload/excel/old/part_01.xlsx', ['Product' => array_slice($rows, 0, 500)]);
+
+        $batch = $this->importGoogleSheet(['Product' => $rows], ['upload/excel/old/part_01.xlsx', 'upload/excel/old/part_02.xlsx']);
+
+        self::assertSame('completed', $batch->status);
+        self::assertSame(502, Product::query()->count());
+        self::assertSame(502, Product::query()->distinct()->count('model'));
+
+        foreach (array_value($batch->getOption('exported_files')) as $file) {
+            self::assertTrue(Storage::exists(string_value($file)));
+        }
+    }
+
+    /**
+     * @return list<list<string>>
+     */
+    private function productRows(int $count): array
+    {
+        return array_map(static fn (int $number): array => ['', "MODEL-$number"], range(1, $count));
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function rowNumbers(): array
+    {
+        return array_values(ProductImportItem::query()->orderBy('id')->get()
+            ->map(static fn (ProductImportItem $item): int => integer_value($item->getPayloadValue('source_meta.row_number')))
+            ->all());
+    }
+
+    private function assertStored(int $products, int $discounts): void
+    {
+        self::assertSame($products, Product::query()->count());
+        self::assertSame($products, Product::query()->distinct()->count('model'));
+        self::assertSame($discounts, ProductDiscount::query()->count());
+    }
+}
