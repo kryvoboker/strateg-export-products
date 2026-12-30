@@ -201,16 +201,15 @@ class ProcessProductImportBatchJob implements ShouldQueue
             return;
         }
 
-        $failed_details = ProductImportItem::query()
+        $failed_items = ProductImportItem::query()
             ->where('product_import_batch_id', $this->batch_id)
             ->where('status', ProductImportItemsStatusEnum::FAILED->value)
             ->orderBy('id')
             ->get()
             ->map(fn (ProductImportItem $item): array => $this->buildFailedItemDetails($item))
-            ->values()
             ->all();
 
-        $this->finishBatch($batch, $total_items, $failed_details, $stopped_items > 0 ? self::STOPPED_MESSAGE : null);
+        $this->finishBatch($batch, $total_items, array_values($failed_items), $stopped_items > 0 ? self::STOPPED_MESSAGE : null);
     }
 
     /**
@@ -508,10 +507,19 @@ class ProcessProductImportBatchJob implements ShouldQueue
         $linker   = new ImportRowLinker($document);
         $payloads = [];
 
-        $batch->mergeOptions(array_filter([self::ROWS_WITHOUT_PRODUCT => $linker->rowsWithoutProduct()]));
+        $batch->mergeOptions(array_filter([
+            'row_link'                 => $linker->link,
+            self::ROWS_WITHOUT_PRODUCT => $linker->rowsWithoutProduct(),
+        ]));
 
         foreach ($linker->products() as $row_number => $product) {
-            $payload    = ImportRowMapper::payload($product['product'], $product['rows'], $document->pathOf($row_number), $row_number);
+            $payload = ImportRowMapper::payload(
+                $product['product'],
+                $product['rows'],
+                $document->pathOf($row_number),
+                $row_number,
+                $linker->link === ImportRowLinker::BY_PRODUCT_ID,
+            );
             $languages  = $this->languagesOfPayload($payload);
             $payload    = $this->normalizeOrGenerateSeoUrls($languages->fillCodes($payload), $languages);
             $payloads[] = $this->removeEmptyValues($payload);
@@ -830,7 +838,7 @@ class ProcessProductImportBatchJob implements ShouldQueue
         $payload = normalize_array_payload($item->payload);
 
         try {
-            $problems = $this->languagesOfPayload($payload)->findUnknown($payload);
+            $problems = $this->languagesOfPayload($payload)->findItemProblems($payload);
 
             if ($problems !== []) {
                 throw new RuntimeException($problems[0]->describe());
@@ -1102,8 +1110,8 @@ class ProcessProductImportBatchJob implements ShouldQueue
         $this->upsertProductAttributes($product_id, Arr::get($payload, 'attributes', []), $payload, $languages);
         $this->upsertProductManufacturerBrandBinding($product_id, normalize_array_payload(Arr::get($payload, 'product')));
         $this->upsertSeoUrls($product_id, $payload, Arr::get($payload, 'seo_urls', []), $languages);
-        $this->createProductSpecials($product_id, Arr::get($payload, 'specials', []));
-        $this->createProductDiscounts($product_id, Arr::get($payload, 'discounts', []));
+        $this->createProductSpecials($product_id, $payload);
+        $this->createProductDiscounts($product_id, $payload);
     }
 
     private function upsertProductDescriptions(int $product_id, mixed $description_rows, ImportLanguages $languages): void
@@ -1211,21 +1219,14 @@ class ProcessProductImportBatchJob implements ShouldQueue
             return;
         }
 
-        foreach ($attribute_rows as $attribute_row) {
-            if (! is_array($attribute_row)) {
-                continue;
-            }
+        $attribute_rows = array_filter($attribute_rows, is_array(...));
+        // All rows are read before the first one is stored: with one mismatched row the product has no attributes.
+        $pairs_by_row = array_map(
+            fn (array $attribute_row): array => $this->resolveAttributeNameValuePairs($product_id, normalize_array_payload($attribute_row), $payload),
+            $attribute_rows,
+        );
 
-            $attribute_pairs = $this->resolveAttributeNameValuePairs(
-                $product_id,
-                normalize_array_payload($attribute_row),
-                $payload
-            );
-
-            if ($attribute_pairs === []) {
-                continue;
-            }
-
+        foreach ($pairs_by_row as $key => $attribute_pairs) {
             foreach ($attribute_pairs as $attribute_pair) {
                 $attribute_paths = $this->parseAttributePathsFromRawValue($attribute_pair['attribute_name']);
 
@@ -1236,7 +1237,7 @@ class ProcessProductImportBatchJob implements ShouldQueue
                         [
                             'product_id'       => $product_id,
                             'attribute_id'     => $attribute_id,
-                            'shop_language_id' => $languages->idOf($attribute_row),
+                            'shop_language_id' => $languages->idOf($attribute_rows[$key]),
                         ],
                         [
                             'text' => $attribute_pair['attribute_text'],
@@ -1452,16 +1453,22 @@ class ProcessProductImportBatchJob implements ShouldQueue
         }
     }
 
-    private function createProductSpecials(int $product_id, mixed $special_rows): void
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function createProductSpecials(int $product_id, array $payload): void
     {
-        foreach (PriceRules::fromRows($special_rows, PriceRules::SPECIAL) as $price) {
+        foreach (PriceRules::fromRows($payload['specials'] ?? [], PriceRules::SPECIAL, ImportRowMapper::rowNumbers($payload, 'specials')) as $price) {
             ProductSpecial::query()->create(['product_id' => $product_id, ...$price]);
         }
     }
 
-    private function createProductDiscounts(int $product_id, mixed $discount_rows): void
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function createProductDiscounts(int $product_id, array $payload): void
     {
-        foreach (PriceRules::fromRows($discount_rows, PriceRules::DISCOUNT) as $price) {
+        foreach (PriceRules::fromRows($payload['discounts'] ?? [], PriceRules::DISCOUNT, ImportRowMapper::rowNumbers($payload, 'discounts')) as $price) {
             ProductDiscount::query()->create(['product_id' => $product_id, ...$price]);
         }
     }

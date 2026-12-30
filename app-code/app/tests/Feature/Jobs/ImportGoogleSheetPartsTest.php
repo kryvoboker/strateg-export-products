@@ -66,6 +66,45 @@ class ImportGoogleSheetPartsTest extends TestCase
         }
     }
 
+    public function test_a_product_gets_its_rows_from_every_part(): void
+    {
+        $batch = $this->importGoogleSheet([
+            'Product'  => $this->productRows(502, true),
+            'Discount' => [['1', 80, 5], ...array_fill(0, 598, []), ['1', 70, 10], ['502', 60, 5], ['999', 50, 5]],
+        ]);
+
+        self::assertSame('partial_failed', $batch->status);
+        $this->assertReportedRows(['Discount 603'], $batch);
+        self::assertSame(502, Product::query()->count());
+        self::assertSame(['5: 80', '10: 70'], $this->storedDataOf('MODEL-1')['Discount']);
+        self::assertSame(['5: 60'], $this->storedDataOf('MODEL-502')['Discount']);
+    }
+
+    public function test_product_ids_only_in_the_second_part_link_the_whole_google_sheet(): void
+    {
+        $batch = $this->importGoogleSheet([
+            'Product'  => $this->productRows(502, true),
+            'Discount' => [['', 80, 5], ...array_fill(0, 599, []), ['502', 60, 5]],
+        ]);
+
+        self::assertSame('product_id', $batch->getOption('row_link'));
+        $this->assertReportedRows(['Discount 2'], $batch);
+        self::assertSame([], $this->storedDataOf('MODEL-1')['Discount']);
+        self::assertSame(['5: 60'], $this->storedDataOf('MODEL-502')['Discount']);
+    }
+
+    public function test_a_product_id_repeated_in_another_part_is_reported(): void
+    {
+        $rows      = $this->productRows(502, true);
+        $rows[501] = ['1', 'MODEL-502'];
+
+        $batch = $this->importGoogleSheet(['Product' => $rows, 'Discount' => [['2', 80, 5]]]);
+
+        $this->assertReportedRows(['Product 2', 'Product 503'], $batch);
+        self::assertSame(500, Product::query()->count());
+        self::assertSame(['5: 80'], $this->storedDataOf('MODEL-2')['Discount']);
+    }
+
     /**
      * @return list<list<string>>
      */

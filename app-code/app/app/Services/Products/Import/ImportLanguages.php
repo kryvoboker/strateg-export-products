@@ -139,7 +139,30 @@ final readonly class ImportLanguages
     }
 
     /**
-     * The checks of the manual form. A file has one row per sheet for a product, so nothing can repeat there.
+     * The checks of a stored item. Unlike the form it allows several codes without a shop, when each place has one text:
+     * files with one row for each sheet name the languages of their sheets as they like.
+     *
+     * @param  array<string, mixed>  $payload
+     * @return list<ImportLanguageProblem>
+     */
+    public function findItemProblems(array $payload): array
+    {
+        $repeats = $this->findRepeats($payload);
+
+        if ($this->has_shop) {
+            return [...$this->findUnknown($payload), ...$repeats];
+        }
+
+        return array_map(
+            static fn (ImportLanguageProblem $problem): ImportLanguageProblem => $problem->details['first_code'] === $problem->details['code']
+                ? $problem
+                : new ImportLanguageProblem(ImportLanguageProblem::SHOP_REQUIRED),
+            $repeats,
+        );
+    }
+
+    /**
+     * The checks of the manual form.
      *
      * @param  array<string, mixed>  $payload
      * @return list<ImportLanguageProblem>
@@ -166,24 +189,27 @@ final readonly class ImportLanguages
         $problems = [];
 
         foreach (array_keys(self::SHEETS) as $list) {
-            $first_rows = [];
-            $number     = 0;
+            $first_rows  = [];
+            $row_numbers = ImportRowMapper::rowNumbers($payload, $list);
+            $position    = 0;
 
             foreach (array_value($payload[$list] ?? []) as $key => $row) {
-                $number++;
+                $position++;
+                $number = $row_numbers[$key] ?? $position;
 
                 if (! self::isTouched($row)) {
                     continue;
                 }
 
                 // Without a shop the second text of a place would replace the first one in any language.
-                $code = $this->has_shop ? $this->codeOf($row) : '';
+                $code       = $this->codeOf($row) ?: '-';
+                $place_code = $this->has_shop ? $code : '';
 
                 foreach ($list === 'attributes' ? self::attributeNames($row) : [''] as $name) {
-                    $place = "$code|$name";
+                    $place = "$place_code|$name";
 
                     if (! isset($first_rows[$place])) {
-                        $first_rows[$place] = $number;
+                        $first_rows[$place] = ['number' => $number, 'code' => $code];
 
                         continue;
                     }
@@ -192,7 +218,13 @@ final readonly class ImportLanguages
                         $name === '' ? ImportLanguageProblem::REPEATED : ImportLanguageProblem::ATTRIBUTE_REPEATED,
                         $list,
                         $key,
-                        ['first' => $first_rows[$place], 'second' => $number, 'code' => $code ?: '-', 'attribute' => $name],
+                        [
+                            'first'      => $first_rows[$place]['number'],
+                            'second'     => $number,
+                            'first_code' => $first_rows[$place]['code'],
+                            'code'       => $code,
+                            'attribute'  => $name,
+                        ],
                     );
 
                     break;

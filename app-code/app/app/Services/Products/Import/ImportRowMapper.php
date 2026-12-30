@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Products\Import;
 
 use App\Enums\Product\Import\ProductImportBatchesSourceTypeEnum;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 
 /**
@@ -26,9 +27,10 @@ final class ImportRowMapper
     /**
      * @param  array<string, string>  $product  Cells of the product row by column key
      * @param  array<string, array<int, array<string, string>>>  $rows  Rows of the other sheets by sheet and row number
+     * @param  bool  $has_own_rows  The rows stand apart from the product, so messages about them need their numbers
      * @return array<string, mixed>
      */
-    public static function payload(array $product, array $rows, string $path, int $row_number): array
+    public static function payload(array $product, array $rows, string $path, int $row_number, bool $has_own_rows = false): array
     {
         $payload = [
             'product' => [
@@ -62,7 +64,27 @@ final class ImportRowMapper
             'row_number' => $row_number,
         ];
 
+        if ($has_own_rows) {
+            foreach (self::LISTS as $sheet => $list) {
+                $payload['source_meta']['sheet_rows'][$list] = array_keys($rows[$sheet] ?? []);
+            }
+        }
+
         return $payload;
+    }
+
+    /**
+     * The rows of a list in the sheets of its document, by the keys of the list. Empty when the rows have no numbers of their own.
+     *
+     * @param  array<string, mixed>  $payload
+     * @return array<array-key, int>
+     */
+    public static function rowNumbers(array $payload, string $list): array
+    {
+        return array_map(
+            static fn (mixed $number): int => (int) string_value($number),
+            array_value(Arr::get($payload, "source_meta.sheet_rows.$list")),
+        );
     }
 
     public static function languageCode(mixed $language_code): string

@@ -10,7 +10,7 @@ use PhpOffice\PhpSpreadsheet\Shared\Date;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 /**
- * Reads the rows of an import sheet as Excel displays them, but the number columns with their real values.
+ * Reads the rows of an import sheet as Excel displays them, but the number columns and the Product Id with their real values.
  */
 class ProductImportWorksheetReader
 {
@@ -22,7 +22,10 @@ class ProductImportWorksheetReader
         $rows = array_map(array_values(...), array_values($worksheet->toArray()));
 
         foreach ($rows[0] ?? [] as $column => $header) {
-            if (! in_array(ProductUpdateSheet::normalizeHeaderKey(string_value($header)), ProductImportSheet::NUMBER_COLUMNS, true)) {
+            $key = ProductUpdateSheet::normalizeHeaderKey(string_value($header));
+
+            // A Product Id displayed as `1.00` or `1,000` in one sheet must be equal to the same number in another sheet.
+            if ($key !== ImportDocument::PRODUCT_ID && ! in_array($key, ProductImportSheet::NUMBER_COLUMNS, true)) {
                 continue;
             }
 
@@ -36,6 +39,14 @@ class ProductImportWorksheetReader
         return $rows;
     }
 
+    /**
+     * PHP writes a large number as `1.0E+15`.
+     */
+    private static function withoutExponent(int|float $value): int|float|string
+    {
+        return is_float($value) && floor($value) === $value ? sprintf('%.0f', $value) : $value;
+    }
+
     private static function numberValue(Cell $cell, mixed $displayed_value): mixed
     {
         $value = $cell->getCalculatedValue();
@@ -45,6 +56,6 @@ class ProductImportWorksheetReader
         }
 
         // A date can be displayed as 'Mar-26', which would be read as the number -26. A full date is never read as a number.
-        return Date::isDateTime($cell, $value) ? Date::excelToDateTimeObject($value)->format('Y-m-d') : $value;
+        return Date::isDateTime($cell, $value) ? Date::excelToDateTimeObject($value)->format('Y-m-d') : self::withoutExponent($value);
     }
 }

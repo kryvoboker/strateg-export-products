@@ -26,17 +26,19 @@ class PriceRules
 
     /**
      * @param  mixed  $rows  Entered rows of one product
+     * @param  array<array-key, int>  $row_numbers  Their rows in the sheet of a file, by the keys of the rows
      *
      * @throws RuntimeException when a price cannot be used
      * @return list<Price>
      */
-    public static function fromRows(mixed $rows, string $sheet): array
+    public static function fromRows(mixed $rows, string $sheet, array $row_numbers = []): array
     {
-        $prices = array_map(
-            static fn (array $row): array => self::fromRow($row, $sheet),
-            array_values(array_filter(is_array($rows) ? $rows : [], is_array(...))),
-        );
-        self::assertUsable($sheet, $prices);
+        $rows   = array_filter(is_array($rows) ? $rows : [], is_array(...));
+        $prices = array_values(array_map(static fn (array $row): array => self::fromRow($row, $sheet), $rows));
+        self::assertUsable($sheet, $prices, $row_numbers === [] ? [] : array_map(
+            static fn (int|string $key): int => $row_numbers[$key] ?? 0,
+            array_keys($rows),
+        ));
 
         return $prices;
     }
@@ -125,23 +127,28 @@ class PriceRules
 
     /**
      * @param  list<Price>  $prices
+     * @param  list<int>  $row_numbers  Rows of the prices in the sheet of a file
      *
      * @throws RuntimeException
      */
-    public static function assertUsable(string $sheet, array $prices): void
+    public static function assertUsable(string $sheet, array $prices, array $row_numbers = []): void
     {
+        $kind    = $row_numbers === [] ? 'price' : 'row';
+        $numbers = $row_numbers === [] ? range(1, max(count($prices), 1)) : $row_numbers;
+
         foreach ($prices as $index => $price) {
-            self::assertNotFreeForever($sheet, $price, $index + 1);
+            self::assertNotFreeForever($sheet, $price, "$kind {$numbers[$index]}");
         }
 
         $repeat = self::findRepeat($prices);
 
         if ($repeat !== null) {
             throw new RuntimeException(sprintf(
-                '%s: prices %d and %d of the product have the same customer group, %spriority and dates.',
+                '%s: %ss %d and %d of the product have the same customer group, %spriority and dates.',
                 $sheet,
-                $repeat[0] + 1,
-                $repeat[1] + 1,
+                $kind,
+                $numbers[$repeat[0]],
+                $numbers[$repeat[1]],
                 isset($prices[$repeat[0]]['quantity']) ? 'quantity, ' : '',
             ));
         }
@@ -152,10 +159,10 @@ class PriceRules
      *
      * @throws RuntimeException
      */
-    public static function assertNotFreeForever(string $sheet, array $price, ?int $number = null): void
+    public static function assertNotFreeForever(string $sheet, array $price, string $name = 'price'): void
     {
         if (self::isFreeForever($price)) {
-            throw new RuntimeException(sprintf('%s: price %shas no end date, so its value must be above zero.', $sheet, $number === null ? '' : "$number "));
+            throw new RuntimeException("$sheet: $name has no end date, so its value must be above zero.");
         }
     }
 

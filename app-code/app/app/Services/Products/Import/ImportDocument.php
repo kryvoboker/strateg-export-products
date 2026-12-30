@@ -15,7 +15,7 @@ final class ImportDocument
     /** A Google Sheet is saved in parts with this number of data rows, cut in each sheet on its own. */
     public const int PART_ROWS = 500;
 
-    private const string PRODUCT_ID = 'product_id';
+    public const string PRODUCT_ID = 'product_id';
 
     /** @var list<string> */
     private array $paths = [];
@@ -72,6 +72,13 @@ final class ImportDocument
         unset($this->rows[$sheet][$number]);
 
         return array_combine($header, $row);
+    }
+
+    public function productIdOf(string $sheet, int $number): string
+    {
+        $column = array_search(self::PRODUCT_ID, $this->headers[$sheet] ?? [], true);
+
+        return $column === false ? '' : ($this->rows[$sheet][$number][$column] ?? '');
     }
 
     /**

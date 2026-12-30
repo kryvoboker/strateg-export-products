@@ -41,6 +41,31 @@ The Product Imports form accepts three input modes:
 
 Excel imports are checked before the batch is created. The required worksheets are `Product`, `Description`, `Image`, `Product Category`, `Product Attribute`, `Seo Url`, `Special`, and `Discount`. The import job performs the same sheet and header checks for Google Sheets and records row-level failures. The accepted spellings of a column header are the same as in [update files](#update-products).
 
+The rows of a file or Google Sheet are linked in one way for the whole document ([ADR 0051](adr/2026/12/0051-link-import-rows-by-product-id.md)):
+
+- **By row number**, when no sheet other than `Product` has a `Product Id`. Row 5 of each sheet belongs to the product in row 5, so a product has one row in each sheet.
+- **By `Product Id`**, when at least one row of another sheet has it. A product then gets all rows with its value, in any order. Fill it in all sheets: a sheet with data and without any `Product Id` stops the import before a product is created.
+
+`Product Id` is only a key inside the file. It can be a number or a text such as `NEW-A`, and it never selects or changes a stored product. `1`, `1.0` and `001` are equal; the text `1,000` is not `1`.
+
+For example, a product with descriptions in two languages and two discounts:
+
+| Sheet         | Rows                                                            |
+|---------------|-----------------------------------------------------------------|
+| `Product`     | `Product Id` 1, `Model` A-100, `Shop Id` 3                      |
+| `Description` | 1, `Стіл`, `uk` and 1, `Table`, `en`                            |
+| `Discount`    | 1, quantity 5, price 90 and 1, quantity 10, price 80            |
+
+Rows that cannot be used are reported:
+
+- A row that belongs to no product is listed in the error file with its sheet and row number, and the import is partly failed. The products are imported. Add the missing row on the page of the product or with an update file: importing the corrected file again would create the products a second time.
+- When the rows are linked by `Product Id`, a `Product` row without it, or several `Product` rows with one value, create no product.
+- Two descriptions or SEO keywords in one language, two values of one attribute in one language, or two repeating prices fail their product with both row numbers. The same category in two rows is one link.
+- A row with only a `Product Id` has no effect.
+- A shift of rows in a file without `Product Id` cannot be found. The page of the import shows how the rows were linked.
+
+A Google Sheet is one document, also when the application saves it in parts of 500 rows. Messages name the row of the Google Sheet.
+
 Each category row of the admin form links the product to one category ([ADR 0047](adr/2026/12/0047-import-categories-of-the-manual-form.md)):
 
 - The parent category is optional. `>` separates levels in both fields: the category `Android` with the parent `Electronics > Phones` is `Electronics > Phones > Android`. The product is linked to the last level only, and missing levels are created.

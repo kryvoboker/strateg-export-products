@@ -78,6 +78,11 @@ class ProductImportBatchResource extends Resource
                                     ->label(__('admin/product_imports/batches.columns.error_log'))
                                     ->formatStateUsing(fn (mixed $state, ProductImportBatch $record): string => $record->getErrorLogFileName() ?? __('admin/product_imports/batches.columns.empty_value'))
                                     ->placeholder(__('admin/product_imports/batches.columns.empty_value')),
+                                // Manual imports and imports from before the link by Product Id do not have it.
+                                TextEntry::make('options.row_link')
+                                    ->label(__('admin/product_imports/batches.columns.row_link'))
+                                    ->formatStateUsing(fn (string $state): string => __('admin/product_imports/batches.row_links.' . $state))
+                                    ->visible(fn (ProductImportBatch $record): bool => $record->getOption('row_link') !== null),
                                 TextEntry::make('created_at')
                                     ->label(__('admin/default.columns.created_at'))
                                     ->dateTime(config('app.datetime_format'), config('app.timezone')),

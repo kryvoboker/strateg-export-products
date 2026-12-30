@@ -113,7 +113,10 @@ The complete function and method inventory is maintained in [Supports Reference]
 - Main code:
   - `ProcessProductImportBatchJob`
   - `Services/Products/Import/ProductImportSheet` (the required sheets and columns, their check and the check for data rows, shared by the create form and the job; also the number columns and the reading of their values)
-  - `Services/Products/Import/ProductImportWorksheetReader` (the rows of a sheet as Excel displays them, but the number columns with their real values)
+  - `Services/Products/Import/ProductImportWorksheetReader` (the rows of a sheet as Excel displays them, but the number columns and `Product Id` with their real values)
+  - `Services/Products/Import/ImportDocumentReader` and `ImportDocument` (a file, or all saved parts of a Google Sheet, as one document with the row numbers of the original)
+  - `Services/Products/Import/ImportRowLinker` (which rows belong to which product: by `Product Id` or by row number; the rows without a product, [ADR 0051](adr/2026/12/0051-link-import-rows-by-product-id.md))
+  - `Services/Products/Import/ImportRowMapper` (the payload of an import item from the rows of a product)
   - `Services/Products/Import/ManualCategoryRows` (turns the category rows of the manual form into the rows of a file import, and refuses unusable ones; the form uses the same check of a name)
   - `Services/Products/Import/ImportLanguages` (the shop language of each text row and the wrong or repeated codes, for the form and the job)
   - `Services/Products/PriceRules` (defaults, empty end date and repeat of discounts and specials, for the form, the import, product editing and update files)

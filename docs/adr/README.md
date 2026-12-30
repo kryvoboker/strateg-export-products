@@ -56,6 +56,7 @@ Durable decision history. Path pattern: `docs/adr/<YYYY>/<MM>/<NNNN>-<short-titl
 | [0048](2026/12/0048-reuse-equal-shop-catalog-records.md)  | 2026-12-29 | Accepted | A binding uses the equal categories, attributes, manufacturers and brands of the shop instead of adding new ones |
 | [0049](2026/12/0049-keep-several-prices-of-a-group.md)   | 2026-12-30 | Accepted | A product keeps several discounts and specials of a customer group; an empty end date means no time limit |
 | [0050](2026/12/0050-keep-the-languages-of-an-import.md)  | 2026-12-30 | Accepted | An import stores each text in the language that its row names; the manual form has a shop field |
+| [0051](2026/12/0051-link-import-rows-by-product-id.md)  | 2026-12-30 | Accepted | An import file with `Product Id` in its lists links the rows by it, others by row number; rows without a product are reported |
 
 ## See Also
 
