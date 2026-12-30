@@ -24,6 +24,7 @@ class ProductUpdateBatchForm
                             ->schema([
                                 FileUpload::make('excel_file')
                                     ->label(__('admin/product_imports/batches.labels.excel_file'))
+                                    ->helperText(__('admin/product_updates/batches.helpers.row_link'))
                                     ->acceptedFileTypes([
                                         'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
                                         'application/vnd.ms-excel',
@@ -43,6 +44,7 @@ class ProductUpdateBatchForm
                             ->schema([
                                 TextInput::make('sheets_url')
                                     ->label(__('admin/product_imports/batches.labels.google_sheets_url'))
+                                    ->helperText(__('admin/product_updates/batches.helpers.row_link'))
                                     ->maxLength(2000)
                                     ->url()
                                     ->rules(['nullable', 'url', 'max:2000'])

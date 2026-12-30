@@ -23,6 +23,8 @@ Total: 3 pages.
 
 Row identification, the local backup and the update instructions are in [Product Data Workflows](product-data-workflows.md#update-products).
 
+The form explains how the rows of the sheets are linked. Rows that name another product or have no product are failed items; the column with the error text is hidden in the item list until you turn it on.
+
 ## Statuses
 
 Sources: CSV file, Excel file, Google Sheet, Local products, and Individual API update from Edit Product.

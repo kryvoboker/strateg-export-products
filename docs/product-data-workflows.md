@@ -144,6 +144,14 @@ The update preparation job:
 
 A file can name one product in several rows, for example to change two images. Each row is then an update of its own, with its own request, backup and result, and the counters of the batch count rows ([ADR 0044](adr/2026/12/0044-send-every-update-file-row.md)). The requests go in the order of the file. If one row deletes a field with `x` and a later row sets it, do not retry the first row alone: it clears the field in the shop again.
 
+The rows of the other sheets belong to the product in the same row of `Product` ([ADR 0052](adr/2026/12/0052-check-update-file-rows.md)):
+
+- A filled `Product Id` in another sheet must name the product of that row, otherwise the whole row fails and changes nothing. An empty one or `x` is not checked. The file is not sorted: put the rows of all sheets in the same order.
+- A filled row without a product in the same row of `Product` is recorded as a failed row with its sheet and number, and the batch is partly failed. The products are prepared.
+- A row that is empty or has only a `Product Id` is ignored. Any other value counts, so a column filled down below the last product, such as `Sort Order`, gives a failed row for each line.
+- Correct these rows and load the file again before you send the batch: after sending, its status and error file cover only the sent updates. The item list still has the rows; turn on its column with the error text.
+- Without a `Product Id` in the other sheets a shift of rows cannot be found.
+
 A file changes only the list rows it names: other categories, attributes, images and prices in the shop stay. `x` in `Attribute Name` removes the attributes from the product in all languages.
 
 A row changes one discount or special of a customer group ([ADR 0049](adr/2026/12/0049-keep-several-prices-of-a-group.md)):

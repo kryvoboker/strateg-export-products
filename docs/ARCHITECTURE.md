@@ -200,6 +200,7 @@ Parts of a document update (`Services/Products/Update/`):
 | `ProductUpdateDocumentReader` | Read the Excel file or Google sheet into sheets, headers and rows |
 | `ProductUpdateSheet` | Known sheets and headers, header keys, the instruction in a cell (`set`, `delete`, `no_change`), value types, numbers (an unreadable one fails the row); import and delete files use its header keys too |
 | `ProductUpdateProductResolver` | Find the product and shop of a row by its unique values; delete files use it too |
+| `ProductUpdateRowCheck` | Fail a row whose other sheets name another product, and find filled rows without a product |
 | `ProductUpdateBackupSnapshot` | Save the local product before the change; restore reads this snapshot |
 | `ProductUpdateLocalApplier` | Apply the instructions of a row to the local product and return the touched rows |
 | `ProductUpdateDescriptionApplier` | Change the texts of the language that the row names |

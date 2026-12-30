@@ -88,6 +88,14 @@ class ProductUpdateSheet
         ],
     ];
 
+    /**
+     * @return list<string>  Every known sheet except Product
+     */
+    public static function relatedSheetNames(): array
+    {
+        return array_values(array_diff(array_keys(self::REQUIRED_HEADERS), ['Product']));
+    }
+
     public static function normalizeHeaderKey(string $header): string
     {
         $words = Str::replace(['-', '_'], ' ', $header);

@@ -13,6 +13,7 @@ use App\Services\Products\Update\ProductUpdateBackupSnapshot;
 use App\Services\Products\Update\ProductUpdateDocumentReader;
 use App\Services\Products\Update\ProductUpdateLocalApplier;
 use App\Services\Products\Update\ProductUpdateProductResolver;
+use App\Services\Products\Update\ProductUpdateRowCheck;
 use App\Services\Products\Update\ProductUpdateSheet;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -152,6 +153,7 @@ class ProcessProductUpdateBatchJob implements ShouldQueue
         $product_resolver = app(ProductUpdateProductResolver::class);
         $backup_snapshot  = app(ProductUpdateBackupSnapshot::class);
         $local_applier    = app(ProductUpdateLocalApplier::class);
+        $row_check        = new ProductUpdateRowCheck($normalized_document);
 
         foreach ($product_rows as $row_number => $product_row) {
             // Not a nested DB::transaction(): after a deadlock it does not roll back to the savepoint, and PostgreSQL then refuses every later query.
@@ -164,6 +166,7 @@ class ProcessProductUpdateBatchJob implements ShouldQueue
                     $product_row,
                     $normalized_document,
                     $product_resolver,
+                    $row_check,
                     $backup_snapshot,
                     $local_applier,
                 );
@@ -191,6 +194,27 @@ class ProcessProductUpdateBatchJob implements ShouldQueue
                 ]);
             }
         }
+
+        $this->recordRowsWithoutProduct($product_update_batch_id, $row_check);
+    }
+
+    private function recordRowsWithoutProduct(int $product_update_batch_id, ProductUpdateRowCheck $row_check): void
+    {
+        $rows = $row_check->rowsWithoutProduct();
+
+        if ($rows === []) {
+            return;
+        }
+
+        foreach ($rows as $row) {
+            $this->createFailedUpdateItem($product_update_batch_id, $row['row_number'], $row['row'], $row['message'], $row['sheet']);
+        }
+
+        Log::channel('stack')->warning('Product update file has rows without a product', [
+            'product_update_batch_id' => $product_update_batch_id,
+            'rows'                    => count($rows),
+            'first_row'               => $rows[0]['message'],
+        ]);
     }
 
     /**
@@ -203,6 +227,7 @@ class ProcessProductUpdateBatchJob implements ShouldQueue
         array $product_row,
         array $normalized_document,
         ProductUpdateProductResolver $product_resolver,
+        ProductUpdateRowCheck $row_check,
         ProductUpdateBackupSnapshot $backup_snapshot,
         ProductUpdateLocalApplier $local_applier,
     ): void {
@@ -214,6 +239,8 @@ class ProcessProductUpdateBatchJob implements ShouldQueue
         }
 
         [$resolved_product_id, $resolved_shop_id] = $resolved_product;
+
+        $row_check->assertRowNamesProduct($row_number, $resolved_product_id);
 
         $backup_snapshot->save($resolved_product_id, $resolved_shop_id);
 
@@ -301,6 +328,7 @@ class ProcessProductUpdateBatchJob implements ShouldQueue
         int $row_number,
         array $source_row,
         string $error_message,
+        string $sheet = 'Product',
     ): void {
         ProductUpdateItem::query()->create([
             'product_update_batch_id' => $product_update_batch_id,
@@ -309,6 +337,7 @@ class ProcessProductUpdateBatchJob implements ShouldQueue
                 'operation'   => 'prepare_update',
                 'source_meta' => [
                     'row_number' => $row_number,
+                    'sheet'      => $sheet,
                 ],
                 'source_row' => $source_row,
             ],
@@ -397,7 +426,7 @@ class ProcessProductUpdateBatchJob implements ShouldQueue
                     'item_id'     => (int) $item->id,
                     'product_id'  => $item->product_id !== null ? (int) $item->product_id : null,
                     'shop_id'     => is_numeric($item->getPayloadValue('shop_id')) ? (int) $item->getPayloadValue('shop_id') : null,
-                    'sheet'       => 'Product',
+                    'sheet'       => string_value($item->getPayloadValue('source_meta.sheet', 'Product')),
                     'row'         => $item->getSourceRowNumber(),
                     'source_path' => $item->getSourceFilePath(),
                     'message'     => Str::limit(Str::trim((string) $item->error_message), 10000),

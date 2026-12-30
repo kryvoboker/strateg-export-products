@@ -95,6 +95,13 @@ class AdminPagesRenderTest extends TestCase
         return array_combine(array_map(class_basename(...), $pages), array_map(static fn (string $page): array => [$page], $pages));
     }
 
+    public function test_the_update_form_explains_at_both_fields_how_rows_are_linked(): void
+    {
+        $html = Livewire::test(CreateProductUpdateBatch::class)->assertSuccessful()->html();
+
+        self::assertSame(2, substr_count($html, 'Рядки всіх листів належать товару з тим самим номером рядка в листі Product.'));
+    }
+
     public function test_edit_pages_with_shared_fields_render_their_records(): void
     {
         $shop     = $this->createShop();
