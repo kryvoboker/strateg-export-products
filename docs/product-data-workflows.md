@@ -230,6 +230,8 @@ Restore has two scopes:
 
 Restore is available only when a valid, unused backup exists for the relevant product and shop context. The tuple `(product_id, shop_id, external_product_id)` identifies external snapshots. Remote restores are tracked in update batch items. Each update and delete stores a new backup; the newest 15 per product and shop stay (`PRODUCT_BACKUPS_MAX_PER_SCOPE`, [ADR 0022](adr/2026/12/0022-several-backups-per-product-and-shop.md)). A restore takes the newest unused backup, so undoing several file rows of one product needs one restore per row.
 
+A local restore gives every discount and special the start and end date it had before the change, also from older backups ([ADR 0053](adr/2026/12/0053-restore-price-dates.md)).
+
 A remote restore returns the snapshot of the shop unchanged ([ADR 0021](adr/2026/12/0021-restore-sends-shop-snapshot.md)). The product in the shop gets everything the snapshot has, **including the old price and stock**. The local product does not change. When the shop reports a conflict, for example a model that another product uses now, the item fails with that message and the backup stays available.
 
 The result of a remote restore batch follows from its items ([ADR 0032](adr/2026/12/0032-restore-batch-result-from-items.md)): completed when all succeeded, failed when none succeeded or there are no items, partly failed otherwise. Items that cannot be restored, for example without a backup, or cannot be queued fail during the preparation and count at once.

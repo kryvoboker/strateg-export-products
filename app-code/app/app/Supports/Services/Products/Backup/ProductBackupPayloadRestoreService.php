@@ -13,7 +13,9 @@ use App\Models\Products\ProductImage;
 use App\Models\Products\ProductSpecial;
 use App\Models\Products\ProductToAttribute;
 use App\Models\Seo\SeoUrl;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Str;
 
 class ProductBackupPayloadRestoreService
@@ -222,8 +224,8 @@ class ProductBackupPayloadRestoreService
                 'user_group_id' => (int) Arr::get($special_row, 'user_group_id', 0),
                 'price'         => (float) Arr::get($special_row, 'price', 0),
                 'priority'      => (int) Arr::get($special_row, 'priority', 0),
-                'date_start'    => Arr::get($special_row, 'date_start'),
-                'date_end'      => Arr::get($special_row, 'date_end'),
+                'date_start'    => $this->restoreDate(Arr::get($special_row, 'date_start')),
+                'date_end'      => $this->restoreDate(Arr::get($special_row, 'date_end')),
             ]);
         }
     }
@@ -246,9 +248,21 @@ class ProductBackupPayloadRestoreService
                 'quantity'      => max((int) Arr::get($discount_row, 'quantity', 1), 1),
                 'price'         => (float) Arr::get($discount_row, 'price', 0),
                 'priority'      => (int) Arr::get($discount_row, 'priority', 0),
-                'date_start'    => Arr::get($discount_row, 'date_start'),
-                'date_end'      => Arr::get($discount_row, 'date_end'),
+                'date_start'    => $this->restoreDate(Arr::get($discount_row, 'date_start')),
+                'date_end'      => $this->restoreDate(Arr::get($discount_row, 'date_end')),
             ]);
         }
+    }
+
+    /**
+     * A backup holds the dates of prices in UTC, and a model stores the clock time of a text without converting it.
+     */
+    private function restoreDate(mixed $value): ?CarbonInterface
+    {
+        if (! is_string($value) || $value === '') {
+            return null;
+        }
+
+        return Date::parse($value)->setTimezone(config()->string('app.timezone'));
     }
 }

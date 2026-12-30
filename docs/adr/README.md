@@ -58,6 +58,7 @@ Durable decision history. Path pattern: `docs/adr/<YYYY>/<MM>/<NNNN>-<short-titl
 | [0050](2026/12/0050-keep-the-languages-of-an-import.md)  | 2026-12-30 | Accepted | An import stores each text in the language that its row names; the manual form has a shop field |
 | [0051](2026/12/0051-link-import-rows-by-product-id.md)  | 2026-12-30 | Accepted | An import file with `Product Id` in its lists links the rows by it, others by row number; rows without a product are reported |
 | [0052](2026/12/0052-check-update-file-rows.md)  | 2026-12-30 | Accepted | An update file stays linked by row number; a row that names another product fails, and rows without a product are reported |
+| [0053](2026/12/0053-restore-price-dates.md)  | 2026-12-30 | Accepted | A local restore converts the UTC dates of discounts and specials in a backup to the application time zone |
 
 ## See Also
 
